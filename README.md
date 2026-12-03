@@ -92,6 +92,8 @@ The corpus is deliberately small: 18 packages (9 PyPI, 6 npm and 3 Maven, the Ma
 
 I chose retrieval over the other routes for a few plain reasons. When the records change, I refresh them and run the ingestion again, and the model is left alone. The records come from GitHub advisories and the NVD, which other people keep up to date, so the aim is for Otis to check those live. That is not built: today it answers from a saved snapshot, and live search is a later step (see [the live search plan](docs/live-search-plan.md)). Every answer can point at the records it came from, so a reader can check it. It also costs less than retraining a model on the data, or than putting the whole corpus into every prompt. It does not cost less than asking a bare model, because every question carries the retrieved records as well. And it is easy to measure: I know which records the model was shown, so I can tell a retrieval failure from a model failure.
 
+Keyword search is still RAG. The retrieval step can be done in many ways, and vector search with embeddings is only the most common one. I tried vector search with two embedding models, and hybrid search and a reranker as well. None of them beat keyword search over records with a header on this corpus, so that is what Otis uses. The questions are full of exact IDs and version numbers, which keyword search matches directly, and I would not assume the result holds for looser questions. The scores are in [the retrieval results](#62-retrieval) and the decision is in [ADR 0005](docs/adr/0005-keyword-search-over-headed-records.md).
+
 Retrieval cuts down made-up answers but does not remove them, which is why there is a checker after the model. I also built this to learn how a RAG works by doing it myself.
 
 ## 4. The system
