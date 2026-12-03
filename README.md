@@ -88,6 +88,12 @@ A developer asks "Does CVE-2020-9402 affect django version 3.0.4?" or "Do GitHub
 
 The corpus is deliberately small: 18 packages (9 PyPI, 6 npm and 3 Maven, the Maven three chosen because KEV lists them), a snapshot of 1 November 2026, and a size that can be checked by hand. Expanding it is a later, separate step. The system answers one question at a time and does not choose its own tools.
 
+### Why a RAG
+
+I chose retrieval over the other routes for a few plain reasons. When the records change, I refresh them and run the ingestion again, and the model is left alone. The records come from GitHub advisories and the NVD, which other people keep up to date, so the aim is for Otis to check those live. That is not built: today it answers from a saved snapshot, and live search is a later step (see [the live search plan](docs/live-search-plan.md)). Every answer can point at the records it came from, so a reader can check it. It also costs less than retraining a model on the data, or than putting the whole corpus into every prompt. It does not cost less than asking a bare model, because every question carries the retrieved records as well. And it is easy to measure: I know which records the model was shown, so I can tell a retrieval failure from a model failure.
+
+Retrieval cuts down made-up answers but does not remove them, which is why there is a checker after the model. I also built this to learn how a RAG works by doing it myself.
+
 ## 4. The system
 
 ![How an answer is made: gate, retrieve, answer, check, then an answer or a refusal](docs/img/architecture.svg)
