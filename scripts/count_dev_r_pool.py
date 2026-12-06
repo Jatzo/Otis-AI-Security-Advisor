@@ -1,9 +1,10 @@
 """Counts how many Dev-R questions each kind of question could yield, before Dev-R is built.
 
-This is the pool count in step 1 of docs/evidence-round-plan.md. It calls no retrieval and no model
-and makes no network request: it asks the question generators in eval/ how many questions of each
-subtype they can still make about advisories that no earlier question is about. The Test v2 builder
-ran short on some kinds, so the answer decides what mix Dev-R can have.
+This is the pool count in step 1 of docs/evidence-round-plan.md. It calls no retrieval and no model.
+It opens no network connection through urllib, because that call is switched off while it runs.
+It asks the question generators in eval/ how many questions of each subtype they can still make
+about advisories that no earlier question is about. The Test v2 builder ran short on some kinds,
+so the answer decides what mix Dev-R can have.
 
 Two pools are counted, each for every subtype on its own:
 - disjoint: advisories that no v1 question (dev or test) and no Test v2 question is about, and that
@@ -32,6 +33,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
+sys.path.insert(0, str(ROOT / "src"))
+
+from advisor.saved import read_lines as read_rows  # noqa: E402
 
 SEED = 20261116  # the Dev-R seed fixed in the plan
 SPLIT = "test"  # the engine's name for a scored split
@@ -61,10 +65,6 @@ def load_v2_builder():
     sys.modules["eval_v2_build"] = module
     spec.loader.exec_module(module)
     return module
-
-
-def read_rows(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def split_ids() -> tuple[set[str], set[str]]:

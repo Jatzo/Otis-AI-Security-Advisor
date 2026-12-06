@@ -14,7 +14,6 @@ Usage:
 import argparse
 import importlib.util
 import json
-import sqlite3
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import anthropic  # noqa: E402
 
+from advisor import store  # noqa: E402
 from advisor.generation import answer  # noqa: E402
 from advisor.longcontext import (  # noqa: E402
     ADDENDUM_FILE,
@@ -83,9 +83,12 @@ def prompt_tokens(packages: list[str], blocks: list[dict]) -> int:
 
 
 def worst_case(tokens: int) -> float:
-    """Every input token at full price and the whole output limit spent. Caching only lowers it."""
+    """Every input token priced as a cache write, which costs more than plain input, and the whole
+    output limit spent. The request marks its evidence for caching, so the first call for each
+    package writes the cache. A cache read is cheaper, so this is the most one call can cost."""
     price = answer.PRICE
-    return (tokens * price["input"] + answer.MAX_TOKENS * price["output"]) / 1_000_000
+    dearest_input = max(price["input"], price["cache_write"])
+    return (tokens * dearest_input + answer.MAX_TOKENS * price["output"]) / 1_000_000
 
 
 def provenance(runner) -> dict:
@@ -166,7 +169,7 @@ def main() -> int:
         print("The smoke run is on dev.")
         return 1
 
-    if args.split == "test" and not TOKEN_FILE.exists():
+    if not TOKEN_FILE.exists():
         print(f"{TOKEN_FILE.name} is missing: run scripts/count_package_tokens.py first.")
         return 1
     questions = package_questions(runner, args.split, args.smoke)
@@ -179,7 +182,7 @@ def main() -> int:
         if stop:
             print(stop)
             return 1
-    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    db = store.open_readonly(STORE)
     units = build_units(db)
 
     if args.dry_run:

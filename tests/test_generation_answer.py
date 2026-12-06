@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -225,6 +226,56 @@ def test_a_recheck_rebuilds_the_checked_file_from_saved_replies_with_no_client(
     assert dict(counts) == {("answer", "passed"): 1}
     assert line["text"] == GOOD and line["checker"]["verdict"] == "passed"
     assert line["stop_reason"] == "end_turn" and line["cost_usd"] == lines[0]["cost_usd"]
+
+
+def test_a_recheck_in_place_never_changes_a_saved_checked_file_that_it_would_not_reproduce(
+    tmp_path, monkeypatch
+):
+    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
+    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
+    lines[0]["shown"] = [f"ghsa:{A}"]
+    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
+    question = {**QUESTION, "question": f"Severity of {A}?"}
+    checked = tmp_path / "generation-dev-checked.jsonl"
+    checked.write_bytes(b"an earlier system's file\n")
+
+    with pytest.raises(SystemExit) as stopped:
+        runner.recheck_in_place([question], UNITS, FACTS, raw, checked)
+
+    assert "--recheck-to" in str(stopped.value)
+    assert checked.read_bytes() == b"an earlier system's file\n"
+
+
+def test_a_recheck_in_place_writes_a_new_file_and_leaves_one_it_reproduces_alone(
+    tmp_path, monkeypatch
+):
+    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
+    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
+    lines[0]["shown"] = [f"ghsa:{A}"]
+    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
+    question = {**QUESTION, "question": f"Severity of {A}?"}
+    checked = tmp_path / "generation-dev-checked.jsonl"
+
+    first = runner.recheck_in_place([question], UNITS, FACTS, raw, checked)
+    written = checked.read_bytes()
+    os.utime(checked, ns=(1_000_000_000, 1_000_000_000))
+    second = runner.recheck_in_place([question], UNITS, FACTS, raw, checked)
+
+    assert dict(first) == dict(second) == {("answer", "passed"): 1}
+    assert checked.read_bytes() == written
+    assert checked.stat().st_mtime_ns == 1_000_000_000, "the file was written again"
+
+
+def test_a_recheck_to_a_name_that_already_exists_is_refused(tmp_path):
+    default = tmp_path / "generation-dev-checked.jsonl"
+    taken = tmp_path / "generation-dev-checked-completeness.jsonl"
+    taken.write_text("committed\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit) as stopped:
+        runner.recheck_target(str(taken), default)
+
+    assert "already exists" in str(stopped.value)
+    assert taken.read_text(encoding="utf-8") == "committed\n"
 
 
 def test_the_runner_reads_dev_questions_only_and_the_smoke_run_takes_one_of_each_type():

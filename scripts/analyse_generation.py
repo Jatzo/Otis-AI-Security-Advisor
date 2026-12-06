@@ -25,12 +25,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from advisor.generation.reading import ANY_ID, read_reply  # noqa: E402
+from advisor.saved import read_lines, write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def load_scorer():
@@ -299,7 +296,7 @@ def main() -> int:
             {"run": run, "id": qid} for run, qid in sorted(set(map(tuple, harmed)) - first_harmed)
         ]
     path = RESULTS / f"{stem}-analysis.json"
-    path.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_result(path, json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(
         json.dumps({k: v for k, v in out.items() if k != "per_question"}, indent=1, sort_keys=True)
     )

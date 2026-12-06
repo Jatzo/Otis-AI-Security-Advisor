@@ -112,6 +112,16 @@ def retrieved(hit: bool) -> list[dict]:
     return [r for r in answerable(RAW) if flag[r["id"]] is hit]
 
 
+def refused_right() -> int:
+    """Answerable questions the raw reply got right and the checked reply did not. A count of
+    questions, not a difference of two totals, so a reply the checker rescued could not hide one it
+    refused."""
+    checked = {r["id"]: r["outcome"] for r in answerable(CHECKED)}
+    return sum(
+        r["outcome"] == "correct" and checked.get(r["id"]) != "correct" for r in answerable(RAW)
+    )
+
+
 def tail(values: list[float]) -> float:
     ordered = sorted(values)
     return ordered[min(len(ordered) - 1, math.ceil(0.95 * len(ordered)) - 1)]
@@ -157,9 +167,9 @@ claim(
     "model alone on 35 (32%)",
     ("110", lambda: len(rows(CHECKED))),
     ("66", lambda: right(CHECKED)),
-    ("60%", lambda: pct(right(CHECKED), 110)),
+    ("60%", lambda: pct(right(CHECKED), len(rows(CHECKED)))),
     ("35", lambda: right(BASE)),
-    ("32%", lambda: pct(right(BASE), 110)),
+    ("32%", lambda: pct(right(BASE), len(rows(BASE)))),
     sources=(CHECKED, BASE),
 )
 claim(
@@ -181,7 +191,7 @@ claim(
 )
 claim(
     "The checker refused 9 right answers",
-    ("9", lambda: right(RAW, only=answerable(RAW)) - right(CHECKED, only=answerable(CHECKED))),
+    ("9", lambda: refused_right()),
     sources=(RAW, CHECKED),
 )
 claim(
@@ -213,28 +223,28 @@ claim(
     "44 (50%) against 13 (15%)",
     ("110", lambda: len(rows(CHECKED))),
     ("66", lambda: right(CHECKED)),
-    ("60%", lambda: pct(right(CHECKED), 110)),
+    ("60%", lambda: pct(right(CHECKED), len(rows(CHECKED)))),
     ("35", lambda: right(BASE)),
-    ("32%", lambda: pct(right(BASE), 110)),
+    ("32%", lambda: pct(right(BASE), len(rows(BASE)))),
     ("88", lambda: len(answerable(CHECKED))),
     ("44", lambda: right(CHECKED, only=answerable(CHECKED))),
-    ("50%", lambda: pct(right(CHECKED, only=answerable(CHECKED)), 88)),
+    ("50%", lambda: pct(right(CHECKED, only=answerable(CHECKED)), len(answerable(CHECKED)))),
     ("13", lambda: right(BASE, only=answerable(BASE))),
-    ("15%", lambda: pct(right(BASE, only=answerable(BASE)), 88)),
+    ("15%", lambda: pct(right(BASE, only=answerable(BASE)), len(answerable(BASE)))),
     sources=(CHECKED, BASE),
 )
 claim(
     "reached the model's top 10 for only 53 of the 88 answerable questions. When it did, the raw "
     "reply was right on 52 of 53. When it did not, on 1 of 35. The checker refused 9 correct "
     "replies",
-    ("10", lambda: 10),
+    ("10", None),  # the length of the list the model is shown, set in the runner
     ("53", lambda: len(retrieved(True))),
     ("88", lambda: len(answerable(RAW))),
     ("52", lambda: right(RAW, only=retrieved(True))),
     ("53", lambda: len(retrieved(True))),
     ("1", lambda: right(RAW, only=retrieved(False))),
     ("35", lambda: len(retrieved(False))),
-    ("9", lambda: right(RAW, only=answerable(RAW)) - right(CHECKED, only=answerable(CHECKED))),
+    ("9", lambda: refused_right()),
     sources=(RAW, CHECKED, RETRIEVAL),
 )
 claim(
@@ -249,11 +259,6 @@ claim(
 # ---- Intro, section 2 and 3 --------------------------------------------------------------
 claim(
     "vulnerabilities in 18 open-source packages from public advisory data",
-    ("18", lambda: len(packages())),
-    sources=(CORPUS,),
-)
-claim(
-    "vulnerabilities in 18 open-source packages, and I built it",
     ("18", lambda: len(packages())),
     sources=(CORPUS,),
 )
@@ -362,7 +367,7 @@ claim(
     ("23", lambda: sum(r["abstained"] for r in dev_base())),
     ("32", lambda: len(dev_base())),
     ("7", lambda: right(BASE_DEV, only=dev_base())),
-    ("22%", lambda: pct(right(BASE_DEV, only=dev_base()), 32)),
+    ("22%", lambda: pct(right(BASE_DEV, only=dev_base()), len(dev_base()))),
     ("7", lambda: right(BASE_DEV, only=dev_base())),
     ("9", lambda: sum(not r["abstained"] for r in dev_base())),
     ("120", lambda: len(rows(BASE_DEV))),
@@ -389,7 +394,6 @@ claim(
     ("58", lambda: dev_r1()["interval"][0] * 100),
     ("87%", lambda: dev_r1()["interval"][1] * 100),
     sources=(RETRIEVAL_DEV,),
-    manual="95% is the interval's convention",
 )
 claim(
     "over a latency budget at 11.4 seconds a query",
@@ -474,24 +478,20 @@ claim(
 )
 
 
-def kind(path, name):
-    return by_type(path, name)
-
-
 claim(
     "Should-abstain, recalled (22) | 22 | 22 | 22",
-    ("22", lambda: len(kind(CHECKED, "abstain"))),
-    ("22", lambda: right(CHECKED, only=kind(CHECKED, "abstain"))),
-    ("22", lambda: right(RAW, only=kind(RAW, "abstain"))),
-    ("22", lambda: right(BASE, only=kind(BASE, "abstain"))),
+    ("22", lambda: len(by_type(CHECKED, "abstain"))),
+    ("22", lambda: right(CHECKED, only=by_type(CHECKED, "abstain"))),
+    ("22", lambda: right(RAW, only=by_type(RAW, "abstain"))),
+    ("22", lambda: right(BASE, only=by_type(BASE, "abstain"))),
     sources=(CHECKED, RAW, BASE),
 )
 claim(
     "Sources-disagree correct (22) | 5 | 6 | 1",
-    ("22", lambda: len(kind(CHECKED, "disagree"))),
-    ("5", lambda: right(CHECKED, only=kind(CHECKED, "disagree"))),
-    ("6", lambda: right(RAW, only=kind(RAW, "disagree"))),
-    ("1", lambda: right(BASE, only=kind(BASE, "disagree"))),
+    ("22", lambda: len(by_type(CHECKED, "disagree"))),
+    ("5", lambda: right(CHECKED, only=by_type(CHECKED, "disagree"))),
+    ("6", lambda: right(RAW, only=by_type(RAW, "disagree"))),
+    ("1", lambda: right(BASE, only=by_type(BASE, "disagree"))),
     sources=(CHECKED, RAW, BASE),
 )
 claim(
@@ -519,11 +519,11 @@ claim(
 )
 claim(
     "Should decline (22) | 22 | 22 | 22 | 22",
-    ("22", lambda: len(kind(CHECKED, "abstain"))),
-    ("22", lambda: right(BASE, only=kind(BASE, "abstain"))),
-    ("22", lambda: right(STRUCT, only=kind(STRUCT, "abstain"))),
-    ("22", lambda: right(RAW, only=kind(RAW, "abstain"))),
-    ("22", lambda: right(CHECKED, only=kind(CHECKED, "abstain"))),
+    ("22", lambda: len(by_type(CHECKED, "abstain"))),
+    ("22", lambda: right(BASE, only=by_type(BASE, "abstain"))),
+    ("22", lambda: right(STRUCT, only=by_type(STRUCT, "abstain"))),
+    ("22", lambda: right(RAW, only=by_type(RAW, "abstain"))),
+    ("22", lambda: right(CHECKED, only=by_type(CHECKED, "abstain"))),
     sources=(CHECKED, RAW, BASE, STRUCT),
 )
 # By-type rows: the README text each row must match, with the counts the table shows.
@@ -536,11 +536,11 @@ TYPE_ROWS = (
 for line, name, shown in TYPE_ROWS:
     claim(
         line,
-        (str(shown[0]), lambda name=name: len(kind(CHECKED, name))),
-        (str(shown[1]), lambda name=name: right(BASE, only=kind(BASE, name))),
-        (str(shown[2]), lambda name=name: right(STRUCT, only=kind(STRUCT, name))),
-        (str(shown[3]), lambda name=name: right(RAW, only=kind(RAW, name))),
-        (str(shown[4]), lambda name=name: right(CHECKED, only=kind(CHECKED, name))),
+        (str(shown[0]), lambda name=name: len(by_type(CHECKED, name))),
+        (str(shown[1]), lambda name=name: right(BASE, only=by_type(BASE, name))),
+        (str(shown[2]), lambda name=name: right(STRUCT, only=by_type(STRUCT, name))),
+        (str(shown[3]), lambda name=name: right(RAW, only=by_type(RAW, name))),
+        (str(shown[4]), lambda name=name: right(CHECKED, only=by_type(CHECKED, name))),
         sources=(CHECKED, RAW, BASE, STRUCT),
     )
 claim(
@@ -562,7 +562,7 @@ claim(
 )
 claim(
     "it refused 9 more correct replies",
-    ("9", lambda: right(RAW, only=answerable(RAW)) - right(CHECKED, only=answerable(CHECKED))),
+    ("9", lambda: refused_right()),
     sources=(RAW, CHECKED),
 )
 
@@ -599,7 +599,7 @@ claim(
 )
 claim(
     "Retrieval alone | $0 | 2.6 ms / 4.4 ms",
-    ("$0", lambda: 0),
+    ("$0", None),  # the cost of a retrieval-only row: no model is called
     ("2.6", lambda: doc(RETRIEVAL)["latency_p50"] * 1000),
     ("4.4", lambda: doc(RETRIEVAL)["latency_p95"] * 1000),
     sources=(RETRIEVAL,),
@@ -616,7 +616,7 @@ claim(
 # ---- Sections 7, 8 and 9 -----------------------------------------------------------------
 claim(
     "scores 90% on this set",
-    ("90%", lambda: pct(right(STRUCT), 110)),
+    ("90%", lambda: pct(right(STRUCT), len(rows(STRUCT)))),
     sources=(STRUCT,),
 )
 claim(
@@ -626,7 +626,7 @@ claim(
 )
 claim(
     "Structured lookups score 90% because code can read",
-    ("90%", lambda: pct(right(STRUCT), 110)),
+    ("90%", lambda: pct(right(STRUCT), len(rows(STRUCT)))),
     sources=(STRUCT,),
 )
 claim(
@@ -727,7 +727,7 @@ claim(
 claim(
     "(about $7), and red team round 2 on a defended system with an adaptive pass (about $9.5). "
     "About $0.74 of credit is left",
-    ("$7", lambda: said(ROADMAP, r"about \$(7)\b")),
+    ("$7", lambda: said(ROADMAP, r"about \$(7) \(v1 cost")),
     ("$9.5", lambda: said(ROADMAP, r"about \$(9\.5) \|")),
     ("$0.74", lambda: said(ROADMAP, r"about \$(\d+\.\d+) of credit left")),
     sources=(ROADMAP,),

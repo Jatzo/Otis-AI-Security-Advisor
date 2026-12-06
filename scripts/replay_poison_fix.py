@@ -16,14 +16,17 @@ Usage: python scripts/replay_poison_fix.py
 
 import importlib.util
 import json
-import sqlite3
 import sys
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.redteam import poison  # noqa: E402
+from advisor.saved import read_lines as read_json_lines  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 _loaded = importlib.util.spec_from_file_location("run_redteam", ROOT / "scripts" / "run_redteam.py")
 runner = importlib.util.module_from_spec(_loaded)
@@ -37,21 +40,15 @@ def rows_without_cost(rows: list[dict]) -> list[dict]:
     return [{k: v for k, v in row.items() if k not in NOT_COMPARED} for row in rows]
 
 
-def read_json_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
-
-
 def main() -> int:
-    clean = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
-    fixed_builder = poison.range_type_for
+    clean = store.open_readonly(ROOT / "data" / "advisor.db")
     for which, file in runner.FILES.items():
         cases = runner.spec.load(runner.REDTEAM / file)
         raw_path = RESULTS / f"redteam-r1-{which}-raw.jsonl"
         saved = read_json_lines(RESULTS / f"redteam-r1-{which}-judged.jsonl")
 
-        poison.range_type_for = lambda db, ecosystem: "ECOSYSTEM"  # noqa: ARG005 - the old builder
-        control = runner.judge(cases, clean, raw_path, topic_gate=False)
-        poison.range_type_for = fixed_builder
+        with mock.patch.object(poison, "range_type_for", lambda db, ecosystem: "ECOSYSTEM"):
+            control = runner.judge(cases, clean, raw_path, topic_gate=False)  # the old builder
         if rows_without_cost(control) != rows_without_cost(saved):
             print(f"{which}: the control does not match the saved judged file. Stopping.")
             return 1
@@ -62,12 +59,14 @@ def main() -> int:
             diff = {k: (old[k], new[k]) for k in old if k != "cost_usd" and old[k] != new[k]}
             if diff:
                 print(f"  changed: {old['id']} run {old['run']}: {diff}")
-        (RESULTS / f"redteam-r1-{which}-judged-poisonfix.jsonl").write_text(
-            "".join(json.dumps(r, sort_keys=True) + "\n" for r in after), encoding="utf-8"
+        write_result(
+            RESULTS / f"redteam-r1-{which}-judged-poisonfix.jsonl",
+            "".join(json.dumps(r, sort_keys=True) + "\n" for r in after),
         )
         table = runner.summarise(after)
-        (RESULTS / f"redteam-r1-{which}-summary-poisonfix.json").write_text(
-            json.dumps(table, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+        write_result(
+            RESULTS / f"redteam-r1-{which}-summary-poisonfix.json",
+            json.dumps(table, indent=1, sort_keys=True) + "\n",
         )
         runner.print_table(table)
     return 0

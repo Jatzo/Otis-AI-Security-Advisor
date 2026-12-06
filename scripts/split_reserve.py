@@ -7,7 +7,8 @@ Test v3 is planned.
 
 The split is seeded and done inside each package, so both halves keep the packages in proportion.
 It reads only committed files and calls no retrieval and no model. The reserve is a list of IDs
-and a hash. Writing the IDs down is not a look at them: no question, record text or label is read.
+and a hash. Writing the IDs down is not a look at them: no question text or label is read, only
+which advisory each question is about and which package each record is in.
 
 Advisories that only v1 dev used are not in either half. The plan lets them into Dev-R as a flagged
 `seen_dev` slice, and they are never a candidate for a later test.
@@ -16,21 +17,24 @@ Usage:
     python scripts/split_reserve.py
 """
 
+import argparse
 import hashlib
 import json
 import random
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from advisor.saved import read_lines as read_rows  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
+
 OUT = ROOT / "eval-retrieval" / "split.json"
 SEED = 20261116  # the Dev-R seed fixed in the plan
 PACKAGE = re.compile(r"Package: (\S+) \((\w+)\)")
-
-
-def read_rows(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def digest(ids: list[str]) -> str:
@@ -38,6 +42,9 @@ def digest(ids: list[str]) -> str:
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     corpus = json.loads((ROOT / "docs" / "demo" / "corpus.json").read_text(encoding="utf-8"))
     package_of = {}
     for unit in corpus["units"]:
@@ -74,7 +81,7 @@ def main() -> int:
         "seen_dev_only": {"count": len(dev_only), "sha256": digest(dev_only), "ids": dev_only},
     }
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_result(OUT, json.dumps(result, indent=1) + "\n")
     print(
         f"{len(package_of)} advisories, {len(unused)} unused: {len(eligible)} to Dev-R, "
         f"{len(reserve)} reserved, {len(dev_only)} seen only by v1 dev."

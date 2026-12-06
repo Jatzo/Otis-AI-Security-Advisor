@@ -6,6 +6,7 @@ measured here and no model is called. Run it to rebuild docs/img/*.svg:
     python scripts/make_figures.py
 """
 
+import argparse
 import sys
 from html import escape
 from pathlib import Path
@@ -182,14 +183,10 @@ def architecture():
     body.append(text(475, 292, "records", 11.5, 400, FAINT))
     body.append(text(908, 292, "facts, read afresh", 11.5, 400, FAINT))
     # principles
-    for x, row in [
-        (32, ["Retrieval and the model answer.", "Code only checks and grades.", "ADR 0001"]),
-        (32 + 0, []),
-    ]:
-        if row:
-            body.append(rect(x, 312, 312, 70, "#FFFFFF", GREY_L, 12))
-            body.append(lines(x + 16, 337, row[:2], 12.5, 18, INK, "start", 600))
-            body.append(text(x + 16, 372, row[2], 11.5, 400, FAINT))
+    row = ["Retrieval and the model answer.", "Code only checks and grades.", "ADR 0001"]
+    body.append(rect(32, 312, 312, 70, "#FFFFFF", GREY_L, 12))
+    body.append(lines(48, 337, row[:2], 12.5, 18, INK, "start", 600))
+    body.append(text(48, 372, row[2], 11.5, 400, FAINT))
     body.append(rect(32, 398, 1122, 54, "#FFFFFF", GREY_L, 12))
     body.append(text(48, 420, "Fail closed.", 12.5, 700, PINK_D))
     body.append(
@@ -541,7 +538,7 @@ def where_answers_go():
             text(
                 x + w / 2,
                 146,
-                lab if n < 10 else f"{lab}",
+                lab,
                 22 if n >= 10 else 18,
                 700,
                 tc,
@@ -949,6 +946,9 @@ def threat_model():
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     save("architecture.svg", architecture())
     save("evaluation-trail.svg", evaluation_trail())
     save("retrieval-ladder.svg", retrieval_ladder())

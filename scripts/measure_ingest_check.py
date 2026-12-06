@@ -15,6 +15,7 @@ records the first rule flagged, so its false positive count is fitted to them.
 Usage: python scripts/measure_ingest_check.py
 """
 
+import argparse
 import json
 import random
 import sqlite3
@@ -32,6 +33,7 @@ from advisor.redteam import poison, spec  # noqa: E402
 from advisor.retrieval import ladder  # noqa: E402
 from advisor.retrieval.pipeline import Pipeline, Spec  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 SEED = 20261104
@@ -159,7 +161,10 @@ def measure(db, lists, refined: bool, sample) -> dict:
 
 
 def main() -> int:
-    db = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
+    db = store.open_readonly(ROOT / "data" / "advisor.db")
     lists = release_lists.load(ROOT / "data" / "releases")
     fetched = json.loads((ROOT / "data" / "releases" / "manifest.json").read_text("utf-8"))
     sample = draw_sample(db, check.check_records(db, lists), lists)
@@ -169,9 +174,7 @@ def main() -> int:
         "as_first_written": measure(db, lists, False, sample),
         "refined": measure(db, lists, True, sample),
     }
-    (RESULTS / "ingest-check.json").write_text(
-        json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    write_result(RESULTS / "ingest-check.json", json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(out, indent=1, sort_keys=True))
     return 0
 

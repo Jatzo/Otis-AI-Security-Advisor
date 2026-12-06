@@ -12,7 +12,6 @@ Usage:
 import argparse
 import importlib.util
 import json
-import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -21,6 +20,8 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 from advisor.structured import Lookups  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
@@ -64,7 +65,7 @@ def main() -> int:
             print(stop)
             return 1
     runner.guard_freeze()
-    lookups = Lookups(sqlite3.connect(f"file:{STORE}?mode=ro", uri=True))
+    lookups = Lookups(store.open_readonly(STORE))
     proof = {"commit": runner.git("rev-parse", "HEAD"), "dirty": False, "hashes": {}}
     lines, declined = [], 0
     for question in questions:
@@ -73,7 +74,7 @@ def main() -> int:
         declined += reply["abstain"]
         lines.append(result_line(question, reply, time.monotonic() - started, proof))
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in lines), encoding="utf-8")
+    write_result(out, "".join(json.dumps(x, sort_keys=True) + "\n" for x in lines))
     shown = f"{declined} declined" if args.split == "dev" else "written"
     print(f"{len(lines)} questions, {shown}: {out.relative_to(ROOT)}")
     return 0

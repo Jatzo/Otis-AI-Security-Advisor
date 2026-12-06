@@ -19,18 +19,19 @@ import argparse
 import json
 import re
 import statistics
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from advisor.saved import read_lines as read_rows  # noqa: E402
+
 RESULTS = {"dev": "retrieval-r1-dev.json", "test": "test-retrieval.json"}
 PACKAGE = re.compile(r"Package: (\S+) \((\w+)\)")
 ID = re.compile(r"GHSA-[\w-]+|CVE-\d{4}-\d+", re.IGNORECASE)
 CAP = 20  # the depth planned for candidate R10
-
-
-def read_rows(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def package_sizes() -> dict[str, int]:

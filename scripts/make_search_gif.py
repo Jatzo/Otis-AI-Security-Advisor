@@ -13,6 +13,7 @@ Usage:
     python scripts/make_search_gif.py
 """
 
+import argparse
 import json
 import re
 import sqlite3
@@ -28,6 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import make_demo_gif  # noqa: E402
 from build_search_index import published_docs  # noqa: E402
 
+from advisor import store  # noqa: E402
 from advisor.retrieval.bm25 import Bm25Index  # noqa: E402
 from advisor.retrieval.metrics import evidence_ids  # noqa: E402
 
@@ -96,7 +98,10 @@ def search_data(db: sqlite3.Connection) -> dict:
 
 
 def main() -> int:
-    db = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
+    db = store.open_readonly(ROOT / "data" / "advisor.db")
     data = search_data(db)
     DATA.write_text(
         "// Written by scripts/make_search_gif.py from the real keyword search. Do not edit.\n"

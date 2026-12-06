@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_replay import EMAIL  # noqa: E402
 
+from advisor import store  # noqa: E402
 from advisor.generation.reading import normal_id  # noqa: E402
 from advisor.retrieval.bm25 import Bm25Index  # noqa: E402
 from advisor.retrieval.units import Doc, build_units, whole_docs  # noqa: E402
@@ -65,7 +66,8 @@ def scrub(text: str) -> str:
 
 
 def published_docs(db: sqlite3.Connection) -> list[Doc]:
-    """The documents as the page publishes them: the units, with email addresses replaced."""
+    """The documents as the page publishes them: the units, with email addresses replaced and with
+    example passwords and keys of 12 characters or more replaced. A shorter quoted value stays."""
     return [
         Doc(d.doc_id, d.unit_id, scrub(d.header), scrub(d.body))
         for d in whole_docs(build_units(db))
@@ -147,7 +149,7 @@ def main() -> int:
     parser.add_argument("--corpus", default=str(CORPUS))
     parser.add_argument("--tokens", default=str(TOKENS))
     args = parser.parse_args()
-    db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    db = store.open_readonly(args.db)
     docs = published_docs(db)
     corpus = corpus_file(docs, fold_table(docs))
     tokens = token_file(tokens_of(docs))

@@ -8,8 +8,8 @@ Usage:
     python scripts/count_package_tokens.py
 """
 
+import argparse
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import anthropic  # noqa: E402
 
+from advisor import store  # noqa: E402
 from advisor.generation import answer  # noqa: E402
 from advisor.longcontext import package_records, system_blocks  # noqa: E402
 from advisor.packages import PACKAGES  # noqa: E402
@@ -28,12 +29,15 @@ STORE = ROOT / "data" / "advisor.db"
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     key = answer.read_key()
     if not key:
         print("No ANTHROPIC_API_KEY. Add it to .env (gitignored), then run again.")
         return 1
     client = anthropic.Anthropic(api_key=key, max_retries=2)
-    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    db = store.open_readonly(STORE)
     units = build_units(db)
     counts = {}
     for _, name in PACKAGES:

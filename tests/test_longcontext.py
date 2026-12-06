@@ -56,7 +56,7 @@ def test_the_prompt_holds_every_record_of_the_named_package_and_no_other():
 
 def test_the_records_are_in_a_cached_block_after_the_instructions_and_the_order_is_fixed():
     records = package_records(UNIT_LIST, ["django"])
-    first, second = system_blocks(records), system_blocks(list(reversed(records)))
+    first = system_blocks(records)
 
     assert first[0] == {
         "type": "text",
@@ -64,7 +64,11 @@ def test_the_records_are_in_a_cached_block_after_the_instructions_and_the_order_
     }
     assert first[1]["cache_control"] == {"type": "ephemeral"} and "cache_control" not in first[0]
     assert "<evidence id=" in first[1]["text"]
-    assert first == system_blocks(records) and second[1]["text"] != ""
+    assert first == system_blocks(records)
+    # Whatever order the units come in, the records are put in unit ID order.
+    shuffled = package_records(list(reversed(UNIT_LIST)), ["django"])
+    assert [u.unit_id for u in shuffled] == [u.unit_id for u in records]
+    assert [u.unit_id for u in records] == sorted(u.unit_id for u in records)
 
 
 def test_the_request_has_the_baselines_settings_and_the_question_alone_in_the_user_turn():
@@ -76,8 +80,11 @@ def test_the_request_has_the_baselines_settings_and_the_question_alone_in_the_us
     assert not {"temperature", "top_p", "top_k", "tools", "fallbacks"} & set(request)
 
 
-def test_the_worst_case_is_every_token_at_full_price_plus_the_whole_output_limit():
-    assert rows.worst_case(1_000_000) == pytest.approx(2.0 + 0.16)
+def test_the_worst_case_prices_every_token_as_a_cache_write_plus_the_whole_output_limit():
+    # The request marks its evidence for caching, and a cache write costs more than plain input,
+    # so the first call for each package is the dearest one the cap has to cover.
+    assert rows.worst_case(1_000_000) == pytest.approx(answer.PRICE["cache_write"] + 0.16)
+    assert answer.PRICE["cache_write"] > answer.PRICE["input"]
 
 
 def start(tmp_path, monkeypatch, client, questions, **caps):

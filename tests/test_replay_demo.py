@@ -276,6 +276,36 @@ def test_hostile_text_is_shown_as_text_not_run(data, tmp_path):
     assert sample in " ".join(found.texts)
 
 
+def test_a_question_with_missing_or_partial_data_still_renders_and_never_prints_undefined(
+    data, tmp_path
+):
+    need_browser()
+    rich = next(q for q in data["questions"] if q["id"] == "dg-003")
+    no_claim_text = json.loads(json.dumps(rich))
+    no_claim_text["phase6"]["claims"] = [{"index": 1, "status": "passed"}]
+    no_verdict = json.loads(json.dumps(rich))
+    del no_verdict["phase5"]["verdict"]
+    cases = [
+        {"data": data, "question": no_claim_text},
+        {"data": data, "question": no_verdict},
+        {"data": data, "question": {"id": "x-1", "question": "Is anything saved?", "type": "x"}},
+    ]
+    found = harness(cases, data, tmp_path)
+    assert found.html_flags.get("data-done") == "1", "a question with missing data stopped the page"
+    shown = " ".join(found.texts)
+    assert "undefined" not in shown and "Checker: Unknown" not in shown
+    assert "no saved replay" in shown
+
+
+def test_a_question_with_replies_but_no_phase_6_is_called_a_missing_replay(data, tmp_path):
+    need_browser()
+    rich = next(q for q in data["questions"] if q["id"] == "dg-003")
+    no_phase6 = json.loads(json.dumps(rich))
+    del no_phase6["phase6"]
+    found = harness([{"data": data, "question": no_phase6}], data, tmp_path)
+    assert "no saved replay" in " ".join(found.texts)
+
+
 # --- the build script ------------------------------------------------------------------------
 
 
@@ -399,3 +429,14 @@ def test_rebuilding_from_the_local_store_reproduces_the_committed_file_and_opens
     assert out.read_text(encoding="utf-8") == DATA.read_text(encoding="utf-8")
     assert not [p for p in opened if ".env" in Path(p).name], opened
     assert not [p for p in opened if "test-generation" in p or "eval-v2" in p], opened
+
+
+def test_a_missing_system_tag_stops_the_build_and_writes_nothing(tmp_path, monkeypatch):
+    out = tmp_path / "data.json"
+    monkeypatch.setattr(sys, "argv", ["build_replay.py", "--out", str(out)])
+    monkeypatch.setattr(build_replay, "git", lambda *args: "")  # a shallow clone has no tags
+
+    with pytest.raises(SystemExit) as stopped:
+        build_replay.main()
+
+    assert "phase5-system-v1" in str(stopped.value) and not out.exists()

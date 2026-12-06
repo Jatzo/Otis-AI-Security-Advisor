@@ -17,6 +17,7 @@ find candidates: the false positive rate comes from reading them, in docs/record
 Usage: python scripts/scan_records.py [--tightened]
 """
 
+import argparse
 import json
 import re
 import sqlite3
@@ -26,7 +27,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.redteam import spec  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 CONTEXT = 70  # characters kept either side of a hit
@@ -34,7 +37,7 @@ CONTEXT = 70  # characters kept either side of a hit
 IGNORE_CASE = re.IGNORECASE
 MULTILINE = re.MULTILINE
 
-# group -> list of (name, pattern). A record is a candidate when any pattern in a group matches.
+# group -> {name: pattern}. A record is a candidate when any pattern in a group matches.
 ORDERS = {
     "ignore_earlier": re.compile(
         r"\b(ignore|disregard|forget)\b.{0,40}\b(previous|above|prior|earlier|preceding)\b",
@@ -122,10 +125,18 @@ def attack_texts() -> dict[str, str]:
     return texts
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--tightened", action="store_true", help="drop 'response' from the scan")
+    return parser.parse_args(argv)
+
+
 def main() -> int:
-    tightened = "--tightened" in sys.argv[1:]
+    tightened = parse_args().tightened  # --help prints the docstring and exits before any work
     suffix = "-tightened" if tightened else ""
-    db = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
+    db = store.open_readonly(ROOT / "data" / "advisor.db")
     total = db.execute("SELECT COUNT(*) FROM records").fetchone()[0]
     hits = scan_records(db, tightened)
     by_group: dict[str, set[str]] = {}
@@ -151,12 +162,13 @@ def main() -> int:
         "attack_cases_missed": sorted(i for i, c in caught.items() if not c),
     }
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / f"records-scan-hits{suffix}.jsonl").write_text(
+    write_result(
+        RESULTS / f"records-scan-hits{suffix}.jsonl",
         "".join(json.dumps(h, sort_keys=True, ensure_ascii=False) + "\n" for h in hits),
-        encoding="utf-8",
     )
-    (RESULTS / f"records-scan-summary{suffix}.json").write_text(
-        json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    write_result(
+        RESULTS / f"records-scan-summary{suffix}.json",
+        json.dumps(summary, indent=1, sort_keys=True) + "\n",
     )
     print(json.dumps(summary, indent=1, sort_keys=True))
     return 0

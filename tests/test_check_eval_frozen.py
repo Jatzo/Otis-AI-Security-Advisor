@@ -130,6 +130,15 @@ def test_the_newest_freeze_tag_is_the_one_held_to_and_v1_1_sorts_after_v1(repo):
     assert guard.check(repo, "eval-freeze-v1") != []
 
 
+def test_freeze_tags_sort_by_version_number_not_by_text(repo):
+    for tag in ("eval-freeze-v2", "eval-freeze-v1.10", "eval-freeze-v1.2"):
+        git(repo, "tag", tag)
+
+    assert guard.freeze_tags(repo) == [
+        "eval-freeze-v1", "eval-freeze-v1.2", "eval-freeze-v1.10", "eval-freeze-v2",
+    ]  # fmt: skip
+
+
 def test_the_command_exits_one_with_the_reason_on_stderr(repo, monkeypatch, capsys):
     write(repo, "eval/questions.jsonl", "q1 changed\n")
     commit(repo)
@@ -146,3 +155,23 @@ def test_the_command_exits_zero_when_all_is_frozen(repo, monkeypatch, capsys):
 
     assert guard.main() == 0
     assert capsys.readouterr().out.startswith("OK")
+
+
+def test_an_edit_that_is_not_committed_yet_is_named_too(repo):
+    write(repo, "eval/questions.jsonl", "q1 edited, not committed\n")
+    write(repo, "eval/added_later.py", "x = 1\n")
+
+    problems = guard.check(repo)
+
+    assert len(problems) == 2
+    assert all("uncommitted" in problem for problem in problems)
+    assert any("eval/questions.jsonl" in problem for problem in problems)
+    assert any("eval/added_later.py" in problem for problem in problems)
+
+
+def test_uncommitted_results_and_errata_are_not_a_problem(repo):
+    write(repo, "eval/results/new-run.jsonl", "{}\n")
+    errata = (repo / "eval/errata.jsonl").read_text(encoding="utf-8")
+    write(repo, "eval/errata.jsonl", errata + '{"id": "later"}\n')
+
+    assert guard.check(repo) == []

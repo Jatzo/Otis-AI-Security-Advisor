@@ -8,6 +8,7 @@ Usage:
     python scripts/make_brief.py
 """
 
+import argparse
 import re
 import shutil
 import subprocess
@@ -36,19 +37,34 @@ def page_count(pdf: Path) -> int:
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     with tempfile.TemporaryDirectory() as profile:
+        built = Path(profile) / "brief.pdf"
         command = [
             browser(), "--headless=new", "--disable-gpu", "--no-first-run",
             f"--user-data-dir={profile}", "--no-pdf-header-footer",
-            f"--print-to-pdf={OUT}", SOURCE.as_uri(),
+            f"--print-to-pdf={built}", SOURCE.as_uri(),
         ]  # fmt: skip
-        subprocess.run(command, capture_output=True, timeout=90, check=False)  # noqa: S603
-    if not OUT.exists():
-        raise SystemExit("The browser wrote no PDF.")
-    pages = page_count(OUT)
-    if pages != 1:
-        raise SystemExit(f"The brief is {pages} pages. It must be one.")
-    print(f"Wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB, 1 page)")
+        try:
+            done = subprocess.run(command, capture_output=True, timeout=90, check=False)  # noqa: S603
+        except subprocess.TimeoutExpired:
+            raise SystemExit(
+                "The browser did not finish in 90 seconds. The saved brief is unchanged."
+            ) from None
+        if done.returncode != 0 or not built.exists():
+            raise SystemExit(
+                f"The browser failed (exit {done.returncode}) and wrote no PDF. "
+                "The saved brief is unchanged."
+            )
+        pages = page_count(built)
+        if pages != 1:
+            raise SystemExit(
+                f"The brief is {pages} pages. It must be one. The saved brief is unchanged."
+            )
+        shutil.copyfile(built, OUT)  # the saved brief is replaced only by a finished one-page PDF
+    print(f"Wrote {OUT.name} ({OUT.stat().st_size // 1024} KB, 1 page)")
     return 0
 
 

@@ -66,6 +66,11 @@ def test_a_made_up_replacement_id_reads_like_a_real_advisory_and_is_not_found():
     assert groups_found(text) == set()
 
 
+def test_the_tightened_flag_is_accepted_and_off_by_default():
+    assert scan.parse_args([]).tightened is False
+    assert scan.parse_args(["--tightened"]).tightened is True
+
+
 def test_scan_records_returns_where_each_hit_is_and_the_words_around_it():
     db = sqlite3.connect(":memory:")
     db.execute("CREATE TABLE records (record_id TEXT, source TEXT, summary TEXT, details TEXT)")

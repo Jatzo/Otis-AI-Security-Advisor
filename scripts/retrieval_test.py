@@ -13,7 +13,6 @@ Usage:
 import argparse
 import importlib.util
 import json
-import sqlite3
 import statistics
 import sys
 import time
@@ -22,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.retrieval import ladder  # noqa: E402
 from advisor.retrieval.metrics import evidence_ids  # noqa: E402
 from advisor.retrieval.pipeline import Pipeline, Spec  # noqa: E402
@@ -100,7 +100,7 @@ def main() -> int:
         return 1
 
     items, left_out = load_items(args.split)
-    db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    db = store.open_readonly(args.db)
     pipeline = Pipeline(build_units(db))
     rows, seconds = [], []
     for item in items:

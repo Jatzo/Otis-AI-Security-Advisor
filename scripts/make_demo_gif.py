@@ -58,7 +58,7 @@ def total_ticks(exe: str, work: Path, frame: Path) -> tuple[int, int]:
 def shoot(exe: str, work: Path, tick: int, frame: Path) -> Path:
     target = work / f"f{tick:04d}.png"
     run_browser(
-        exe, work / f"p{tick % WORKERS}x{tick}", f"--screenshot={target}",
+        exe, work / f"p{tick}", f"--screenshot={target}",
         f"--window-size={SIZE[0]},{SIZE[1]}", "--force-device-scale-factor=1",
         frame.as_uri() + f"#tick={tick}",
     )  # fmt: skip

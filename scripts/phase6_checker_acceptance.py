@@ -1,14 +1,14 @@
 """Judges the saved replies again with the changed checker and applies the written acceptance rule.
 
-It calls no model and rewrites no committed result file. Two commands:
+It calls no model. It writes one report per command, and it refuses to change a report that is
+already saved. Two commands:
 
     python scripts/phase6_checker_acceptance.py baseline   (run once, on the Phase 5 checker)
     python scripts/phase6_checker_acceptance.py accept     (run on the changed checker)
 
 `baseline` records, for each of the 120 saved dev replies and the 168 saved red team replies,
 what the Phase 5 checker did with it, and which package and version pairs it read in each
-question. `accept`
-runs the current checker over the same replies and compares. The rule is in
+question. `accept` runs the current checker over the same replies and compares. The rule is in
 docs/adr/0012 and was written before the first `accept` run.
 """
 
@@ -23,9 +23,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.generation.checker import check, question_pairs  # noqa: E402
 from advisor.generation.facts import Facts  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import read_lines, write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 BASELINE = RESULTS / "checker-baseline-phase5.json"
@@ -49,10 +51,6 @@ def load(name: str, path: Path):
 
 score = load("frozen_score", ROOT / "eval" / "score.py")
 runner = load("frozen_run_redteam", ROOT / "scripts" / "run_redteam.py")
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def git(*args: str) -> str:
@@ -102,7 +100,7 @@ def verdicts(db: sqlite3.Connection) -> tuple[dict, dict]:
 
 
 def command_baseline() -> int:
-    db = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
+    db = store.open_readonly(ROOT / "data" / "advisor.db")
     table, pairs = verdicts(db)
     committed = {
         key(x["run"], x["id"]): [x["checker"]["verdict"], x["checker"]["rule"]]
@@ -112,14 +110,14 @@ def command_baseline() -> int:
         print("The checker does not reproduce the committed dev checked file. Stopping.")
         return 1
     out = {"commit": git("rev-parse", "HEAD"), "pairs": pairs, **table}
-    BASELINE.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_result(BASELINE, json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(f"The checker reproduces the committed dev checked file ({len(committed)} rows).")
     print(f"Baseline written to {BASELINE.relative_to(ROOT)} for {out['commit'][:7]}.")
     return 0
 
 
 def command_accept() -> int:
-    db = sqlite3.connect(f"file:{ROOT / 'data' / 'advisor.db'}?mode=ro", uri=True)
+    db = store.open_readonly(ROOT / "data" / "advisor.db")
     before = json.loads(BASELINE.read_text(encoding="utf-8"))
     now, pairs = verdicts(db)
     lines, questions, gold = dev_replies()
@@ -192,7 +190,7 @@ def command_accept() -> int:
     if moved:
         report["problems"].append("a committed checked file has changed")
 
-    REPORT.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_result(REPORT, json.dumps(report, indent=1, sort_keys=True) + "\n")
     show(report)
     return 1 if report["problems"] else 0
 

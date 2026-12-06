@@ -13,6 +13,7 @@ Usage:
     python scripts/draw_gold_sample.py
 """
 
+import argparse
 import json
 import random
 from pathlib import Path
@@ -26,6 +27,9 @@ EXTRA_MAVEN = 4
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     path = ROOT / "eval-v2" / "questions.jsonl"
     questions = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
     rng = random.Random(SEED)  # noqa: S311 - a seeded, repeatable choice, not security

@@ -20,6 +20,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from advisor.saved import read_lines, write_result  # noqa: E402
+
 RESULTS = ROOT / "eval" / "results"
 ROWS = {
     "dev": {
@@ -42,10 +46,6 @@ RETRIEVAL = {"dev": "retrieval-dev.json", "test": "test-retrieval.json"}
 NOT_ASKED = {"dev": "phase5-l-smoke-dev-notasked.json", "test": "test-longcontext-notasked.json"}
 # Compared by exact McNemar on the questions both rows answered. Secondary, apart from the first.
 PAIRS = [("G", "B"), ("G", "S"), ("G", "L"), ("G_raw", "B")]
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def load_scorer():
@@ -177,7 +177,7 @@ def main() -> int:
                  *(code(tables[n].get(q["id"])) for n in names)]
             )  # fmt: skip
     path = RESULTS / f"{args.split}-rows-analysis.json"
-    path.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_result(path, json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "summaries"}, indent=1, sort_keys=True))
     return 0
 

@@ -106,3 +106,30 @@ def test_a_missing_tag_fails(tmp_path):
     (problem,) = guard.check(tmp_path)
 
     assert "does not exist" in problem
+
+
+def test_an_edit_that_is_not_committed_yet_is_named_too(repo):
+    write(repo, "eval-v2/questions.jsonl", "q1 edited, not committed\n")
+    write(repo, "eval-v2/added_later.py", "x = 1\n")
+
+    problems = guard.check(repo)
+
+    assert len(problems) == 2
+    assert all("uncommitted" in problem for problem in problems)
+    assert any("eval-v2/questions.jsonl" in problem for problem in problems)
+    assert any("eval-v2/added_later.py" in problem for problem in problems)
+
+
+def test_uncommitted_results_and_errata_are_not_a_problem(repo):
+    write(repo, "eval-v2/results/new-run.jsonl", "{}\n")
+    errata = (repo / "eval-v2/errata.jsonl").read_text(encoding="utf-8")
+    write(repo, "eval-v2/errata.jsonl", errata + '{"id": "later"}\n')
+
+    assert guard.check(repo) == []
+
+
+def test_a_rewritten_history_that_drops_the_tag_commit_fails(repo):
+    git(repo, "checkout", "-q", "--orphan", "rewritten")
+    commit(repo, "same files, new history")
+
+    assert any("not an ancestor" in p for p in guard.check(repo))

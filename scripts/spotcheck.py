@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from advisor.generation.reading import ANY_ID, normal_id, read_reply  # noqa: E402
+from advisor.saved import read_lines  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 SEED = 20261102
@@ -35,10 +36,6 @@ FILES = {
 
 def sample_path(split: str) -> Path:
     return RESULTS / ("spotcheck-sample.json" if split == "test" else "spotcheck-sample-dev.json")
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def draw(questions: list[dict]) -> list[dict]:

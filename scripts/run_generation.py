@@ -29,6 +29,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from pathlib import Path
@@ -38,6 +39,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import anthropic  # noqa: E402
 
+from advisor import store  # noqa: E402
 from advisor.generation import answer  # noqa: E402
 from advisor.generation.checker import check  # noqa: E402
 from advisor.generation.completeness import Completeness  # noqa: E402
@@ -139,6 +141,8 @@ def recheck_target(recheck_to: str | None, default: Path) -> Path:
             f"{path.name} would take the name of a results file. Give --recheck-to a name that "
             "does not end in -checked.jsonl or -raw.jsonl, such as NAME-checked-phase6.jsonl."
         )
+    if path.exists():
+        raise SystemExit(f"{path.name} already exists, and a recheck does not write over a file.")
     return path
 
 
@@ -244,7 +248,7 @@ def test_problem(args, raw_path: Path, questions: list[dict], preflight_problems
 
 
 def open_store(path: str) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    return store.open_readonly(path)
 
 
 def run_questions(
@@ -318,6 +322,30 @@ def recheck(
     return counts
 
 
+def recheck_in_place(
+    questions: list[dict], units_by_id: dict, facts: Facts, raw_path: Path, checked_path: Path,
+    completeness: Completeness | None = None,
+) -> Counter:  # fmt: skip
+    """The default recheck: rebuild the checked file next to the raw one. A checked file that is not
+    there yet is written. One that is there is only left as it is, and a recheck that would give a
+    different file is refused, because the file is a saved result. The recheck runs into a
+    temporary folder first, so the saved file is never touched until it is known to match."""
+    if not checked_path.exists():
+        return recheck(questions, units_by_id, facts, raw_path, checked_path, completeness)
+    with tempfile.TemporaryDirectory() as folder:
+        trial = Path(folder) / checked_path.name
+        counts = recheck(questions, units_by_id, facts, raw_path, trial, completeness)
+        same = trial.read_bytes().replace(b"\r", b"") == checked_path.read_bytes().replace(
+            b"\r", b""
+        )
+    if not same:
+        raise SystemExit(
+            f"This recheck would change {checked_path.name}, which is a saved result. Give "
+            "--recheck-to a new name to keep both."
+        )
+    return counts
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default=str(ROOT / "data" / "advisor.db"))
@@ -378,12 +406,19 @@ def main() -> int:
 
     guard_freeze()
     if args.recheck:
-        checked_path = recheck_target(args.recheck_to, checked_path)
-        counts = recheck(questions, units_by_id, Facts(db), raw_path, checked_path, completeness)
+        if args.recheck_to:
+            checked_path = recheck_target(args.recheck_to, checked_path)
+            counts = recheck(
+                questions, units_by_id, Facts(db), raw_path, checked_path, completeness
+            )
+        else:
+            counts = recheck_in_place(
+                questions, units_by_id, Facts(db), raw_path, checked_path, completeness
+            )
         if args.split == "dev":  # nothing about test outcomes is shown before all rows are in
             for (route, verdict), number in sorted(counts.items()):
                 print(f"{route:<8}{verdict:<14}{number}")
-        print(f"Written to {checked_path.relative_to(ROOT)}")
+        print(f"Checked file: {checked_path}")
         return 0
 
     if args.max_spend is None or args.phase_cap is None:

@@ -92,6 +92,9 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(text).hexdigest()
 
 
+COMPUTE_FAILURES = (LookupError, ValueError, TypeError, ArithmeticError, OSError, StopIteration)
+
+
 def load_pins() -> dict[str, str]:
     return json.loads(PINS.read_text(encoding="utf-8")) if PINS.exists() else {}
 
@@ -101,6 +104,7 @@ def run(claims: list[Claim], readme: str, pins: dict[str, str]) -> tuple[list[st
     problems: list[str] = []
     cleaned = prose(readme)
     covered = []  # (start, end) spans of the cleaned text
+    checked: set[str] = set()  # sources already checked, so each is reported once
     for claim in claims:
         start = cleaned.find(claim.text)
         if start < 0:
@@ -118,12 +122,15 @@ def run(claims: list[Claim], readme: str, pins: dict[str, str]) -> tuple[list[st
                 continue
             try:
                 actual = compute() if callable(compute) else compute
-            except (LookupError, ValueError, TypeError, KeyError, StopIteration) as error:
+            except COMPUTE_FAILURES as error:
                 problems.append(f"{token!r} in {claim.text[:50]!r} could not be computed: {error}")
                 continue
             if not same(token, actual):
                 problems.append(f"{token!r} in {claim.text[:50]!r} is {actual} in the data")
         for source in claim.sources:
+            if source in checked:
+                continue
+            checked.add(source)
             path = ROOT / source
             if not path.exists():
                 problems.append(f"Source missing: {source}")
@@ -142,7 +149,8 @@ def run(claims: list[Claim], readme: str, pins: dict[str, str]) -> tuple[list[st
             for b, a, t, _ in IGNORED
         ):
             continue
-        uncovered.append(f"{match.group()} near {cleaned[match.start() - 25 : match.end() + 25]!r}")
+        near = cleaned[max(0, match.start() - 25) : match.end() + 25]
+        uncovered.append(f"{match.group()} near {near!r}")
     return problems, uncovered
 
 

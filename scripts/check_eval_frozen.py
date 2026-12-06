@@ -8,7 +8,7 @@ freeze that cannot be shown is not a freeze.
 Frozen: every file under eval/ except eval/results/ and eval/errata.jsonl. The errata file may
 only grow: what the tag held must still be its first bytes.
 
-Usage: python scripts/check_eval_frozen.py [--tag eval-freeze-v1.1]
+Usage: python scripts/check_eval_frozen.py [--tag eval-freeze-v1]
 """
 
 import argparse
@@ -16,6 +16,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import frozen_check  # noqa: E402  (the sibling file scripts/frozen_check.py)
 
 TAG_PATTERN = re.compile(r"eval-freeze-v(\d+(?:\.\d+)*)")
 ERRATA = "eval/errata.jsonl"
@@ -81,7 +84,7 @@ def check(repo: Path, tag: str | None = None) -> list[str]:
             )
     if not show_errata(repo, "HEAD").startswith(show_errata(repo, tag)):
         problems.append(f"{ERRATA} was edited, not appended to, since {tag}.")
-    return problems
+    return problems + frozen_check.uncommitted(repo, "eval", ERRATA, NOT_FROZEN_PREFIX)
 
 
 def main() -> int:

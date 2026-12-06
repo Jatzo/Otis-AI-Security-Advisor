@@ -11,6 +11,7 @@ Usage:
     python scripts/make_replay_gif.py
 """
 
+import argparse
 import functools
 import http.server
 import shutil
@@ -89,6 +90,9 @@ def scroll(waypoints: tuple) -> str:
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     exe = browser()
     server = serve()
     port = server.server_address[1]

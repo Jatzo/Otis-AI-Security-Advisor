@@ -89,7 +89,7 @@
       var item = element("li");
       var found = own(CLAIMS, claim && claim.status) || ["Unknown", "neutral"];
       item.appendChild(badge(found[0], found[1]));
-      item.appendChild(element("span", " " + (claim && claim.claim), "claim"));
+      item.appendChild(element("span", " " + ((claim && claim.claim) || ""), "claim"));
       if (claim && claim.reason) item.appendChild(element("p", claim.reason, "reason"));
       list.appendChild(item);
     });
@@ -107,7 +107,7 @@
       section.appendChild(element("p", note, "same"));
     } else {
       renderView(section, entry.view);
-      if (entry.verdict !== null) {
+      if (entry.verdict != null) {
         var line = "Checker: " + (own(CHECKS, entry.verdict) || "Unknown");
         if (typeof entry.rule === "number") line += " at rule " + entry.rule;
         section.appendChild(element("p", line, "check"));
@@ -147,8 +147,12 @@
     container.replaceChildren();
     if (!question || typeof question !== "object") return;
     var type = own(TYPES, question.type) || "Question";
-    container.appendChild(element("p", type + " · " + question.id, "kicker"));
+    container.appendChild(element("p", question.id ? type + " · " + question.id : type, "kicker"));
     container.appendChild(element("h2", question.question));
+    if (!question.raw || !question.phase5 || !question.phase6) {
+      container.appendChild(element("p", "This question has no saved replay data.", "same"));
+      return;
+    }
     var gold = element("p", null, "gold");
     gold.appendChild(element("strong", "Gold answer. "));
     gold.appendChild(element("span", question.gold && question.gold.text));
@@ -191,7 +195,8 @@
     container.textContent = "The replies were saved at commit " + short(meta && meta.run_commit) +
       ". The Phase 5 checker is the tag phase5-system-v1 (" + short(systems["phase5-system-v1"]) +
       "). The Phase 6 checker is the tag phase6-system-v1 (" + short(systems["phase6-system-v1"]) +
-      "), run over the same saved replies with no new model call. Run 1 of 3 is shown.";
+      "), run over the same saved replies with no new model call. Run " +
+      ((meta && meta.run) || 1) + " of 3 is shown.";
   }
 
   function renderList(container, data, onPick) {
@@ -245,19 +250,33 @@
       renderSummary(document.getElementById("summary"), data.meta);
       renderSystems(document.getElementById("systems"), data.meta);
       var buttons;
+      var current = null;
+      if (!Array.isArray(data.questions) || !data.questions.length) {
+        detail.replaceChildren(element("p", "The saved answers hold no questions."));
+        return;
+      }
       function show(question, bringIntoView) {
+        current = question.id;
         renderQuestion(detail, data, question);
         markSelected(buttons, question.id, bringIntoView);
         if (QUESTION_ID.test(question.id)) window.location.hash = question.id;
+      }
+      function questionFromHash() {
+        var wanted = window.location.hash.slice(1);
+        if (!QUESTION_ID.test(wanted)) return null;
+        return data.questions.filter(function (q) { return q.id === wanted; })[0] || null;
       }
       buttons = renderList(document.getElementById("list"), data, function (question) {
         show(question);
         // On a phone the answer sits below the list, so bring it into view.
         if (window.matchMedia("(max-width: 44rem)").matches) detail.scrollIntoView({ block: "start" });
       });
-      var wanted = window.location.hash.slice(1);
-      var start = QUESTION_ID.test(wanted) ? data.questions.filter(function (q) { return q.id === wanted; })[0] : null;
-      show(start || data.questions[0], true);
+      show(questionFromHash() || data.questions[0], true);
+      // Back and Forward change the hash without reloading, so the page follows them.
+      window.addEventListener("hashchange", function () {
+        var question = questionFromHash();
+        if (question && question.id !== current) show(question, true);
+      });
     })
     .catch(function () {
       detail.replaceChildren(element("p", "The saved answers could not be loaded. Serve this folder with " +

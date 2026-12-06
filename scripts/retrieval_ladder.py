@@ -2,7 +2,8 @@
 
 Dev only: the questions are filtered to the dev split as they are read, and the run refuses to
 start unless everything frozen under eval/ still matches the freeze tag. Results go to
-eval/results/, which is outside the freeze.
+eval/results/, which is outside the freeze. The spend cap is checked before each model call, so
+the total can pass it by one call, which costs a fraction of a cent.
 
 Usage (after `uv sync --group ml`):
     python scripts/retrieval_ladder.py --max-spend 1
@@ -12,7 +13,6 @@ import argparse
 import importlib.util
 import json
 import os
-import sqlite3
 import statistics
 import subprocess
 import sys
@@ -23,12 +23,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.retrieval import decompose, ladder  # noqa: E402
 from advisor.retrieval.dense import SentenceTransformerEmbedder  # noqa: E402
 from advisor.retrieval.pipeline import Pipeline, Spec  # noqa: E402
 from advisor.retrieval.query import Hints  # noqa: E402
 from advisor.retrieval.rerank import CrossEncoderScorer  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 QUESTION_PREFIX = (
@@ -200,7 +202,7 @@ def main() -> int:
     }
     scorer = MemoScorer(CrossEncoderScorer(RERANKER, revisions[RERANKER]["revision"]))
 
-    db = sqlite3.connect(args.db)
+    db = store.open_readonly(args.db)
     units = build_units(db)
     spent = [0.0]
     cache_path = RESULTS / "decompositions.json"
@@ -286,8 +288,9 @@ def main() -> int:
         "latency_of_adopted": latency,
         "results": results,
     }
-    (RESULTS / "retrieval-dev.json").write_text(
-        json.dumps(output, indent=1, sort_keys=True, default=list) + "\n", encoding="utf-8"
+    write_result(
+        RESULTS / "retrieval-dev.json",
+        json.dumps(output, indent=1, sort_keys=True, default=list) + "\n",
     )
     print(f"Adopted: {current}. Spent on R8: ${spent[0]:.2f}.")
     print("Written to eval/results/retrieval-dev.json")

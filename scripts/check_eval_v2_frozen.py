@@ -16,61 +16,19 @@ Usage: python scripts/check_eval_v2_frozen.py [--tag eval-freeze-test-v2]
 """
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import frozen_check  # noqa: E402  (the sibling file scripts/frozen_check.py)
+
 TAG = "eval-freeze-test-v2"
-ERRATA = "eval-v2/errata.jsonl"
-NOT_FROZEN_PREFIX = "eval-v2/results/"
-
-
-def git(repo: Path, *args: str, binary: bool = False) -> subprocess.CompletedProcess:
-    return subprocess.run(  # noqa: S603
-        ["git", "-C", str(repo), *args],  # noqa: S607
-        capture_output=True, text=not binary, check=False,
-    )  # fmt: skip
-
-
-def blobs(repo: Path, ref: str) -> dict[str, str]:
-    """Path to blob id for every frozen file at a commit."""
-    listing = git(repo, "ls-tree", "-r", "--full-tree", ref, "--", "eval-v2").stdout
-    result = {}
-    for line in listing.splitlines():
-        meta, path = line.split("\t", 1)
-        if path != ERRATA and not path.startswith(NOT_FROZEN_PREFIX):
-            result[path] = meta.split()[2]
-    return result
-
-
-def show_errata(repo: Path, ref: str) -> bytes:
-    shown = git(repo, "show", f"{ref}:{ERRATA}", binary=True)
-    return shown.stdout if shown.returncode == 0 else b""
+FOLDER = "eval-v2"
 
 
 def check(repo: Path, tag: str = TAG) -> list[str]:
     """Every reason the freeze does not hold, or an empty list."""
-    if tag not in git(repo, "tag", "--list", tag).stdout.split():
-        return [
-            f"The freeze tag {tag} does not exist in this checkout. "
-            "Fetch the tags (git fetch --tags, or fetch-depth 0 in CI), or tag the freeze."
-        ]
-    problems = []
-    if git(repo, "merge-base", "--is-ancestor", tag, "HEAD").returncode != 0:
-        problems.append(f"{tag} is not an ancestor of HEAD: the history was rewritten.")
-    frozen, now = blobs(repo, tag), blobs(repo, "HEAD")
-    for path in sorted(set(frozen) | set(now)):
-        if path not in now:
-            problems.append(f"{path} was deleted after {tag}.")
-        elif path not in frozen:
-            problems.append(f"{path} is new since {tag}. Anything added needs a new freeze tag.")
-        elif frozen[path] != now[path]:
-            problems.append(
-                f"{path} was changed after {tag}. Append the fix to eval-v2/errata.jsonl instead."
-            )
-    if not show_errata(repo, "HEAD").startswith(show_errata(repo, tag)):
-        problems.append(f"{ERRATA} was edited, not appended to, since {tag}.")
-    return problems
+    return frozen_check.check_one_tag(repo, tag, FOLDER)
 
 
 def main() -> int:

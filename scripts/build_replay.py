@@ -23,8 +23,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from advisor import store  # noqa: E402
 from advisor.generation.reading import normal_id, read_reply  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import read_lines  # noqa: E402
 from advisor.web.view import link_for, view  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
@@ -39,10 +41,6 @@ HEADER = 320
 EMAIL = re.compile(r"[\w.+-]+@[A-Za-z][\w-]*(?:\.[\w-]+)*\.[A-Za-z]{2,}")
 CLAIM_FIELDS = ("record", "source", "package", "version", "affected", "cve", "listed", "label",
                 "cvss3", "date")  # fmt: skip
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def first_run(lines: list[dict]) -> dict[str, dict]:
@@ -194,7 +192,12 @@ def main() -> int:
         "scored_new": read_lines(RESULTS / "generation-dev-checked-phase6.scored.jsonl"),
     }
     commits = {tag: git("rev-parse", f"{tag}^{{commit}}") for tag in SYSTEMS}
-    db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+    missing = [tag for tag, commit in commits.items() if not commit]
+    if missing:  # the page names these commits, so an empty one must not be published
+        raise SystemExit(
+            f"No commit for {', '.join(missing)}. Fetch the tags (git fetch --tags) and try again."
+        )
+    db = store.open_readonly(args.db)
     data = build(db, files, commits)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(
