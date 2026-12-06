@@ -190,8 +190,14 @@ def connection_error():
     return anthropic.APIConnectionError(request=httpx2.Request("POST", "https://example.test"))
 
 
+def no_waiting(monkeypatch):
+    """ask() binds time.sleep as a default when it is defined, so patching time.sleep later does
+    nothing. Its default is replaced instead, and the retries return at once."""
+    monkeypatch.setattr(runner.ask, "__defaults__", (lambda _: None,))
+
+
 def test_a_dropped_connection_is_retried_and_the_attempts_are_counted(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner.time, "sleep", lambda _: None)
+    no_waiting(monkeypatch)
     client = FakeClient(connection_error(), connection_error(), reply())
 
     results, _ = run(tmp_path, client, questions(1))
@@ -200,7 +206,7 @@ def test_a_dropped_connection_is_retried_and_the_attempts_are_counted(tmp_path, 
 
 
 def test_a_third_failure_stops_the_run_with_what_was_already_saved(tmp_path, monkeypatch):
-    monkeypatch.setattr(runner.time, "sleep", lambda _: None)
+    no_waiting(monkeypatch)
     client = FakeClient(reply(), connection_error(), connection_error(), connection_error())
 
     with pytest.raises(anthropic.APIConnectionError):
@@ -267,11 +273,14 @@ def test_a_dry_run_prints_the_request_and_calls_nothing(monkeypatch, capsys):
 
 
 def test_test_questions_need_the_flag_and_a_single_run(monkeypatch, capsys):
+    refusal = "use --allow-test and a single run"  # the guard's own sentence, not "already scored"
+
     assert call(monkeypatch, "--split", "test", "--max-spend", "5") == 1
+    assert refusal in capsys.readouterr().out
     assert (
         call(monkeypatch, "--split", "test", "--allow-test", "--runs", "2", "--max-spend", "5") == 1
     )
-    assert "scored once" in capsys.readouterr().out
+    assert refusal in capsys.readouterr().out
 
 
 def test_a_real_run_without_a_spend_cap_is_refused(monkeypatch, capsys):

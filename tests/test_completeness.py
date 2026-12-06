@@ -176,8 +176,10 @@ def test_the_defaults_have_nothing_to_refuse():
 
 
 def test_r9_and_completeness_are_refused_on_the_test_split():
-    assert runner.option_problem(args(split="test", retrieval="R9"))
-    assert runner.option_problem(args(split="test", completeness=True))
+    # A label is given, so the "needs its own label" rule cannot be the one that answers.
+    for more in ({"retrieval": "R9"}, {"completeness": True}):
+        message = runner.option_problem(args(split="test", label="x", **more))
+        assert message and "dev runs only" in message
 
 
 def test_a_paid_run_with_r9_or_completeness_needs_its_own_label():

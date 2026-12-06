@@ -6,8 +6,6 @@ from generation_world import DB, A, B, C, D
 
 from advisor.integrity import check, plausible
 
-DB.commit()  # the shared test store has an open write transaction, which blocks a backup
-
 DJANGO = ["1.1.3", "3.0", "3.0.4", "3.0.5", "3.1a1", "3.1"]
 
 
@@ -45,9 +43,13 @@ def test_the_refined_rule_leaves_pre_releases_and_versions_older_than_the_list_u
 def test_a_fixed_version_the_ecosystems_order_cannot_read_is_unjudged_and_does_not_crash():
     """npm uses SemVer, which needs three numbers. A record that says 99.99 is not a version to
     judge, and it must not stop the check for every other record."""
-    for refined in (False, True):
-        status = check.release_status("npm", "SEMVER", "99.99", ["1.0.0", "1.4.0"], refined=refined)
-        assert status in (check.CANNOT_CHECK, check.NOT_LISTED)
+    versions = ["1.0.0", "1.4.0"]
+    assert (
+        check.release_status("npm", "SEMVER", "99.99", versions, refined=False) == check.NOT_LISTED
+    )
+    assert (
+        check.release_status("npm", "SEMVER", "99.99", versions, refined=True) == check.CANNOT_CHECK
+    )
     assert (
         check.release_status("npm", "SEMVER", "99.99", ["1.4.0"], refined=True)
         == check.CANNOT_CHECK

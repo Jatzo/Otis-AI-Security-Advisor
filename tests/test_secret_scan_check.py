@@ -12,8 +12,15 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "check_secret_scan.sh"
 BASH = shutil.which("bash")
 
-# Exits 99 (the script's leak-found code) only if the folder holds a token-shaped string.
-SCANNER_THAT_FINDS_IT = '#!/bin/sh\ngrep -rqE "ghp_[A-Za-z0-9]{36}" "$2" && exit 99 || exit 0\n'
+# Exits 99 (the script's leak-found code) only if the folder holds a token-shaped string, and only
+# when it was asked to use 99. Real gitleaks exits 1 on a leak unless it is given --exit-code 99, so
+# a script that dropped the flag would read the leak as "did not run".
+SCANNER_THAT_FINDS_IT = (
+    "#!/bin/sh\n"
+    'if grep -rqE "ghp_[A-Za-z0-9]{36}" "$2"; then\n'
+    '  case "$*" in *"--exit-code 99"*) exit 99 ;; *) exit 1 ;; esac\n'
+    "fi\nexit 0\n"
+)
 SCANNER_THAT_MISSES_IT = "#!/bin/sh\nexit 0\n"
 # Fails the way a renamed subcommand or bad flag would: exit 1, which real gitleaks
 # also uses for "leak found" unless told otherwise.

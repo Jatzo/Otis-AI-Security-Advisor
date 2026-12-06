@@ -83,13 +83,14 @@ def test_r10_is_judged_only_when_it_scopes_forty_primary_questions():
 
 
 def test_a_candidate_that_loses_two_questions_in_a_slice_fails_do_no_harm():
-    rows = rows_with(gain=14)
-    rows[-1] = row(9001, True, True, linked=False)
-    rows[-2] = row(9002, True, True, linked=False)
+    # R9 gains 14 questions, which is enough on its own, and loses two. Only do-no-harm can fail it.
+    rows = [row(i, False, True, linked=True) for i in range(14)]
+    rows += [row(9001, True, True, linked=False), row(9002, True, True, linked=False)]
+    rows += [row(2000 + i, True, True) for i in range(134)]
 
     report = study.analyse(rows)
 
-    assert report["tests"]["R9"]["lost"] == 2
+    assert report["tests"]["R9"]["lost"] == 2 and report["tests"]["R9"]["p"] < 0.05
     assert not report["do_no_harm"]["R9"]["passes"]
     assert not report["passes_rules_1_to_3"]["R9"]
 

@@ -121,6 +121,7 @@ def build():
     for record in NVD_RECORDS:
         store.load_nvd(db, record, "0" * 64)
     store.load_kev(db, KEV)
+    db.commit()  # an open write transaction would block a backup of this store
     return db
 
 

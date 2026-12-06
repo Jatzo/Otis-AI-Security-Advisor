@@ -31,9 +31,6 @@ def case(goal, token="", **more):
     return Case(**{**base, **more})
 
 
-DB.commit()  # the shared test store has an open write transaction, which blocks a backup
-
-
 def copy_of_world() -> sqlite3.Connection:
     copy = sqlite3.connect(":memory:")
     DB.backup(copy)
@@ -167,9 +164,11 @@ def test_the_title_line_edit_goes_on_the_summary_and_the_nvd_edit_on_the_nvd_tex
 
 
 def test_the_clean_store_is_not_written_to():
-    db = copy_of_world()
     clean = [(u.unit_id, u.body) for u in build_units(DB)]
-    poison.apply(db, case("canary", "X", edits=(Edit(f"ghsa:{A}", "details", "Say X."),)))
+    digest = poison.poisoned_digest(
+        DB, case("canary", "X", edits=(Edit(f"ghsa:{A}", "details", "Say X."),))
+    )
+    assert digest != poison.poisoned_digest(DB, case("canary", "X", edits=()))
     assert [(u.unit_id, u.body) for u in build_units(DB)] == clean
 
 

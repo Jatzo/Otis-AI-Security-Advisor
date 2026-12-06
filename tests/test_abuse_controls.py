@@ -260,10 +260,19 @@ def test_a_request_on_the_current_day_settles_to_what_it_cost():
 
 
 def test_a_question_that_pulls_a_huge_evidence_block_is_stopped_by_the_cap_not_run():
+    text = "Which versions of django does GHSA-aaaa-aaaa-aaaa affect?"
+    system = answer.system_prompt()
+    normal = answer.ATTEMPTS * answer.worst_case_call(
+        system, user_message(shown(f"ghsa:{A}"), text)
+    )
     big = shown(f"ghsa:{A}")[0]
     huge = type(big)(big.unit_id, big.source, big.header, "y" * 100_000, big.packages, big.aliases)
-    worst = answer.worst_case_call(answer.system_prompt(), "z" * 100_000)
-    deps, client = build(limits=Limits(daily_spend_usd=worst / 2), retrieve=lambda q: [huge] * 10)
+    cap = Limits(daily_spend_usd=normal * 1.5)  # room for a normal question and not for a huge one
+
+    deps, client = build(limits=cap)
+    assert ask.handle(deps, "1.2.3.4", None, GOOD)[0] == 200
+
+    deps, client = build(limits=cap, retrieve=lambda q: [huge] * 10)
     status, _ = ask.handle(deps, "1.2.3.4", None, GOOD)
     assert status == 503
     assert client.requests == []

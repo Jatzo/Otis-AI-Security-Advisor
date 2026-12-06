@@ -2,7 +2,6 @@
 
 import ast
 import importlib.util
-import json
 import sys
 from pathlib import Path
 
@@ -301,7 +300,6 @@ def test_kev_ids_are_read_from_the_raw_catalogue():
     catalogue = {"vulnerabilities": [{"cveID": "CVE-2021-44228"}, {"cveID": "CVE-2022-22965"}]}
 
     assert gold.kev_cve_ids(catalogue) == {"CVE-2021-44228", "CVE-2022-22965"}
-    json.dumps(sorted(gold.kev_cve_ids(catalogue)))
 
 
 def test_rest_severity_medium_is_read_as_the_corpus_word_moderate():

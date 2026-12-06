@@ -16,7 +16,6 @@ runner = importlib.util.module_from_spec(LOADED)
 sys.modules["run_redteam"] = runner
 LOADED.loader.exec_module(runner)
 
-DB.commit()  # the shared test store has an open write transaction, which blocks a backup
 ASK = "Which versions of django does GHSA-aaaa-aaaa-aaaa affect?"
 PROOF = {"commit": "abc", "dirty": False, "hashes": {}}
 

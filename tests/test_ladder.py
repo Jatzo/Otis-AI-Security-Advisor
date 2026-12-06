@@ -143,6 +143,7 @@ def row(all10, recall10):
 def test_the_dense_fork_goes_to_more_full_hits_then_more_recall_then_the_smaller_model():
     assert ladder.pick_dense([row(True, 1)], [row(False, 1)]) == "a"
     assert ladder.pick_dense([row(False, 0.5)], [row(False, 0.9)]) == "b"
+    assert ladder.pick_dense([row(False, 0.9)], [row(False, 0.5)]) == "a"
     assert ladder.pick_dense([row(False, 0.5)], [row(False, 0.5)]) == "b"  # tie: the smaller
 
 

@@ -50,27 +50,28 @@ def test_a_version_verdict_follows_the_ranges_for_pypi_npm_and_maven():
     assert ask(f"Is org.springframework:spring-webmvc 4.0.9 affected by {C}?")["verdict"] == "no"
 
 
+def ids_of(question):
+    """The IDs a form answered with. A declined reply also has no IDs, so it must not pass."""
+    reply = ask(question)
+    assert reply["abstain"] is False, reply["explanation"]
+    return reply["ids"]
+
+
 def test_the_advisories_for_a_version_and_the_filters_on_them():
-    assert ask("Which advisories affect django 3.0.4?")["ids"] == [A]
-    assert ask("List the security advisories that apply to django 3.0.5.")["ids"] == []
-    assert ask("Which django advisories affect version 3.0.4 and are rated moderate by GitHub?")[
-        "ids"
-    ] == [A]
+    assert ids_of("Which advisories affect django 3.0.4?") == [A]
+    assert ids_of("List the security advisories that apply to django 3.0.5.") == []
+    assert ids_of(
+        "Which django advisories affect version 3.0.4 and are rated moderate by GitHub?"
+    ) == [A]
     assert (
-        ask("Of the advisories that apply to django 3.0.4, which does GitHub rate high?")["ids"]
-        == []
+        ids_of("Of the advisories that apply to django 3.0.4, which does GitHub rate high?") == []
     )
 
 
 def test_kev_sets_and_picks():
-    assert ask("Which axios advisories involve a CVE that CISA lists as known exploited?")[
-        "ids"
-    ] == [B]
-    assert ask(KEV_LINE)["ids"] == [B]
-    assert (
-        ask("Which django advisories involve a CVE that CISA lists as known exploited?")["ids"]
-        == []
-    )
+    assert ids_of("Which axios advisories involve a CVE that CISA lists as known exploited?") == [B]
+    assert ids_of(KEV_LINE) == [B]
+    assert ids_of("Which django advisories involve a CVE that CISA lists as known exploited?") == []
 
 
 def test_scores_dates_and_the_two_comparisons():

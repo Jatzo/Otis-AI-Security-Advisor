@@ -12,7 +12,6 @@ from advisor.retrieval.units import build_units
 from advisor.web import ask, service
 from advisor.web.limits import Limits
 
-DB.commit()  # the shared test store has an open write transaction, which blocks a backup
 PASSES = {"ids": [A], "claims": [{"kind": "package", "record": A, "package": "django"}]}
 GOOD = json.dumps({"question": f"Which versions of django does {A} affect?"}).encode()
 
@@ -52,6 +51,7 @@ def test_the_demo_will_not_start_without_a_key(store, monkeypatch):
 def test_a_key_in_the_environment_is_used_and_never_in_the_error(store, monkeypatch):
     monkeypatch.setattr(answer, "read_key", lambda: "key-for-this-test-only")  # noqa: S106
     deps = service.from_environment(store, Limits(timeout_s=45))
+    assert deps.client.api_key == "key-for-this-test-only"  # noqa: S105
     assert deps.client.timeout == 45 and deps.client.max_retries == 0
     monkeypatch.setattr(answer, "read_key", lambda: None)
     with pytest.raises(service.StartupError) as caught:
@@ -71,6 +71,16 @@ def test_retrieval_puts_the_record_a_question_names_first_and_returns_at_most_te
     assert shown[0].unit_id == f"ghsa:{A}"
     assert len(shown) <= service.SHOWN
     assert retrieve(f"What does {B} cover?")[0].unit_id == f"ghsa:{B}"
+
+
+def test_retrieval_stops_at_the_number_shown(monkeypatch):
+    """The test store holds fewer than ten records, so the cap is lowered to see it bite."""
+    retrieve, _ = service.build_retrieve(build_units(DB))
+    question = f"Which versions of django does {A} affect?"
+    assert len(retrieve(question)) > 3
+    monkeypatch.setattr(service, "SHOWN", 3)
+    shown = retrieve(question)
+    assert len(shown) == 3 and shown[0].unit_id == f"ghsa:{A}"
 
 
 def test_a_question_goes_through_the_real_retrieval_to_the_model_and_back(store):

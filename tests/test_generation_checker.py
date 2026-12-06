@@ -281,6 +281,8 @@ def test_a_question_that_describes_a_range_needs_no_affects_claim_but_a_pair_sti
 def test_only_wording_that_asks_whether_something_is_affected_has_its_polarity_held():
     assert asks_if_affected("Would spring-webmvc 5.1.13 be vulnerable to CVE-2020-5398?")
     assert not asks_if_affected("Is django 3.0.4 safe from GHSA-aaaa-aaaa-aaaa?")
+    # A question that does ask, but with "not" in it, is left unchecked on purpose.
+    assert not asks_if_affected("Is django 3.0.4 not affected by GHSA-aaaa-aaaa-aaaa?")
 
 
 # --- 5. a wrong fixed version, severity, score or KEV claim -----------------------------------
@@ -603,7 +605,8 @@ def test_a_correct_reply_passes_unchanged_and_the_scorer_reads_the_raw_and_check
     ids = score.Ids({"advisories": {A: []}, "out_of_scope": [], "nonexistent": []})
 
     raw_line = {"id": "t-1", "run": 1, "text": text, "stop_reason": "end_turn"}
-    checked_line = {**raw_line, "text": checked.text}
+    # A checked file's lines carry the checker's own record too, which the scorer must step over.
+    checked_line = {**raw_line, "text": checked.text, "checker": checked.record()}
 
     assert checked.verdict == "passed" and checked.text == text
     for line in (raw_line, checked_line):
