@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,9 +42,59 @@ def test_the_system_must_be_tagged_and_unchanged_before_a_test_row_runs():
     assert "src/new.py" in preflight.problems("t", fake_git(untracked="src/new.py\n"))[0]
 
 
-def test_the_check_leaves_results_and_errata_free_to_grow():
-    assert ":(exclude)eval/results" in preflight.FROZEN
-    assert ":(exclude)eval/errata.jsonl" in preflight.FROZEN
+def real_git(repo):
+    """git run in a throwaway repository, in the same shape as the preflight's own runner."""
+
+    def run_git(*args):
+        return subprocess.run(  # noqa: S603
+            ["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=/dev/null",  # noqa: S607
+             "-c", "tag.gpgSign=false", "-c", "commit.gpgsign=false", "-C", str(repo), *args],
+            capture_output=True, text=True, check=False,
+        )  # fmt: skip
+
+    return run_git
+
+
+def tagged_repo(tmp_path):
+    run_git = real_git(tmp_path)
+    run_git("init", "-q", "-b", "main")
+    for name in ("src/a.py", "scripts/s.py", "eval/q.jsonl", "eval/errata.jsonl"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("one\n", encoding="utf-8", newline="\n")
+    (tmp_path / "eval/results").mkdir()
+    (tmp_path / "eval/results/old.jsonl").write_text("one\n", encoding="utf-8", newline="\n")
+    run_git("add", "-A")
+    who = ["-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false"]
+    run_git(*who, "commit", "-q", "-m", "system")
+    assert run_git("tag", "t").returncode == 0, "the test repository could not be tagged"
+    return run_git
+
+
+def test_results_and_errata_may_grow_after_the_tag_but_the_system_may_not_change(tmp_path):
+    run_git = tagged_repo(tmp_path)
+    assert preflight.problems("t", run_git) == []
+
+    (tmp_path / "eval/results/old.jsonl").write_text("two\n", encoding="utf-8", newline="\n")
+    (tmp_path / "eval/results/new.jsonl").write_text("new\n", encoding="utf-8", newline="\n")
+    (tmp_path / "eval/errata.jsonl").write_text("two\n", encoding="utf-8", newline="\n")
+    assert preflight.problems("t", run_git) == []  # a changed and a new result, and errata
+
+    (tmp_path / "src/a.py").write_text("two\n", encoding="utf-8", newline="\n")
+    assert "differs from t" in preflight.problems("t", run_git)[0]
+
+    (tmp_path / "src/a.py").write_text("one\n", encoding="utf-8", newline="\n")
+    (tmp_path / "eval/q.jsonl").write_text("two\n", encoding="utf-8", newline="\n")
+    assert "differs from t" in preflight.problems("t", run_git)[0]  # eval/ outside results too
+
+
+def test_a_new_file_in_the_system_folders_is_found_but_a_new_result_is_not(tmp_path):
+    run_git = tagged_repo(tmp_path)
+    (tmp_path / "eval/results/extra.jsonl").write_text("x\n", encoding="utf-8", newline="\n")
+    assert preflight.problems("t", run_git) == []
+
+    (tmp_path / "scripts/new.py").write_text("x\n", encoding="utf-8", newline="\n")
+    found = preflight.problems("t", run_git)
+    assert len(found) == 1 and "scripts/new.py" in found[0]
 
 
 def test_a_row_with_a_reply_for_every_test_question_is_complete(tmp_path):

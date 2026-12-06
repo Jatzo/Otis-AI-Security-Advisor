@@ -18,6 +18,7 @@ from advisor.ingest import raw
 from advisor.packages import PACKAGES
 
 CORPUS = {(p.ecosystem, p.name) for p in PACKAGES}
+CORPUS_ECOSYSTEMS = sorted({ecosystem for ecosystem, _ in CORPUS})
 # OSV lists these three pre-1.0 Django releases for some advisories and not for others
 # whose ranges also begin at 0; the ranges are right to call them affected.
 UNLISTED_BUT_AFFECTED = {("django", "0.91.0"), ("django", "0.95"), ("django", "0.96.0")}
@@ -47,6 +48,19 @@ def entries():
                 (package["ecosystem"], package["name"], ranges, set(affected.get("versions", [])))
             )
     return found
+
+
+def test_the_data_gives_each_check_something_to_compare(entries):
+    # With only the committed sample (the case in CI) OSV lists no npm versions, so the npm
+    # comparisons rest on the versions named in ranges alone. These floors stop a check passing
+    # because a loop had nothing to loop over.
+    listed = {
+        eco: sum(len(found) for e, _, _, found in entries if e == eco) for eco in CORPUS_ECOSYSTEMS
+    }
+    in_ranges = {eco: len(real_strings(entries, eco)) for eco in CORPUS_ECOSYSTEMS}
+
+    assert listed["PyPI"] > 0 and listed["Maven"] > 0
+    assert all(count >= 2 for count in in_ranges.values()), in_ranges  # a pair to compare each
 
 
 def test_every_version_in_a_range_parses_under_its_ecosystems_rules(entries):

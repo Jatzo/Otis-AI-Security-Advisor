@@ -94,12 +94,31 @@ def test_fetching_follows_every_page_and_keeps_one_copy_of_an_advisory(tmp_path)
     first = ([rest_record(GHSA_A)], "https://next")
     second = ([rest_record(GHSA_A), rest_record(GHSA_B)], None)  # A is listed under two packages
 
-    counts = gold.fetch_all(tmp_path, fake_get([first, second]))
+    get = fake_get([first, second])
+
+    counts = gold.fetch_all(tmp_path, get)
 
     assert sorted(p.stem for p in tmp_path.glob("*.json")) == [GHSA_A, GHSA_B]
     assert counts["django"] == 3
     text = (tmp_path / f"{GHSA_A}.json").read_bytes()
     assert text.endswith(b"\n") and b"\r" not in text
+    # The first request is the first package's query; the second is the link the first page gave.
+    assert get.asked[0].startswith(gold.REST_URL) and "affects=django" in get.asked[0]
+    assert get.asked[1] == "https://next"
+    assert len(get.asked) == len(gold.PACKAGES) + 1  # one extra request, for the second page
+
+
+def test_a_successful_fetch_removes_advisories_that_are_no_longer_listed(tmp_path):
+    stale = tmp_path / f"{GHSA_B}.json"
+    stale.write_text("{}")
+    kept_note = tmp_path / "notes.txt"
+    kept_note.write_text("not an advisory")
+
+    gold.fetch_all(tmp_path, fake_get([([rest_record(GHSA_A)], None)]))
+
+    assert not stale.exists()
+    assert (tmp_path / f"{GHSA_A}.json").exists()
+    assert kept_note.exists()  # only the advisory files are replaced
 
 
 def test_an_unexpected_advisory_id_changes_nothing_on_disk(tmp_path):
@@ -260,6 +279,94 @@ def test_withdrawn_advisories_and_npm_without_a_version_list_are_not_counted():
     osv = {GHSA_A: osv_record("PyPI", "pillow", ["1"]), GHSA_B: osv_record("npm", "lodash", None)}
 
     assert gold.route_agreement([withdrawn, npm], osv) == {}
+
+
+def osv_with_events(events, kind="ECOSYSTEM", ecosystem="PyPI", name="Pillow"):
+    return {
+        "affected": [
+            {
+                "package": {"ecosystem": ecosystem, "name": name},
+                "ranges": [{"type": kind, "events": events}],
+            }
+        ]
+    }
+
+
+@pytest.mark.parametrize(
+    ("events", "version", "expected"),
+    [
+        ([{"introduced": "1.0"}, {"fixed": "2.0"}], "1.0", True),  # introduced is inclusive
+        ([{"introduced": "1.0"}, {"fixed": "2.0"}], "1.9", True),
+        ([{"introduced": "1.0"}, {"fixed": "2.0"}], "2.0", False),  # fixed is exclusive
+        ([{"introduced": "1.0"}, {"fixed": "2.0"}], "0.9", False),
+        ([{"introduced": "0"}, {"fixed": "2.0"}], "0.1", True),  # "0" means from the start
+        ([{"introduced": "1.0"}, {"last_affected": "2.0"}], "2.0", True),  # last is inclusive
+        ([{"introduced": "1.0"}, {"last_affected": "2.0"}], "2.0.1", False),
+        ([{"introduced": "1.0"}], "99", True),  # never fixed
+        (
+            [{"introduced": "1"}, {"fixed": "2"}, {"introduced": "3"}, {"fixed": "4"}],
+            "2.5",
+            False,
+        ),  # between two spans
+        (
+            [{"introduced": "1"}, {"fixed": "2"}, {"introduced": "3"}, {"fixed": "4"}],
+            "3.5",
+            True,
+        ),  # inside the second span
+    ],
+)
+def test_an_osv_range_is_read_from_its_introduced_fixed_and_last_affected_events(
+    events, version, expected
+):
+    osv = osv_with_events(events)
+
+    assert gold.osv_range_affected(osv, "PyPI", "pillow", version) is expected
+
+
+def test_an_introduced_zero_is_never_parsed_as_a_version_of_the_ecosystem():
+    # "0" is not a semver version, so reading it as a bound would raise rather than answer.
+    osv = osv_with_events([{"introduced": "0"}, {"fixed": "2.0.0"}], ecosystem="npm", name="lodash")
+
+    assert gold.osv_range_affected(osv, "npm", "lodash", "1.0.0") is True
+    assert gold.osv_range_affected(osv, "npm", "lodash", "2.0.0") is False
+
+
+def test_osv_gives_no_verdict_when_it_has_no_range_for_the_package():
+    git_only = osv_with_events([{"introduced": "0"}, {"fixed": "abc123"}], kind="GIT")
+    other_package = osv_with_events([{"introduced": "0"}], name="django")
+
+    assert gold.osv_range_affected(git_only, "PyPI", "pillow", "1.0") is None
+    assert gold.osv_range_affected(other_package, "PyPI", "pillow", "1.0") is None
+    assert gold.osv_range_affected({}, "PyPI", "pillow", "1.0") is None
+
+
+def maven_route_inputs():
+    # The range says "< 2". OSV lists 1 and 3 as affected, so 3 is a difference.
+    advisory = gold.parse_advisory(
+        rest_record(GHSA_A, ecosystem="maven", name="a:b", range_text="< 2")
+    )
+    return [advisory], {GHSA_A: osv_record("Maven", "a:b", ["1", "3"])}
+
+
+def test_a_maven_difference_is_tallied_with_the_side_the_jar_supports():
+    advisories, osv = maven_route_inputs()
+
+    same_as_univers = gold.route_agreement(advisories, osv, jar_compare=gold.univers_maven_compare)
+    against_univers = gold.route_agreement(advisories, osv, jar_compare=lambda left, right: -1)
+
+    assert same_as_univers == {
+        "Maven agree": 1,
+        "Maven differ": 1,
+        "Maven differ, the Maven jar agrees with univers": 1,
+    }
+    # This jar calls every version below every bound, so it puts 3 inside "< 2", as OSV does.
+    assert against_univers["Maven differ, the Maven jar agrees with the OSV list"] == 1
+
+
+def test_without_a_jar_a_maven_difference_is_counted_but_not_attributed():
+    advisories, osv = maven_route_inputs()
+
+    assert gold.route_agreement(advisories, osv) == {"Maven agree": 1, "Maven differ": 1}
 
 
 def test_nvd_score_is_the_primary_one_as_published():

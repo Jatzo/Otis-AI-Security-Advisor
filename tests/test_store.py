@@ -127,8 +127,23 @@ def test_kev_and_cpe_rows_load(db):
             [{"introduced": "1.0"}, {"fixed": "1.2"}, {"introduced": "2.0"}, {"fixed": "2.1"}],
             [("1.0", "1.2", None), ("2.0", "2.1", None)],
         ),
+        (
+            [{"introduced": "1.0"}, {"introduced": "2.0"}, {"fixed": "2.1"}],
+            [("1.0", None, None), ("2.0", "2.1", None)],
+        ),
+        (
+            [{"introduced": "1.0"}, {"introduced": "2.0"}],
+            [("1.0", None, None), ("2.0", None, None)],
+        ),
     ],
-    ids=["closed", "still-open", "last-affected", "two-spans"],
+    ids=[
+        "closed",
+        "still-open",
+        "last-affected",
+        "two-spans",
+        "open-span-then-closed-span",
+        "two-open-spans",
+    ],
 )
 def test_osv_events_become_affected_spans(events, expected):
     assert store.spans(events) == expected

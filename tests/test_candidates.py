@@ -39,9 +39,21 @@ def test_an_nvd_record_links_to_its_advisories_and_a_kev_entry_to_the_nvd_record
 
 
 def test_a_link_to_a_unit_that_does_not_exist_is_left_out():
-    links = candidates.Links(corpus())
+    # Each of these names a CVE, so a link is built for it and then has to be dropped: the NVD
+    # record and the KEV entry of CVE-2026-9 are not in the corpus, nor is the NVD record of
+    # CVE-2026-8 and the advisory of CVE-2026-7.
+    units = [
+        *corpus(),
+        unit("ghsa:GHSA-cccc-1", ["django"], ["CVE-2026-9", "CVE-2026-1"]),
+        unit("kev:CVE-2026-8", ["django"]),
+        unit("nvd:CVE-2026-7", ["django"]),
+    ]
+    links = candidates.Links(units)
 
-    assert links.of("ghsa:GHSA-bbbb-1") == []
+    assert links.of("ghsa:GHSA-cccc-1") == ["nvd:CVE-2026-1", "kev:CVE-2026-1"]
+    assert links.of("kev:CVE-2026-8") == []
+    assert links.of("nvd:CVE-2026-7") == []
+    assert links.of("ghsa:GHSA-bbbb-1") == []  # no CVE at all, so nothing to link
 
 
 def test_r9_walks_the_ranking_and_stops_at_the_limit():

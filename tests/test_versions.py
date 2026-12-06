@@ -204,6 +204,7 @@ semver_versions = st.builds(
 )
 
 
+@settings(derandomize=True)
 @given(a=maven_versions, b=maven_versions)
 def test_maven_comparison_reads_the_same_both_ways_round(a, b):
     assert compare_maven(a, b) == -compare_maven(b, a)
@@ -253,6 +254,7 @@ def test_maven_order_is_transitive_on_the_shapes_where_maven_is(a, b, c):
         assert compare_maven(a, c) <= 0
 
 
+@settings(derandomize=True)
 @given(a=semver_versions, b=semver_versions, c=semver_versions)
 def test_semver_order_is_transitive_and_reads_the_same_both_ways_round(a, b, c):
     assert compare_semver(a, b) == -compare_semver(b, a)
@@ -260,6 +262,7 @@ def test_semver_order_is_transitive_and_reads_the_same_both_ways_round(a, b, c):
         assert compare_semver(a, c) <= 0
 
 
+@settings(derandomize=True)
 @given(version=semver_versions, fixed=semver_versions)
 def test_with_one_span_a_version_is_affected_exactly_when_it_is_below_the_fixed_one(version, fixed):
     below = compare_semver(version, fixed) < 0

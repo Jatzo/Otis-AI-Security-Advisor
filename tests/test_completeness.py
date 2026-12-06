@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from generation_world import FACTS, SPRING, UNITS, A, B, StubClient, reply, shown
+from generation_world import FACTS, SPRING, UNITS, A, B, C, D, StubClient, reply, shown
 
 from advisor.generation import completeness as spec
 from advisor.generation.checker import check
@@ -53,8 +53,18 @@ def run(unit_ids, text=None, question=QUESTION, completeness=COMPLETE):
 
 
 def test_the_scope_of_a_package_is_every_unit_that_names_it_and_no_other():
-    assert GA in DJANGO
-    assert not any(unit_id.endswith(B) for unit_id in DJANGO)
+    assert COMPLETE.scope == {
+        "django": {GA, "nvd:CVE-2020-0001"},
+        "axios": {f"ghsa:{B}", "kev:CVE-2021-0002"},
+        SPRING: {f"ghsa:{C}", "nvd:CVE-2022-0003"},
+        "pillow": {f"ghsa:{D}", "nvd:CVE-2023-0004"},
+    }
+    every_unit = [unit_id for scope in COMPLETE.scope.values() for unit_id in scope]
+    assert len(every_unit) == len(set(every_unit)) == len(UNITS)  # no unit in two scopes
+
+
+def test_a_package_that_no_unit_names_has_an_empty_scope():
+    assert Completeness(list(UNITS.values()), ["django", "rails"]).scope["rails"] == frozenset()
 
 
 @pytest.mark.parametrize(

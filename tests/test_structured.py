@@ -101,6 +101,66 @@ def test_the_sources_disagree_forms_flag_bands_silence_and_fixed_versions():
 
 
 @pytest.mark.parametrize(
+    ("question", "field", "expected"),
+    [
+        (
+            f"Which GitHub severity rating (low, moderate, high or critical) applies to {A}?",
+            "value",
+            "moderate",
+        ),
+        (
+            "Has CISA added CVE-2021-0002 to its Known Exploited Vulnerabilities catalogue?",
+            "verdict",
+            "yes",
+        ),
+        (
+            "Has CISA added CVE-2020-0001 to its Known Exploited Vulnerabilities catalogue?",
+            "verdict",
+            "no",
+        ),
+        ("Which known vulnerabilities, as advisory IDs, does django 3.0.4 have?", "ids", [A]),
+        (f"What CVSS v3 base score does NVD give the CVE behind {A}?", "value", "9.8"),
+        (
+            "Which advisories for axios name a CVE on the CISA Known Exploited "
+            "Vulnerabilities list?",
+            "ids",
+            [B],
+        ),
+        (
+            f"From {A}, {B}, {C}, {D}, "
+            "which are linked to a CVE that CISA lists as known exploited?",
+            "ids",
+            [B],
+        ),
+        (f"Between {A} and {C}, which does GitHub score higher on CVSS v3?", "ids", [C]),
+        (
+            f"What CVSS v3 base score do GitHub and NVD each give {A}, "
+            "and do they fall in the same severity band?",
+            "disagreement",
+            {"flagged": True, "values": {"github": "7.5", "nvd": "9.8"}},
+        ),
+        (
+            f"Which version does GitHub say fixes {A}, which does NVD say, and do they agree?",
+            "disagreement",
+            {"flagged": False, "values": {"github": "3.0.5", "nvd": "3.0.5"}},
+        ),
+        (
+            f"What CVSS v3 score do GitHub and NVD each give {D}?",
+            "disagreement",
+            {"flagged": True, "values": {"github": "7.5", "nvd": None}},
+        ),
+    ],
+)
+def test_the_other_wordings_of_each_form_are_read_and_answered_like_the_first(
+    question, field, expected
+):
+    reply = ask(question)
+
+    assert reply["abstain"] is False, reply["explanation"]
+    assert reply[field] == expected
+
+
+@pytest.mark.parametrize(
     "question",
     [
         "What is the first patched version of numpy for GHSA-9fq2-x9r6-wfmf?",

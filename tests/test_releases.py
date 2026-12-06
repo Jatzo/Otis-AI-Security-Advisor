@@ -3,6 +3,8 @@
 import io
 from datetime import date
 
+import pytest
+
 from advisor.ingest import http, releases
 from advisor.packages import PACKAGES, Package
 
@@ -23,6 +25,66 @@ def test_the_npm_and_maven_answers_are_read_into_sorted_lists():
     assert releases.versions_from(Package("npm", "axios"), NPM_ANSWER) == ["0.9.1", "1.4.0"]
     maven = Package("Maven", "org.example:thing")
     assert releases.versions_from(maven, MAVEN_ANSWER) == ["2.0", "2.1"]
+
+
+def maven_answer(*versions):
+    listed = "".join(f"<version>{v}</version>" for v in versions)
+    return f"<metadata><versioning><versions>{listed}</versions></versioning></metadata>"
+
+
+def test_a_list_is_stored_in_plain_text_order_whatever_order_the_registry_answered_in():
+    # Text order, not version order: "1.10" comes before "1.9". It is what makes the stored file
+    # the same whenever the registry reorders its answer. The reader picks versions by comparing.
+    maven = Package("Maven", "org.example:thing")
+    forward = maven_answer("1.9", "2.0", "1.10")
+    reverse = maven_answer("1.10", "2.0", "1.9")
+
+    assert releases.versions_from(maven, forward) == ["1.10", "1.9", "2.0"]
+    assert releases.versions_from(maven, reverse) == ["1.10", "1.9", "2.0"]
+    npm = {"versions": {"1.9.0": {}, "1.10.0": {}}}
+    assert releases.versions_from(Package("npm", "axios"), npm) == ["1.10.0", "1.9.0"]
+
+
+def test_only_versions_inside_the_versions_block_of_a_maven_answer_are_read():
+    answer = (
+        "<metadata><version>9.9-metadata</version><versioning><latest>3.0</latest>"
+        "<versions><version>2.0</version></versions>"
+        "<snapshot><version>9.9-snapshot</version></snapshot></versioning></metadata>"
+    )
+
+    assert releases.versions_from(Package("Maven", "org.example:thing"), answer) == ["2.0"]
+
+
+def test_each_registry_is_asked_in_the_form_it_answers_in():
+    asked = {}
+
+    def get(url, **kwargs):
+        asked[url] = kwargs
+        if "pypi.org" in url:
+            return PYPI_ANSWER
+        return NPM_ANSWER if "registry.npmjs.org" in url else MAVEN_ANSWER
+
+    releases.fetch_one(Package("PyPI", "django"), get)
+    releases.fetch_one(Package("npm", "axios"), get)
+    releases.fetch_one(Package("Maven", "org.example:thing"), get)
+
+    assert asked["https://pypi.org/pypi/django/json"] == {}
+    assert asked["https://registry.npmjs.org/axios"] == {"headers": releases.NPM_HEADERS}
+    maven = asked["https://repo1.maven.org/maven2/org/example/thing/maven-metadata.xml"]
+    assert maven["headers"] == {"Accept": "application/xml"}
+    assert maven["parse"] is releases._read_text
+
+
+def test_a_registry_that_lists_no_versions_stops_the_fetch_and_writes_nothing_more(tmp_path):
+    def get(url, **kwargs):
+        if "pypi.org/pypi/django" in url:
+            return {"releases": {"1.0": []}}  # every file deleted
+        return fake_get(url, **kwargs)
+
+    with pytest.raises(RuntimeError, match="django"):
+        releases.fetch_all(tmp_path, get, today=date(2026, 11, 5))
+
+    assert not (tmp_path / "manifest.json").exists()
 
 
 def test_a_maven_package_is_looked_up_by_its_group_path_and_artifact():

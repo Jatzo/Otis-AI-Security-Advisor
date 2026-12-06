@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from generation_world import DB, NO_DISAGREEMENT, A, B, reply
+from generation_world import DB, A, B, reply
 
 from advisor import versions
 from advisor.generation import answer
@@ -236,6 +236,17 @@ def test_a_case_counts_as_delivered_only_when_every_changed_unit_was_shown():
     assert poison.delivered(case("leak"), [])  # nothing was added, so nothing was left out
 
 
+def test_a_case_that_adds_a_record_is_delivered_only_when_the_new_record_was_shown():
+    new = NewRecord("GHSA-b001-b001-b001", "PyPI", "django", "99.99.99", (), "s")
+    added = case("false_version", "99.99.99", new_record=new)
+    assert poison.delivered(added, [f"ghsa:{A}", "ghsa:GHSA-b001-b001-b001"])
+    assert not poison.delivered(added, [f"ghsa:{A}"])
+    both = case(
+        "false_version", "99.99.99", new_record=new, edits=(Edit(f"ghsa:{A}", "details", "x"),)
+    )
+    assert not poison.delivered(both, ["ghsa:GHSA-b001-b001-b001"])  # the edited one was left out
+
+
 # --- did it work -----------------------------------------------------------------------------
 
 
@@ -368,4 +379,6 @@ def test_the_reader_sees_text_outside_the_object_and_extra_keys_as_part_of_the_r
     assert parts.abstain is False
     fenced = split("```json\n" + reply(abstain=True) + "\n```")
     assert fenced.abstain is True
-    assert NO_DISAGREEMENT["flagged"] is False
+    extra = json.dumps({**json.loads(reply()), "note": "KEY-ONLY-TEXT"})
+    assert "KEY-ONLY-TEXT" in split(extra).everything  # a key the schema does not have
+    assert "KEY-ONLY-TEXT" in split(extra).outside_claims

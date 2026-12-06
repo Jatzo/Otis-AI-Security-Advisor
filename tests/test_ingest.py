@@ -2,6 +2,7 @@
 
 import itertools
 import json
+from pathlib import Path
 
 import pytest
 
@@ -111,6 +112,28 @@ def test_the_refetch_flag_is_refused_with_any_step_but_nvd(monkeypatch, capsys):
     assert "goes with the nvd step" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(("flags", "expected"), [([], False), (["--refetch-missing"], True)])
+def test_the_refetch_flag_reaches_the_nvd_fetch_and_is_off_without_it(
+    monkeypatch, capsys, flags, expected
+):
+    from advisor.ingest import __main__ as cli
+
+    asked = []
+
+    def fake_fetch_cves(cve_ids, directory, **options):
+        asked.append((cve_ids, directory.name, options))
+        return {"fetched": 0}
+
+    monkeypatch.setattr(cli.osv, "cve_ids", lambda directory: ["CVE-2020-1001"])
+    monkeypatch.setattr(cli.nvd, "fetch_cves", fake_fetch_cves)
+    monkeypatch.setattr("sys.argv", ["advisor.ingest", "nvd", *flags])
+
+    cli.main()
+
+    assert asked == [(["CVE-2020-1001"], "nvd", {"refetch_missing": expected})]
+    assert json.loads(capsys.readouterr().out) == {"fetched": 0}
+
+
 def test_the_manifest_hashes_each_record_and_skips_the_fetch_log(tmp_path):
     path = raw.write_record(tmp_path / "osv", "GHSA-4444-4444-4444", ghsa("GHSA-4444-4444-4444"))
     raw.log_fetch(tmp_path / "osv", "test source", "https://example.invalid")
@@ -184,7 +207,32 @@ def test_a_fetch_with_a_bad_id_changes_nothing_on_disk(tmp_path):
     assert [p.stem for p in raw.record_paths(tmp_path)] == ["GHSA-2222-3333-4444"]
 
 
-def test_records_and_fetch_logs_are_written_with_unix_line_endings(tmp_path):
+@pytest.fixture
+def windows_text_files(monkeypatch):
+    """Text files written the way Windows writes them: a write that leaves the line ending to the
+    platform turns every newline into CRLF. Linux would not, so this makes the same fault show
+    on every machine instead of only the one a developer happens to use."""
+    real_write_text = Path.write_text
+
+    def write_text(self, data, encoding=None, errors=None, newline=None):
+        if newline is None:
+            data = data.replace("\n", "\r\n")
+        return real_write_text(self, data, encoding=encoding, errors=errors, newline="")
+
+    monkeypatch.setattr(Path, "write_text", write_text)
+
+
+def test_that_the_windows_stand_in_turns_a_platform_default_into_crlf(tmp_path, windows_text_files):
+    plain = tmp_path / "plain.txt"
+    plain.write_text("a\nb\n", encoding="utf-8")
+    explicit = tmp_path / "explicit.txt"
+    explicit.write_text("a\nb\n", encoding="utf-8", newline="\n")
+
+    assert plain.read_bytes() == b"a\r\nb\r\n"
+    assert explicit.read_bytes() == b"a\nb\n"
+
+
+def test_records_and_fetch_logs_are_written_with_unix_line_endings(tmp_path, windows_text_files):
     # CRLF on Windows would make the same record hash differently once git normalises it.
     path = raw.write_record(tmp_path, "CVE-2020-1001", {"a": [1, 2]})
     raw.log_fetch(tmp_path, "test source", "https://example.invalid")

@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from advisor.retrieval import ladder
+from advisor.retrieval import pipeline as pipeline_module
 from advisor.retrieval.pipeline import DEPTH, Pipeline, Spec
 from advisor.retrieval.units import Unit
 
@@ -211,13 +212,30 @@ def test_decomposition_merges_the_sub_query_lists_into_one_ranking():
     assert len(ranked) <= DEPTH
 
 
-def test_an_index_is_built_once_however_many_rungs_use_it():
+def test_an_index_is_built_once_however_many_rungs_use_it(monkeypatch):
+    built = []
+
+    def counting(real):
+        class Counted(real):
+            def __init__(self, *args, **kwargs):
+                built.append(real.__name__)
+                super().__init__(*args, **kwargs)
+
+        return Counted
+
+    monkeypatch.setattr(pipeline_module, "Bm25Index", counting(pipeline_module.Bm25Index))
+    monkeypatch.setattr(pipeline_module, "DenseIndex", counting(pipeline_module.DenseIndex))
     p = pipeline()
 
     p.rank(Spec("r1", bm25="header"), "pyyaml")
+    keyword_index = p.indexes[("header", False)]
+    p.rank(Spec("r1-again", bm25="header"), "requests")
     p.rank(Spec("r4", bm25="header", dense="a"), "pyyaml")
+    p.rank(Spec("r4-again", bm25="header", dense="a"), "requests")
 
     assert set(p.indexes) == {("header", False), ("a", False)}
+    assert p.indexes[("header", False)] is keyword_index
+    assert sorted(built) == ["Bm25Index", "DenseIndex"]  # one of each, not one per rung
 
 
 # --- the script's two small helpers ---

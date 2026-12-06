@@ -171,13 +171,55 @@ def test_a_file_made_with_another_prompt_is_never_appended_to(tmp_path, monkeypa
         )
 
 
-def test_the_smoke_run_takes_five_small_package_dev_questions_and_the_test_run_is_guarded():
+def test_the_smoke_run_takes_five_small_package_dev_questions_and_each_row_has_its_own_file():
     smoke = rows.package_questions(runner, "dev", smoke=True)
 
     assert len(smoke) == 5 and {q["split"] for q in smoke} == {"dev"}
     assert all(packages_named(q["question"]) for q in smoke)
     assert rows.paths(True)[0].name == "phase5-l-smoke-dev-raw.jsonl"
     assert rows.paths(False)[0].name == "test-longcontext-raw.jsonl"
+
+
+def test_the_runner_stops_before_a_call_that_could_pass_the_phase_cap_on_its_own(
+    tmp_path, monkeypatch
+):
+    # The test-split results of every row count towards one cap, so $0.95 already spent in another
+    # row leaves no room for a call whose worst case is more than five cents.
+    spent_elsewhere = {"id": "x", "cost_usd": 0.95}
+    (tmp_path / "test-generation-raw.jsonl").write_text(
+        json.dumps(spent_elsewhere) + "\n", encoding="utf-8"
+    )
+    over = StubClient("{}")
+    _, _, message = start(tmp_path, monkeypatch, over, [QUESTION], phase_cap=1.0)
+    (tmp_path / "test-generation-raw.jsonl").unlink()
+    under = StubClient("{}")
+    _, _, fine = start(tmp_path, monkeypatch, under, [QUESTION], phase_cap=1.0)
+
+    assert over.requests == [] and message.startswith("Stopped at q-1")
+    assert len(under.requests) == 1 and fine.startswith("Done.")
+
+
+def run_main(monkeypatch, capsys, *argv):
+    monkeypatch.setattr(sys, "argv", ["run_longcontext.py", *argv])
+    code = rows.main()
+    return code, capsys.readouterr().out
+
+
+def test_dev_runs_only_as_the_smoke_run_and_the_smoke_run_is_not_for_the_test_split(
+    monkeypatch, capsys
+):
+    code, out = run_main(monkeypatch, capsys, "--split", "dev")
+    assert code == 1 and "only has the smoke run" in out
+    code, out = run_main(monkeypatch, capsys, "--split", "test", "--smoke")
+    assert code == 1 and "The smoke run is on dev" in out
+
+
+def test_a_run_without_the_package_token_counts_is_refused_before_any_question_is_read(
+    monkeypatch, capsys, tmp_path
+):
+    monkeypatch.setattr(rows, "TOKEN_FILE", tmp_path / "missing.json")
+    code, out = run_main(monkeypatch, capsys, "--split", "dev", "--smoke")
+    assert code == 1 and "missing.json is missing" in out
 
 
 def test_a_bad_request_that_is_not_about_size_stops_the_run_instead_of_being_listed(

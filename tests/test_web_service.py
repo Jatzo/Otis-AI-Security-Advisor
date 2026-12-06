@@ -92,26 +92,42 @@ def test_a_question_goes_through_the_real_retrieval_to_the_model_and_back(store)
     assert f'<evidence id="ghsa:{A}">' in sent  # the real unit, from the store on disk
 
 
+class MeetingClient(StubClient):
+    """Holds each call at a barrier until every visitor is inside the model call, so the requests
+    are truly in flight together. A handler that took one visitor at a time would break the barrier
+    and the visitors would be sent the failure line instead of an answer."""
+
+    def __init__(self, text, visitors):
+        super().__init__(text)
+        self.barrier = threading.Barrier(visitors, timeout=20)
+
+    def create(self, **request):
+        self.barrier.wait()
+        return super().create(**request)
+
+
 def test_many_visitors_at_once_all_get_an_answer_from_one_shared_store(store):
-    client = StubClient(reply(explanation="Fixed in 3.0.5.", **PASSES))
-    # A cap high enough that the money held for 40 requests at once is not what is being tested.
+    visitors = 12
+    client = MeetingClient(reply(explanation="Fixed in 3.0.5.", **PASSES), visitors)
+    # A cap high enough that the money held for the requests at once is not what is being tested.
     limits = Limits(daily_spend_usd=1000.0)
     deps = service.build_deps(store, client, clock=lambda: 1_000_000.0, limits=limits)
     results, errors = [], []
 
     def visitor(number):
         try:
-            results.append(ask.handle(deps, f"10.0.0.{number}", None, GOOD)[0])
+            results.append(ask.handle(deps, f"10.0.0.{number}", None, GOOD))
         except Exception as caught:  # a thread's failure would otherwise vanish
             errors.append(caught)
 
-    threads = [threading.Thread(target=visitor, args=(n,)) for n in range(40)]
+    threads = [threading.Thread(target=visitor, args=(n,)) for n in range(visitors)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    assert errors == [] and results == [200] * 40
-    assert len(client.requests) == 40
+    assert errors == [] and [status for status, _ in results] == [200] * visitors
+    assert {body["state"] for _, body in results} == {"answer"}
+    assert len(client.requests) == visitors
 
 
 def test_the_store_is_opened_read_only(store):

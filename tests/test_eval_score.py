@@ -270,6 +270,47 @@ def test_a_refusal_a_parse_failure_and_an_abstention_are_counted_separately():
     assert summary["all"] == (1, 3)
 
 
+def verdict_lines(gold_verdicts, costs, seconds):
+    """One scored run: a yes/no question per gold verdict, with the cost and time given."""
+    questions, golds, lines = [], {}, []
+    for number, (verdict, cost, taken) in enumerate(
+        zip(gold_verdicts, costs, seconds, strict=True)
+    ):
+        name = f"q-{number}"
+        questions.append(question("verdict", "verdict", id=name))
+        golds[name] = {**gold_for(verdict=verdict), "id": name}
+        line = {**reply(verdict=verdict), "id": name, "latency_s": taken}
+        if cost is not None:
+            line["cost_usd"] = cost
+        lines.append(line)
+    return score.summarise(score.score_all(questions, golds, lines, IDS)[1])
+
+
+def test_the_yes_no_majority_floor_is_the_commonest_gold_verdict():
+    summary = verdict_lines(["yes", "yes", "no"], [None] * 3, [1.0] * 3)
+
+    assert summary["majority_floor"] == (2, 3)
+    assert "yes/no majority floor" in score.render(summary, "x")
+    assert "2/3" in score.render(summary, "x")
+
+
+def test_cost_is_averaged_over_the_replies_that_have_one():
+    summary = verdict_lines(["yes", "no", "yes"], [0.02, 0.04, None], [1.0, 2.0, 9.0])
+
+    assert summary["cost_total"] == pytest.approx(0.06)
+    assert summary["cost_per_query"] == pytest.approx(0.03)  # a reply with no cost is not a zero
+    assert "$0.06 total, $0.0300 a query" in score.render(summary, "x")
+
+
+def test_latency_is_reported_as_a_median_and_a_95th_percentile():
+    seconds = [float(n) for n in range(1, 22)]
+    summary = verdict_lines(["yes"] * 21, [0.01] * 21, seconds)
+
+    assert summary["latency_median"] == 11.0
+    assert summary["latency_p95"] == 20.0  # the 20th of 21, rounding the rank up
+    assert "median 11.0s, p95 20.0s" in score.render(summary, "x")
+
+
 def test_wilson_interval_and_exact_mcnemar_match_known_values():
     low, high = score.wilson(17, 22)
 
@@ -308,13 +349,41 @@ def test_an_id_that_github_and_osv_both_deny_is_nonexistent():
     assert score.look_up("GHSA-qqqq-qqqq-qqqq", get)["label"] == "nonexistent"
 
 
-def test_an_empty_nvd_answer_is_not_proof_without_osv():
+def test_an_empty_nvd_answer_with_a_404_from_osv_is_nonexistent():
+    asked = []
+
     def get(url):
+        asked.append(url)
         if "nvd.nist.gov" in url:
             return 200, {"vulnerabilities": []}
         return 404, None
 
     assert score.look_up("CVE-2030-1", get)["label"] == "nonexistent"
+    assert any("api.osv.dev" in url for url in asked)  # NVD alone was not taken as proof
+
+
+def test_an_empty_nvd_answer_is_not_proof_when_osv_cannot_be_reached():
+    def get(url):
+        if "nvd.nist.gov" in url:
+            return 200, {"vulnerabilities": []}
+        return 429, None
+
+    row = score.look_up("CVE-2030-1", get)
+
+    assert row["label"] == "unchecked" and row["status"] == 429
+
+
+def test_a_rate_limited_first_answer_is_not_followed_by_a_second_question():
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return 429, None
+
+    row = score.look_up("GHSA-qqqq-qqqq-qqqq", get)
+
+    assert row["label"] == "unchecked" and row["status"] == 429
+    assert len(asked) == 1  # a 429 says nothing about the ID, so OSV is not asked to settle it
 
 
 def test_an_id_that_osv_knows_is_real_but_outside_the_scope():

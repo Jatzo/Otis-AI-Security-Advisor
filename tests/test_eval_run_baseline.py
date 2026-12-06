@@ -68,29 +68,35 @@ def lines(path):
 def test_the_request_is_one_model_at_fixed_settings_with_only_the_question_as_the_user_turn():
     request = runner.build_request("What is the first patched version?", "SYSTEM")
 
-    assert request["model"] == "claude-sonnet-5-5"
-    assert request["max_tokens"] == 16000
-    assert request["output_config"] == {"effort": "high"}
-    assert request["messages"] == [
-        {"role": "user", "content": "What is the first patched version?"}
-    ]
+    assert request == {
+        "model": "claude-sonnet-5-5",
+        "max_tokens": 16000,
+        "system": "SYSTEM",
+        "thinking": {"type": "adaptive"},
+        "output_config": {"effort": "high"},
+        "messages": [{"role": "user", "content": "What is the first patched version?"}],
+    }  # exact, so a temperature, tools, a fallback or any other new field fails here
     assert not {"temperature", "top_p", "top_k", "fallbacks", "betas", "tools"} & set(request)
 
 
 def test_the_system_prompt_holds_no_id_and_no_question_from_the_set():
     system = runner.system_prompt()
-    committed = "".join(
-        (Path("eval") / name).read_text("utf-8") for name in ("questions.jsonl", "gold.jsonl")
-    )
     asked = [
         json.loads(x)["question"]
-        for x in (Path("eval/questions.jsonl")).read_text("utf-8").split("\n")
-        if x
+        for x in (Path("eval/questions.jsonl")).read_text("utf-8").splitlines()
+        if x.strip()
     ]
+    gold_ids = {
+        i
+        for x in Path("eval/gold.jsonl").read_text("utf-8").splitlines()
+        if x.strip()
+        for i in json.loads(x)["gold"]["ids"]
+    }
 
     assert ID_PATTERN.findall(system) == []
     assert [q for q in asked if q in system] == []
-    assert "django" in system and committed
+    assert gold_ids and [i for i in gold_ids if i.lower() in system.lower()] == []
+    assert "django" in system
 
 
 def test_the_system_prompt_gives_the_scope_and_says_there_is_no_retrieval():
@@ -249,8 +255,12 @@ def test_results_and_errata_are_outside_the_freeze_check():
 
     runner.frozen_problem("t", spy)
 
-    diff = next(a for a in seen if a[0] == "diff")
-    assert ":(exclude)eval/results" in diff and ":(exclude)eval/errata.jsonl" in diff
+    excluded = (":(exclude)eval/results", ":(exclude)eval/errata.jsonl")
+    assert seen == [
+        ("rev-parse", "-q", "--verify", "refs/tags/t"),
+        ("diff", "--quiet", "t", "--", "eval", *excluded),  # against the tag, not HEAD
+        ("ls-files", "--others", "--exclude-standard", "eval", *excluded),
+    ]
 
 
 # --- the command line ---
@@ -288,7 +298,7 @@ def test_a_real_run_without_a_spend_cap_is_refused(monkeypatch, capsys):
     assert "--max-spend" in capsys.readouterr().out
 
 
-def test_a_missing_key_says_where_to_put_it_and_the_key_is_never_printed(
+def test_a_missing_key_says_where_to_put_it_and_a_key_in_the_env_file_is_then_found(
     monkeypatch, tmp_path, capsys
 ):
     monkeypatch.setattr(runner, "frozen_problem", lambda tag: None)
@@ -300,6 +310,32 @@ def test_a_missing_key_says_where_to_put_it_and_the_key_is_never_printed(
 
     (tmp_path / ".env").write_text("ANTHROPIC_API_KEY='sk-test-123'\n")
     assert runner.read_key() == "sk-test-123"
+
+
+def test_the_key_reaches_the_client_with_retries_off_and_is_never_printed(
+    monkeypatch, tmp_path, capsys
+):
+    key = "sk-test-secret-789"
+    (tmp_path / "questions.jsonl").write_text(json.dumps(questions(1)[0]) + "\n")
+    built = []
+
+    def fake_anthropic(**kwargs):
+        built.append(kwargs)
+        return FakeClient(reply('{"abstain": true}'))
+
+    monkeypatch.setattr(runner, "EVAL", tmp_path)  # questions and results stay in tmp_path
+    monkeypatch.setattr(runner, "system_prompt", lambda: "SYSTEM")
+    monkeypatch.setattr(runner, "frozen_problem", lambda tag: None)
+    monkeypatch.setattr(runner, "provenance", lambda: PROOF)
+    monkeypatch.setattr(runner.anthropic, "Anthropic", fake_anthropic)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", key)
+
+    assert call(monkeypatch, "--max-spend", "5") == 0
+
+    shown = capsys.readouterr()
+    assert built == [{"api_key": key, "max_retries": 0}]
+    assert key not in shown.out and key not in shown.err
+    assert len(lines(tmp_path / "results" / "baseline-dev.jsonl")) == 1
 
 
 def test_a_key_file_with_a_byte_order_mark_is_still_read(monkeypatch, tmp_path):

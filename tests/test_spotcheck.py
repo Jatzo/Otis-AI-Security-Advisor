@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -63,9 +64,10 @@ def test_the_sheet_shows_no_gold_no_verdict_and_no_row(tmp_path, monkeypatch):
     monkeypatch.setattr(spotcheck, "RESULTS", tmp_path)
     questions = {q["id"]: q for q in QUESTIONS}
     sample = spotcheck.draw(QUESTIONS)
-    for name in spotcheck.FILES["dev"].values():
-        lines = [{"id": q["id"], "run": 1, "text": reply(value="1.0")} for q in QUESTIONS]
-        (tmp_path / name).write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    for row, name in spotcheck.FILES["dev"].items():
+        lines = [{"id": q["id"], "run": 1, "text": reply(value=f"{row}-reply")} for q in QUESTIONS]
+        body = "".join(json.dumps(x) + "\n" for x in lines)
+        (tmp_path / name).write_text(body, encoding="utf-8")
 
     page = spotcheck.build_sheet("dev", sample, questions)
 
@@ -73,3 +75,11 @@ def test_the_sheet_shows_no_gold_no_verdict_and_no_row(tmp_path, monkeypatch):
     assert page.count("<section") == 24
     for hidden in ("gold", "checker", "correct", "baseline", "route", "scorer"):
         assert hidden not in sections.lower()
+    # Nothing names the row: no label of it, no attribute for it, no results file.
+    assert not re.search(r"data-row|\brow\b|generation-dev|baseline-dev", sections, re.I)
+    marked = re.findall(r'<section data-n="(\d+)">.*?Value: <b>([GB])-reply</b>', sections, re.S)
+    shown = dict(marked)
+    assert len(shown) == 24
+    # The reply in each place is the one from the row the draw gave that place, so a row is read
+    # from the right file even though the sheet never says which one it is.
+    assert {str(e["n"]): e["row"] for e in sample} == shown

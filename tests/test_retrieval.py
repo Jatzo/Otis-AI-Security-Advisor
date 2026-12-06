@@ -189,7 +189,7 @@ def test_hostile_query_text_never_reaches_fts5_as_syntax(all_units, hostile):
     assert isinstance(index.search(hostile), list)
 
 
-def test_a_very_long_query_is_cut(all_units):
+def test_a_very_long_query_is_cut():
     expression = bm25.match_expression(" ".join(f"word{i}" for i in range(500)))
 
     assert expression.count(" OR ") == bm25.MAX_TERMS - 1
@@ -305,12 +305,24 @@ def test_dense_search_returns_the_closest_doc_first(all_units):
     )
 
 
-def test_equal_scores_break_by_doc_id():
-    docs = [units.Doc(i, i, "h", "same words") for i in ("a", "b", "c")]
+def test_equal_scores_keep_the_order_the_docs_were_given_in():
+    # Docs with the same text score the same. The index does not sort them: a tie is broken by
+    # position, and build_units hands docs over in unit id order.
+    names = [f"d{n:03d}" for n in range(300)]
+    given = names[150:] + names[:150]  # deliberately not in id order
+    docs = [units.Doc(i, i, "h", "same words") for i in given]
 
     index = dense.DenseIndex(docs, FakeEmbedder())
 
-    assert [d for d, _ in index.search("same words")] == ["a", "b", "c"]
+    assert [d for d, _ in index.search("same words", limit=300)] == given
+
+
+def test_equal_scores_break_by_doc_id_because_built_units_arrive_in_id_order(all_units):
+    docs = [units.Doc(d.doc_id, d.unit_id, "h", "same words") for d in units.whole_docs(all_units)]
+
+    found = [d for d, _ in dense.DenseIndex(docs, FakeEmbedder()).search("same words")]
+
+    assert found == sorted(found) and len(found) == len(all_units) > 1
 
 
 def test_embeddings_are_cached_by_model_and_text_and_rebuilt_when_either_changes(

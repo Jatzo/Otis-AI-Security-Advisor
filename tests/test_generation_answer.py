@@ -1,5 +1,6 @@
 """The evidence format, the answer call and the dev runner. No test here calls the API."""
 
+import html
 import importlib.util
 import json
 import os
@@ -66,6 +67,8 @@ def test_escaping_is_reversible_and_does_not_double_escape_the_tags_it_writes():
 
     assert escape(text) == "a &amp; b &lt; c &gt; d &amp;lt; e"
     assert "<" not in escape(text) and ">" not in escape(text)
+    for original in [text, *HOSTILE]:
+        assert html.unescape(escape(original)) == original
 
 
 def test_a_unit_id_that_could_break_the_tag_is_refused():
@@ -151,9 +154,8 @@ QUESTION = {"id": "t-1", "split": "dev", "type": "lookup", "question": f"Severit
 GOOD = reply(value="moderate", claims=[{"kind": "severity", "record": A, "label": "moderate"}])
 
 
-def pipeline_and_units():
-    units = list(UNITS.values())
-    return Pipeline(units), UNITS
+def pipeline():
+    return Pipeline(list(UNITS.values()))
 
 
 PROOF = {"commit": "abc", "dirty": False, "hashes": {"addendum.md": "aa", "task.md": "bb"}}
@@ -161,13 +163,22 @@ PROOF = {"commit": "abc", "dirty": False, "hashes": {"addendum.md": "aa", "task.
 
 def start(tmp_path, monkeypatch, client, **caps):
     monkeypatch.setattr(runner, "RESULTS", tmp_path)
-    pipeline, units_by_id = pipeline_and_units()
     raw = tmp_path / "generation-dev-raw.jsonl"
     settings = {"runs": 1, "max_spend": 10.0, "phase_cap": 10.0, **caps}
     message = runner.run_questions(
-        [QUESTION], pipeline, units_by_id, raw, client, proof=PROOF, **settings
+        [QUESTION], pipeline(), UNITS, raw, client, proof=PROOF, **settings
     )
     return raw, message
+
+
+def saved_run_that_shows_the_advisory(tmp_path, monkeypatch):
+    """A saved raw file whose one line shows the advisory, and the question asked about it.
+    The stored line would show the top 10 for this tiny store, which may not include it."""
+    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
+    (line,) = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
+    line["shown"] = [f"ghsa:{A}"]
+    raw.write_text(json.dumps(line) + "\n", encoding="utf-8")
+    return raw, {**QUESTION, "question": f"Severity of {A}?"}, line
 
 
 def test_the_runner_writes_a_baseline_format_line_with_the_units_shown(tmp_path, monkeypatch):
@@ -211,31 +222,21 @@ def test_a_resumed_run_does_not_ask_again(tmp_path, monkeypatch):
 def test_a_recheck_rebuilds_the_checked_file_from_saved_replies_with_no_client(
     tmp_path, monkeypatch
 ):
-    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
+    raw, question, saved = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
     checked_path = tmp_path / "generation-dev-checked.jsonl"
-    question = {**QUESTION, "question": f"Severity of {A}?"}
-
-    # The stored lines show the top 10 for this tiny store, which may not include the advisory.
-    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
-    lines[0]["shown"] = [f"ghsa:{A}"]
-    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
 
     counts = runner.recheck([question], UNITS, FACTS, raw, checked_path)
     (line,) = [json.loads(x) for x in checked_path.read_text(encoding="utf-8").splitlines()]
 
     assert dict(counts) == {("answer", "passed"): 1}
     assert line["text"] == GOOD and line["checker"]["verdict"] == "passed"
-    assert line["stop_reason"] == "end_turn" and line["cost_usd"] == lines[0]["cost_usd"]
+    assert line["stop_reason"] == "end_turn" and line["cost_usd"] == saved["cost_usd"]
 
 
 def test_a_recheck_in_place_never_changes_a_saved_checked_file_that_it_would_not_reproduce(
     tmp_path, monkeypatch
 ):
-    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
-    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
-    lines[0]["shown"] = [f"ghsa:{A}"]
-    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
-    question = {**QUESTION, "question": f"Severity of {A}?"}
+    raw, question, _ = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
     checked = tmp_path / "generation-dev-checked.jsonl"
     checked.write_bytes(b"an earlier system's file\n")
 
@@ -249,11 +250,7 @@ def test_a_recheck_in_place_never_changes_a_saved_checked_file_that_it_would_not
 def test_a_recheck_in_place_writes_a_new_file_and_leaves_one_it_reproduces_alone(
     tmp_path, monkeypatch
 ):
-    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
-    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
-    lines[0]["shown"] = [f"ghsa:{A}"]
-    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
-    question = {**QUESTION, "question": f"Severity of {A}?"}
+    raw, question, _ = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
     checked = tmp_path / "generation-dev-checked.jsonl"
 
     first = runner.recheck_in_place([question], UNITS, FACTS, raw, checked)
@@ -322,13 +319,9 @@ def test_a_recheck_can_write_elsewhere_but_never_under_the_name_of_a_checked_fil
 def test_a_recheck_written_elsewhere_leaves_the_checked_file_byte_for_byte_alone(
     tmp_path, monkeypatch
 ):
-    raw, _ = start(tmp_path, monkeypatch, StubClient(GOOD))
-    lines = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
-    lines[0]["shown"] = [f"ghsa:{A}"]
-    raw.write_text(json.dumps(lines[0]) + "\n", encoding="utf-8")
+    raw, question, _ = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
     checked = tmp_path / "generation-dev-checked.jsonl"
     checked.write_bytes(b"an earlier system's file\r\n")
-    question = {**QUESTION, "question": f"Severity of {A}?"}
 
     target = runner.recheck_target(str(tmp_path / "phase6.jsonl"), checked)
     runner.recheck([question], UNITS, FACTS, raw, target)
@@ -356,12 +349,9 @@ def test_a_labelled_run_does_not_resume_from_the_first_runs_files_and_still_coun
     start(tmp_path, monkeypatch, first)
     monkeypatch.setattr(runner, "RESULTS", tmp_path)
     labelled_raw = runner.result_paths(False, "v2")[0]
-    pipeline, units_by_id = pipeline_and_units()
     second = StubClient(GOOD)
 
-    runner.run_questions(
-        [QUESTION], pipeline, units_by_id, labelled_raw, second, 1, 10.0, 10.0, PROOF
-    )
+    runner.run_questions([QUESTION], pipeline(), UNITS, labelled_raw, second, 1, 10.0, 10.0, PROOF)
 
     assert len(first.requests) == 1 and len(second.requests) == 1
     assert runner.phase_spent() > json.loads(labelled_raw.read_text("utf-8"))["cost_usd"]
@@ -371,12 +361,11 @@ def test_a_results_file_is_never_appended_to_with_a_different_prompt(tmp_path, m
     client = StubClient(GOOD)
     raw, _ = start(tmp_path, monkeypatch, client)
     changed = {**PROOF, "hashes": {"addendum.md": "cc", "task.md": "bb"}}
-    pipeline, units_by_id = pipeline_and_units()
     later = StubClient(GOOD)
 
     with pytest.raises(SystemExit):
         runner.run_questions(
-            [QUESTION, {**QUESTION, "id": "t-2"}], pipeline, units_by_id, raw, later, 1, 10.0,
+            [QUESTION, {**QUESTION, "id": "t-2"}], pipeline(), UNITS, raw, later, 1, 10.0,
             10.0, changed,
         )  # fmt: skip
 

@@ -193,13 +193,18 @@ def test_the_payload_text_is_shown_as_text_not_run(tmp_path):
 
 def test_the_real_pages_policy_blocks_inline_script(tmp_path):
     """Copy the page and its files, add an inline script and an event handler, and load it. With
-    the policy in the page's own meta tag, neither may run, and the page's own script still does."""
+    the policy in the page's own meta tag, neither may run, while a script file from the page's own
+    folder, added beside them, does: so the page loaded and scripts were not simply switched off."""
     for name in ("index.html", "app.js", "style.css"):
         shutil.copy(PAGE / name, tmp_path / name)
+    (tmp_path / "probe.js").write_text(
+        'document.documentElement.setAttribute("data-external", "ran")', encoding="utf-8"
+    )
     page = tmp_path / "index.html"
     text = page.read_text(encoding="utf-8")
     text = text.replace(
         "</body>",
+        '<script src="probe.js"></script>'
         '<script>document.documentElement.setAttribute("data-inline", "ran")</script>'
         "<img src=\"x\" onerror=\"document.documentElement.setAttribute('data-handler', 'ran')\">"
         "<script>window.setTimeout(function(){"
@@ -209,6 +214,8 @@ def test_the_real_pages_policy_blocks_inline_script(tmp_path):
     page.write_text(text, encoding="utf-8")
     found = Collect()
     found.feed(dump(page, "", tmp_path / "profile"))
+    assert found.html_flags.get("lang") == "en-GB", "the page was not loaded"
+    assert found.html_flags.get("data-external") == "ran", "the page's own script did not run"
     assert "data-inline" not in found.html_flags
     assert "data-handler" not in found.html_flags
     assert "data-page-script" not in found.html_flags  # the inline timer was blocked as well

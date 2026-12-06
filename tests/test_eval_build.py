@@ -59,11 +59,13 @@ def test_an_advisory_stays_in_the_split_it_was_first_used_in():
     assert state.allowed([GHSA_B], "test")
 
 
-def test_an_advisory_is_not_the_subject_of_a_third_question():
+def test_an_advisory_is_the_subject_of_two_questions_and_no_more():
     state = build.State()
-    state.take(item(question="one"), "dev", post=False)
-    state.take(item(question="two"), "dev", post=False)
 
+    state.take(item(question="one"), "dev", post=False)
+    assert state.allowed([GHSA_A], "dev")  # one use so far, so a second question is allowed
+
+    state.take(item(question="two"), "dev", post=False)
     assert not state.allowed([GHSA_A], "dev")
 
 
@@ -104,6 +106,28 @@ def test_an_id_that_exists_is_not_called_absent(tmp_path):
     )
 
     assert absence.absent("cve", "CVE-2021-44228") is False
+
+
+@pytest.mark.parametrize("status", [0, 403, 429, 500, 503])
+@pytest.mark.parametrize("kind", ["ghsa", "cve", "package"])
+def test_a_failed_check_is_not_taken_as_proof_that_an_id_is_absent(tmp_path, kind, status):
+    absence = build.Absence(tmp_path / "checks.json", lambda url: (status, None), pause=0)
+
+    assert absence.absent(kind, "something") is False
+    assert absence.known[f"{kind}:something"]["http_status"] == status
+
+
+def test_a_package_the_registry_does_not_know_is_absent(tmp_path):
+    asked = []
+
+    def get(url):
+        asked.append(url)
+        return 404, None
+
+    absence = build.Absence(tmp_path / "checks.json", get, pause=0)
+
+    assert absence.absent("package", "no-such-package") is True
+    assert asked == ["https://pypi.org/pypi/no-such-package/json"]
 
 
 def test_nvd_answering_with_no_records_means_the_cve_is_absent(tmp_path):

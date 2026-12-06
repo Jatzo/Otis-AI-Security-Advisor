@@ -158,7 +158,7 @@ def test_the_maven_release_slice_has_at_least_five_questions(questions):
     assert sum(q["maven_release"] for q in questions) >= 5
 
 
-def test_every_evidence_file_the_gold_names_is_committed(gold):
+def test_every_evidence_file_the_gold_names_is_in_the_checkout(gold):
     for row in gold.values():
         ev = row["evidence"]
         for ghsa in ev["ghsa"]:
@@ -180,25 +180,23 @@ def test_every_listed_answer_id_has_evidence(questions, gold):
 
 def test_every_invented_id_and_package_was_checked_and_found_absent(questions):
     checks = json.loads((EVAL / "evidence" / "checks.json").read_text(encoding="utf-8"))
-    pattern = {
+    shape = {
         "fake_ghsa": r"GHSA(-[23456789cfghjmpqrvwx]{4}){3}",
         "fake_cve": r"CVE-\d{4}-\d+",
         "fake_package": r"[a-z]+(-[a-z]+)+",
     }
+    where = {
+        "fake_ghsa": r"GHSA-\S{14}",
+        "fake_cve": r"CVE-\d{4}-\d+",
+        "fake_package": r"of (\S+) are",
+    }
     kind = {"fake_ghsa": "ghsa", "fake_cve": "cve", "fake_package": "package"}
     for q in questions:
-        if q["subtype"] in pattern:
-            name = re.findall(pattern[q["subtype"]], q["question"])
-            match = re.search(
-                {
-                    "fake_ghsa": r"GHSA-\S{14}",
-                    "fake_cve": r"CVE-\d{4}-\d+",
-                    "fake_package": r"of (\S+) are",
-                }[q["subtype"]],
-                q["question"],
-            )
-            assert name and match, q["id"]
+        if q["subtype"] in shape:
+            match = re.search(where[q["subtype"]], q["question"])
+            assert match, q["id"]
             token = match.group(1) if q["subtype"] == "fake_package" else match.group(0)
+            assert re.fullmatch(shape[q["subtype"]], token), (q["id"], token)
             assert checks[f"{kind[q['subtype']]}:{token}"]["absent"] is True, q["id"]
 
 

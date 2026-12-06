@@ -332,6 +332,64 @@ def test_many_reservations_at_once_never_total_more_than_the_cap():
     assert run_together(lambda: cap.reserve(0.1, 0.0)).count(True) == 10
 
 
+# Threads on a busy machine rarely land inside the few instructions where a missing lock would
+# show, so the two tests above can pass without one. These two do not wait for luck: the state a
+# lock protects is made to report whether the lock was held at every read of it.
+
+
+class Watched:
+    """A class's one attribute, kept in a property that notes whether the object's lock was held
+    each time it was read."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def __set_name__(self, owner, name):
+        self.slot = "_" + self.name
+
+    def __get__(self, obj, owner=None):
+        if obj is None:
+            return self
+        obj.reads.append(obj.lock.locked())
+        return getattr(obj, self.slot)
+
+    def __set__(self, obj, value):
+        setattr(obj, self.slot, value)
+
+
+class WatchedLimiter(RateLimiter):
+    reads: list
+    seen = Watched("seen")
+
+    def __init__(self, limits):
+        self.reads = []
+        super().__init__(limits)
+
+
+class WatchedCap(SpendCap):
+    reads: list
+    day = Watched("day")
+
+    def __init__(self, limits):
+        self.reads = []
+        super().__init__(limits)
+
+
+def test_the_rate_limiter_reads_its_table_only_while_holding_its_lock():
+    limiter = WatchedLimiter(Limits(per_minute=5))
+    limiter.reads.clear()
+    assert limiter.allow("a", 1000.0) is True and limiter.allow("a", 1001.0) is True
+    assert limiter.reads and all(limiter.reads)
+
+
+def test_the_spend_cap_reads_its_day_only_while_holding_its_lock():
+    cap = WatchedCap(Limits(daily_spend_usd=1.0))
+    cap.reads.clear()
+    assert cap.reserve(0.4, 0.0) is True
+    cap.settle(0.4, 0.1, 0.0)
+    assert len(cap.reads) >= 2 and all(cap.reads)  # one read in reserve and one in settle
+
+
 # --- failures ------------------------------------------------------------------------------
 
 
