@@ -28,14 +28,16 @@
   function render(container, view) {
     container.replaceChildren();
     if (!view || typeof view !== "object") return;
-    var heading = view.state === "answer" ? "Otis found" : view.state === "declined" ? "No answer" : "Problem";
+    // The server already blanks these fields for a declined reply. The page does not rely on that.
+    var answered = view.state === "answer";
+    var heading = answered ? "Otis found" : view.state === "declined" ? "No answer" : "Problem";
     container.appendChild(element("h2", heading));
-    if (view.verdict === "yes" || view.verdict === "no") {
+    if (answered && (view.verdict === "yes" || view.verdict === "no")) {
       container.appendChild(element("p", view.verdict === "yes" ? "Yes." : "No.", "verdict"));
     }
-    if (view.value) container.appendChild(element("p", view.value, "value"));
+    if (answered && view.value) container.appendChild(element("p", view.value, "value"));
     if (view.explanation) container.appendChild(element("p", view.explanation, "explanation"));
-    if (view.sources_differ && view.scores) {
+    if (answered && view.sources_differ && view.scores) {
       var scores = element("p", "GitHub and NVD differ. GitHub: " + (view.scores.github || "none") +
         ". NVD: " + (view.scores.nvd || "none") + ".", "differ");
       container.appendChild(scores);

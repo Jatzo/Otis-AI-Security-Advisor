@@ -66,16 +66,27 @@ class RateLimiter:
 
 class SpendCap:
     """The day's model spend. A call reserves its worst case before it starts and settles to the
-    real cost afterwards, so the cap holds even when a call runs long."""
+    real cost afterwards, so the cap holds even when a call runs long.
+
+    Requests carry the clock value they started with, and one that started before midnight can
+    reach reserve or settle after one that started after it. The day only moves forward, so an
+    older clock value is read as the latest one seen and never resets the day's spend. A
+    reservation belongs to the day it was made on: at midnight the spend starts again at zero and
+    the old reservations are dropped, so settling one of them leaves the new day alone. The cost
+    is on the safe side. A request that straddles midnight is charged to the day it started on,
+    and a request whose clock value is older than the day it booked into keeps its worst case
+    counted until the next midnight."""
 
     def __init__(self, limits: Limits = DEFAULT) -> None:
         self.cap = limits.daily_spend_usd
         self.day = None
+        self.latest = 0.0
         self.spent = 0.0
         self.lock = threading.Lock()
 
     def roll(self, now: float) -> None:
-        today = int(now // DAY)
+        self.latest = max(self.latest, now)
+        today = int(self.latest // DAY)
         if today != self.day:
             self.day, self.spent = today, 0.0
 
@@ -89,8 +100,8 @@ class SpendCap:
 
     def settle(self, worst_case: float, actual: float, now: float) -> None:
         with self.lock:
-            self.roll(now)
-            self.spent += actual - worst_case
+            if int(now // DAY) == self.day:  # a reservation from an earlier day was dropped
+                self.spent += actual - worst_case
 
 
 def question_problem(text: object, limits: Limits = DEFAULT) -> str | None:

@@ -230,6 +230,11 @@ def test_problem(args, raw_path: Path, questions: list[dict], preflight_problems
     if args.dry_run:
         return "A dry run on test would print a test question. Dry runs are on dev only."
     if args.recheck:
+        if not args.recheck_to:
+            return (
+                "A recheck on test would rewrite the scored file. "
+                "Give --recheck-to a name for the new file."
+            )
         return None
     done = {line["id"] for line in read_lines(raw_path)}
     if {q["id"] for q in questions} <= done:

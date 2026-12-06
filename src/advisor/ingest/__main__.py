@@ -29,7 +29,15 @@ def main() -> None:
     parser.add_argument(
         "step", choices=["osv", "kev", "nvd", "manifest", "build", "report", "sample", "releases"]
     )
-    step = parser.parse_args().step
+    parser.add_argument(
+        "--refetch-missing",
+        action="store_true",
+        help="with nvd: ask NVD again for CVEs it did not hold when they were first fetched",
+    )
+    args = parser.parse_args()
+    step = args.step
+    if args.refetch_missing and step != "nvd":
+        parser.error("--refetch-missing goes with the nvd step")
     if step == "releases":
         result: object = releases.fetch_all(DATA / "releases")
     elif step == "osv":
@@ -37,7 +45,9 @@ def main() -> None:
     elif step == "kev":
         result = kev.fetch(RAW / "kev")
     elif step == "nvd":
-        result = nvd.fetch_cves(osv.cve_ids(RAW / "osv"), RAW / "nvd")
+        result = nvd.fetch_cves(
+            osv.cve_ids(RAW / "osv"), RAW / "nvd", refetch_missing=args.refetch_missing
+        )
     elif step == "manifest":
         manifest = raw.build_manifest(RAW)
         text = json.dumps(manifest, indent=1) + raw.LF

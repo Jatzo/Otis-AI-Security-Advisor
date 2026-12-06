@@ -272,6 +272,7 @@ CI runs the tests, ruff, the freeze check and a secret scan on every push. The s
 | [0014](docs/adr/0014-close-the-project-as-a-portfolio-piece-and-record-where-it-misses-the-bar.md) | The project is closed as a portfolio piece, and where it misses the bar is recorded |
 | [0015](docs/adr/0015-publish-the-replay-demo-on-github-pages.md) | The replay demo is published on GitHub Pages, with no live model |
 | [0016](docs/adr/0016-reopen-for-a-bounded-evidence-round.md) | The project is reopened until 30 November 2026 for a bounded evidence round |
+| [0018](docs/adr/0018-fix-five-faults-found-in-an-audit-and-leave-the-shared-answer-module-undone.md) | Five faults found in an audit are fixed, and the shared answer module is left undone |
 
 ## 13. Data and licence
 

@@ -221,6 +221,44 @@ def test_a_call_reserves_its_worst_case_before_it_starts():
     assert cap.reserve(0.6, 0) is True
 
 
+def test_a_request_that_started_on_the_last_day_leaves_the_new_days_spend_alone():
+    cap = SpendCap(Limits(daily_spend_usd=3.0))
+    assert cap.reserve(0.5, DAY - 10) is True  # reserved on the last day
+    assert cap.reserve(0.0, DAY + 5) is True  # a request after midnight rolls the day to zero
+    assert cap.spent == 0.0
+    cap.settle(0.5, 0.05, DAY - 10)  # the old request settles, and the new day owes nothing for it
+    assert cap.spent == 0.0
+
+
+def test_six_requests_that_straddle_midnight_cannot_open_the_new_day_to_more_than_the_cap():
+    cap = SpendCap(Limits(daily_spend_usd=3.0))
+    assert [cap.reserve(0.5, DAY - 10) for _ in range(6)] == [True] * 6  # $3 reserved
+    assert [cap.reserve(0.5, DAY + 5) for _ in range(6)] == [True] * 6  # the new day fills to $3
+    for _ in range(6):
+        cap.settle(0.5, 0.05, DAY - 10)  # the old requests finish, cheaply
+    assert cap.spent == pytest.approx(3.0)
+    assert cap.reserve(0.5, DAY + 6) is False
+
+
+def test_a_request_with_an_older_clock_value_cannot_reset_the_days_spend():
+    cap = SpendCap(Limits(daily_spend_usd=3.0))
+    assert cap.reserve(0.5, DAY - 10) is True
+    assert cap.reserve(0.5, DAY + 5) is True  # midnight passes, the day rolls forward
+    cap.settle(0.5, 0.5, DAY - 10)  # an older request settles
+    assert cap.spent == pytest.approx(0.5)  # the new day's reservation is still counted
+    assert cap.reserve(0.5, DAY - 10) is True  # an old clock value books into the current day
+    assert cap.spent == pytest.approx(1.0)
+    cap.settle(0.5, 0.05, DAY - 10)  # it cannot be matched to its day, so its worst case stays
+    assert cap.spent == pytest.approx(1.0)  # counted: this errs towards refusing sooner
+
+
+def test_a_request_on_the_current_day_settles_to_what_it_cost():
+    cap = SpendCap(Limits(daily_spend_usd=3.0))
+    assert cap.reserve(0.5, DAY + 5) is True
+    cap.settle(0.5, 0.05, DAY + 5)
+    assert cap.spent == pytest.approx(0.05)
+
+
 def test_a_question_that_pulls_a_huge_evidence_block_is_stopped_by_the_cap_not_run():
     big = shown(f"ghsa:{A}")[0]
     huge = type(big)(big.unit_id, big.source, big.header, "y" * 100_000, big.packages, big.aliases)
@@ -229,6 +267,37 @@ def test_a_question_that_pulls_a_huge_evidence_block_is_stopped_by_the_cap_not_r
     status, _ = ask.handle(deps, "1.2.3.4", None, GOOD)
     assert status == 503
     assert client.requests == []
+
+
+# --- a reply the checker did not check ----------------------------------------------------------
+
+INVENTED = reply(verdict="yes", ids=["CVE-2099-99999"], explanation="CVE-2099-99999 is fixed.")
+
+
+def test_a_reply_cut_short_by_the_token_limit_is_never_shown_even_when_it_parses():
+    deps, _ = build(client=StubClient(INVENTED, stop="max_tokens"))
+    status, body = ask.handle(deps, "1.2.3.4", None, GOOD)
+    assert (status, body["explanation"]) == (502, ask.TOO_LONG)
+    assert "2099" not in json.dumps(body)
+
+
+def test_a_reply_that_stopped_early_is_logged_with_why_and_its_request_id(caplog):
+    deps, _ = build(client=StubClient(INVENTED, stop="max_tokens"))
+    ask.handle(deps, "1.2.3.4", None, GOOD)
+    assert "stop_reason=max_tokens" in caplog.text and "request_id=req_stub" in caplog.text
+
+
+def test_a_reply_the_model_refused_is_never_shown_even_when_it_parses():
+    deps, _ = build(client=StubClient(INVENTED, stop="refusal"))
+    status, body = ask.handle(deps, "1.2.3.4", None, GOOD)
+    assert (status, body["state"], body["explanation"]) == (200, "declined", ask.REFUSED)
+    assert body["ids"] == [] and "2099" not in json.dumps(body)
+
+
+def test_the_same_reply_that_ended_normally_is_refused_by_the_checker():
+    deps, _ = build(client=StubClient(INVENTED))
+    status, body = ask.handle(deps, "1.2.3.4", None, GOOD)
+    assert status == 200 and body["ids"] == [] and "2099" not in json.dumps(body)
 
 
 # --- two requests at once ---------------------------------------------------------------------

@@ -21,6 +21,22 @@ def test_a_plain_answer_keeps_its_known_fields_and_builds_its_links():
     ]
 
 
+def test_a_declined_answer_carries_no_verdict_value_or_scores():
+    text = reply(
+        abstain=True,
+        verdict="yes",
+        value="9.8",
+        explanation="The records do not say.",
+        disagreement={"flagged": True, "values": {"github": "8.6", "nvd": "5.9"}},
+    )
+    shown = view(text)
+    assert shown["state"] == "declined"
+    assert shown["verdict"] is None and shown["value"] is None
+    assert shown["sources_differ"] is False
+    assert shown["scores"] == {"github": None, "nvd": None}
+    assert shown["explanation"] == "The records do not say."
+
+
 def test_an_extra_field_in_the_reply_never_reaches_the_page():
     body = json.loads(reply(explanation="Fixed."))
     body["note"] = "<script>alert(1)</script>"

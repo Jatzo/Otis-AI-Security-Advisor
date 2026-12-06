@@ -33,8 +33,8 @@ def view(checked_text: str) -> dict:
         if ANY_ID.fullmatch(raw.strip()) and normal_id(raw) not in ids:
             ids.append(normal_id(raw))
     values = answer["disagreement"]["values"]
-    return {
-        "state": "declined" if answer["abstain"] else "answer",
+    shown = {
+        "state": "answer",
         "verdict": answer["verdict"],
         "ids": ids,
         "value": text_or_none(answer["value"]),
@@ -43,3 +43,7 @@ def view(checked_text: str) -> dict:
         "explanation": text_or_none(answer["explanation"]) or "",
         "links": [link_for(found) for found in ids],
     }
+    if answer["abstain"]:  # a declined reply keeps only its explanation and IDs
+        shown.update(state="declined", verdict=None, value=None, sources_differ=False)
+        shown["scores"] = {"github": None, "nvd": None}
+    return shown

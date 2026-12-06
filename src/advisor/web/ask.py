@@ -33,6 +33,8 @@ OFF_TOPIC = (
     "or one of the packages, and ask again."
 )
 FAILED = "Otis could not answer that. Try again in a moment."
+REFUSED = "Otis is not giving an answer to that. Try rewording it."
+TOO_LONG = "Otis could not finish that answer. Try a narrower question."
 TOO_BIG = "That request is too large."
 NOT_JSON = 'Send the question as JSON: {"question": "..."}.'
 
@@ -97,4 +99,16 @@ def handle(deps: Deps, peer: str, forwarded_for: str | None, body: bytes) -> tup
     except Exception:  # whatever went wrong, the visitor gets one fixed sentence
         log.exception("A question could not be answered")  # the trace stays in the server log
         return message(502, FAILED)
+    if done.checked.verdict == "stopped":
+        # The checker passes a reply that stopped early on unchecked, so none of it may be shown.
+        # A retry is not worth offering for either: a refusal is the model's decision, and a reply
+        # cut short will probably be cut short again. Each retry is a paid call.
+        line = done.line or {}
+        log.warning(
+            "A reply stopped early and was not shown: stop_reason=%s request_id=%s",
+            line.get("stop_reason"), line.get("request_id"),
+        )  # fmt: skip
+        if line.get("stop_reason") == "refusal":
+            return declined(REFUSED)
+        return message(502, TOO_LONG if line.get("stop_reason") == "max_tokens" else FAILED)
     return 200, view(done.checked.text)

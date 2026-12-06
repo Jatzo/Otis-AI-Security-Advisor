@@ -77,6 +77,39 @@ def test_nvd_fetch_resumes_and_records_cves_nvd_does_not_know(tmp_path):
     }
 
 
+def test_a_cve_nvd_did_not_know_is_asked_for_again_only_when_that_is_requested(tmp_path):
+    raw.write_record(tmp_path, "CVE-2026-1001", {"id": "CVE-2026-1001", "notInNvd": True})
+    raw.write_record(tmp_path, "CVE-2026-1002", {"id": "CVE-2026-1002"})
+    asked = []
+
+    def fake_fetch(url, headers):
+        asked.append(url)
+        return {"vulnerabilities": [{"cve": {"id": url.rsplit("=", 1)[1], "now": "known"}}]}
+
+    quiet = {"api_key": "", "sleep": lambda seconds: None}
+    kept = nvd.fetch_cves(["CVE-2026-1001", "CVE-2026-1002"], tmp_path, fake_fetch, **quiet)
+    assert asked == []  # the default never asks again, so a refresh cannot change the snapshot
+    assert kept["already_on_disk"] == 2
+
+    again = nvd.fetch_cves(
+        ["CVE-2026-1001", "CVE-2026-1002"], tmp_path, fake_fetch, refetch_missing=True, **quiet
+    )
+    assert [url.rsplit("=", 1)[1] for url in asked] == ["CVE-2026-1001"]  # only the placeholder
+    assert again == {"fetched": 1, "already_on_disk": 1, "not_in_nvd": 0}
+    assert raw.read_record(tmp_path / "CVE-2026-1001.json")["now"] == "known"
+    assert "now" not in raw.read_record(tmp_path / "CVE-2026-1002.json")
+
+
+def test_the_refetch_flag_is_refused_with_any_step_but_nvd(monkeypatch, capsys):
+    from advisor.ingest import __main__ as cli
+
+    monkeypatch.setattr("sys.argv", ["advisor.ingest", "build", "--refetch-missing"])
+    with pytest.raises(SystemExit) as stopped:
+        cli.main()
+    assert stopped.value.code == 2
+    assert "goes with the nvd step" in capsys.readouterr().err
+
+
 def test_the_manifest_hashes_each_record_and_skips_the_fetch_log(tmp_path):
     path = raw.write_record(tmp_path / "osv", "GHSA-4444-4444-4444", ghsa("GHSA-4444-4444-4444"))
     raw.log_fetch(tmp_path / "osv", "test source", "https://example.invalid")

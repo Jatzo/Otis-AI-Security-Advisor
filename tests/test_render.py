@@ -170,6 +170,17 @@ def test_no_payload_runs_script_or_becomes_an_element_or_a_link(tmp_path):
                 assert attributes["rel"] == "noopener noreferrer"
 
 
+def test_a_declined_view_never_shows_a_verdict_or_scores_even_if_it_carries_them(tmp_path):
+    declined = {
+        "state": "declined", "verdict": "yes", "value": "9.8", "explanation": "Not covered.",
+        "sources_differ": True, "scores": {"github": "8.6", "nvd": "5.9"}, "ids": [], "links": [],
+    }  # fmt: skip
+    found = run_harness([declined], tmp_path)
+    shown = " ".join(found.texts)
+    assert "Not covered." in shown
+    assert "Yes." not in shown and "9.8" not in shown and "differ" not in shown
+
+
 def test_the_payload_text_is_shown_as_text_not_run(tmp_path):
     sample = '<img src=x onerror="window.__pwned=1">'
     found = run_harness([view(reply(explanation=sample))], tmp_path)

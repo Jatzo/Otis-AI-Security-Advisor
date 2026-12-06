@@ -58,7 +58,7 @@ def test_a_row_with_a_reply_for_every_test_question_is_complete(tmp_path):
 
 
 def args(**more):
-    base = {"allow_test": True, "runs": 1, "dry_run": False, "recheck": False}
+    base = {"allow_test": True, "runs": 1, "dry_run": False, "recheck": False, "recheck_to": None}
     return SimpleNamespace(**{**base, **more})
 
 
@@ -73,6 +73,20 @@ def test_the_test_run_needs_its_flag_a_single_run_and_never_a_dry_run(tmp_path):
     assert "--allow-test" in runner.test_problem(args(allow_test=False), raw, QUESTIONS, clean)
     assert "single run" in runner.test_problem(args(runs=3), raw, QUESTIONS, clean)
     assert "dry run" in runner.test_problem(args(dry_run=True), raw, QUESTIONS, clean)
+
+
+def test_a_test_recheck_must_name_where_it_writes_so_the_scored_file_is_never_rewritten(tmp_path):
+    raw = tmp_path / "raw.jsonl"
+    raw.write_text("".join(json.dumps(q) + "\n" for q in QUESTIONS), encoding="utf-8")
+    clean = lambda: []  # noqa: E731
+
+    assert "--recheck-to" in runner.test_problem(args(recheck=True), raw, QUESTIONS, clean)
+    assert (
+        runner.test_problem(
+            args(recheck=True, recheck_to="out-phase7.jsonl"), raw, QUESTIONS, clean
+        )
+        is None
+    )
 
 
 def test_the_test_run_refuses_a_second_pass_and_an_untagged_system(tmp_path):
