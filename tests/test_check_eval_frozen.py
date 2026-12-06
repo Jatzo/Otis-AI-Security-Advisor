@@ -3,7 +3,7 @@
 import sys
 
 import pytest
-from git_repo import commit, git, write
+from git_repo import commit, commit_mode_change, git, write
 from script_loader import load_script
 
 guard = load_script("check_eval_frozen", "scripts/check_eval_frozen.py")
@@ -152,8 +152,7 @@ def test_uncommitted_results_and_errata_are_not_a_problem(repo):
 
 
 def test_a_change_of_file_mode_alone_is_a_change(repo):
-    git(repo, "update-index", "--chmod=+x", "eval/questions.jsonl")
-    commit(repo, "mode only")
+    commit_mode_change(repo, "eval/questions.jsonl")
 
     (problem,) = guard.check(repo)
 

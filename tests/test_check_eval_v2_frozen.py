@@ -1,7 +1,7 @@
 """The Test v2 freeze guard, run against small throwaway git repositories. No network."""
 
 import pytest
-from git_repo import commit, git, write
+from git_repo import commit, commit_mode_change, git, write
 from script_loader import load_script
 
 frozen_check = load_script("frozen_check", "scripts/frozen_check.py")
@@ -129,7 +129,6 @@ def test_an_uncommitted_line_added_to_the_errata_is_allowed(repo):
 
 
 def test_a_change_of_file_mode_alone_is_a_change(repo):
-    git(repo, "update-index", "--chmod=+x", "eval-v2/questions.jsonl")
-    commit(repo, "mode only")
+    commit_mode_change(repo, "eval-v2/questions.jsonl")
 
     assert any("questions.jsonl was changed" in p for p in guard.check(repo))
