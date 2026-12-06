@@ -1,6 +1,6 @@
 # Plan: a live keyword search on the replay page
 
-Status: draft, not approved. Nothing here is built.
+Status: step 1 of 5 is built (the tokeniser, `corpus.json`, `search-core.js` and their parity test). Steps 2 to 5 are not built, and the page has no search box. The evidence round that held this plan ended on 30 November 2026 ([ADR 0019](adr/0019-close-the-evidence-round-on-its-end-date-and-name-what-it-did-not-finish.md)). The decision record for this plan is still reserved as ADR 0017.
 
 ## In short
 I want the demo page to do one thing live: search the corpus. A visitor types a query and sees the 10 records the shipped retrieval would hand to the model, ranked, in milliseconds, with no server, no key and no model call. The answers on the page stay a replay. A live answer needs a model and money, and [ADR 0014](adr/0014-close-the-project-as-a-portfolio-piece-and-record-where-it-misses-the-bar.md) closed that.
