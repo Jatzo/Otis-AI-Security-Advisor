@@ -58,6 +58,7 @@ def test_a_write_that_fails_part_way_leaves_no_file_to_block_the_next_run(tmp_pa
         write_result(path, "whole result\n")
 
     assert not path.exists()
+    assert list(tmp_path.iterdir()) == []  # the half-written .part file is not left behind
     monkeypatch.undo()
     write_result(path, "whole result\n")
     assert path.read_text(encoding="utf-8") == "whole result\n"

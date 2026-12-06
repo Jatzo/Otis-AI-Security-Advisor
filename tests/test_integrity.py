@@ -85,7 +85,24 @@ def test_each_record_gets_both_verdicts_from_the_store_and_the_lists():
     )
     assert verdicts[C].release == check.CANNOT_CHECK
     assert verdicts[D].release == check.LISTED
-    assert check.held_back(verdicts) == {B}  # only the release list holds a record back
+    assert check.held_back(verdicts) == {B}  # the one whose fixed version is not on its list
+
+
+def test_a_record_the_second_source_disagrees_with_is_marked_but_not_held_back():
+    lists = {
+        ("PyPI", "django"): DJANGO,
+        ("npm", "axios"): ["1.3.0"],
+        ("PyPI", "pillow"): ["9.0"],
+    }
+    changed = check.without(DB, set())  # a copy, so the shared store keeps NVD's 3.0.5
+    changed.execute(
+        "UPDATE cpe_matches SET version_end_excluding = '3.0.6' WHERE record_id = 'CVE-2020-0001'"
+    )
+
+    verdicts = check.check_records(changed, lists)
+
+    assert (verdicts[A].release, verdicts[A].second_source) == (check.LISTED, check.DISAGREES)
+    assert check.held_back(verdicts) == {B}  # A is not held back, B still is
 
 
 def test_check_records_can_be_limited_to_named_records():

@@ -1,15 +1,15 @@
 """The evidence format, the answer call and the dev runner. No test here calls the API."""
 
 import html
-import importlib.util
 import json
 import os
 import re
-import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from generation_world import FACTS, UNITS, A, StubClient, reply, shown
+from script_loader import load_script
 
 from advisor.generation import answer
 from advisor.generation.evidence import escape, render_unit, user_message
@@ -17,18 +17,9 @@ from advisor.generation.reading import read_reply
 from advisor.retrieval.pipeline import Pipeline
 from advisor.retrieval.units import Unit
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, Path(path))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-baseline = load("run_baseline_for_generation_tests", "eval/run_baseline.py")
-scorer = load("score_for_generation_answer_tests", "eval/score.py")
-runner = load("run_generation_for_tests", "scripts/run_generation.py")
+baseline = load_script("run_baseline_for_generation_tests", "eval/run_baseline.py")
+scorer = load_script("score_for_generation_answer_tests", "eval/score.py")
+runner = load_script("run_generation_for_tests", "scripts/run_generation.py")
 
 
 # --- 9. a record cannot end or fake an evidence block ------------------------------------------
@@ -191,8 +182,26 @@ def test_the_runner_writes_a_baseline_format_line_with_the_units_shown(tmp_path,
     assert len(client.requests) == 1
     assert line["id"] == "t-1" and line["run"] == 1 and line["text"] == GOOD
     assert line["stop_reason"] == "end_turn" and line["cost_usd"] > 0
-    assert line["shown"] and all(i in UNITS for i in line["shown"]) and len(line["shown"]) <= 10
+    assert line["shown"] == pipeline().rank(runner.R1, QUESTION["question"])
     assert line["commit"] == "abc" and line["model"] == "claude-sonnet-5-5"
+
+
+def test_the_runner_shows_the_model_the_top_ten_of_a_longer_ranking(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "RESULTS", tmp_path)
+    fifteen = [
+        Unit(f"ghsa:GHSA-{i:04d}", "ghsa", "h", "b", frozenset(), frozenset()) for i in range(15)
+    ]
+    ranked = [unit.unit_id for unit in fifteen]
+    long_ranking = SimpleNamespace(rank=lambda spec, question: list(ranked))
+    raw = tmp_path / "generation-dev-raw.jsonl"
+
+    runner.run_questions(
+        [QUESTION], long_ranking, {unit.unit_id: unit for unit in fifteen}, raw,
+        StubClient(GOOD), 1, 10.0, 10.0, PROOF,
+    )  # fmt: skip
+
+    (line,) = [json.loads(x) for x in raw.read_text(encoding="utf-8").splitlines()]
+    assert line["shown"] == ranked[:10]
 
 
 def test_the_runner_stops_before_a_call_that_could_pass_either_cap(tmp_path, monkeypatch):
@@ -376,3 +385,27 @@ def test_a_results_file_is_never_appended_to_with_a_different_prompt(tmp_path, m
 def test_a_paid_run_refuses_to_start_when_the_code_or_prompt_differs_from_the_commit():
     assert runner.dirty_problem({**PROOF, "dirty": True}) is not None
     assert runner.dirty_problem(PROOF) is None
+
+
+def test_a_run_that_added_no_replies_does_not_rewrite_a_checked_file_it_would_change(
+    tmp_path, monkeypatch
+):
+    raw, question, _ = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
+    checked = tmp_path / "generation-dev-checked.jsonl"
+    checked.write_bytes(b"an earlier system's file\n")
+
+    with pytest.raises(SystemExit):
+        runner.refresh_checked(False, [question], UNITS, FACTS, raw, checked)
+
+    assert checked.read_bytes() == b"an earlier system's file\n"
+
+
+def test_a_run_that_added_replies_rebuilds_the_checked_file_from_the_raw_one(tmp_path, monkeypatch):
+    raw, question, _ = saved_run_that_shows_the_advisory(tmp_path, monkeypatch)
+    checked = tmp_path / "generation-dev-checked.jsonl"
+    checked.write_bytes(b"checked rows of the replies so far\n")
+
+    runner.refresh_checked(True, [question], UNITS, FACTS, raw, checked)
+
+    assert checked.read_bytes() != b"checked rows of the replies so far\n"
+    assert json.loads(checked.read_text(encoding="utf-8").splitlines()[0])["id"] == question["id"]

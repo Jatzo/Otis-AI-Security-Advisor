@@ -1,18 +1,10 @@
 """The Dev-R freeze guard, run against small throwaway git repositories. No network."""
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
 from git_repo import commit, git, write
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location(
-    "check_eval_retrieval_frozen", Path("scripts/check_eval_retrieval_frozen.py")
-)
-guard = importlib.util.module_from_spec(spec)
-sys.modules["check_eval_retrieval_frozen"] = guard
-spec.loader.exec_module(guard)
+guard = load_script("check_eval_retrieval_frozen", "scripts/check_eval_retrieval_frozen.py")
 
 
 @pytest.fixture

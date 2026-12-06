@@ -93,5 +93,10 @@ def test_scores_and_the_sources_differ_flag_are_carried():
     assert view(reply(disagreement=NO_DISAGREEMENT))["sources_differ"] is False
 
 
-def test_a_very_long_explanation_is_cut():
-    assert len(view(reply(explanation="x" * 50_000))["explanation"]) <= 4000
+def test_a_very_long_explanation_is_cut_to_exactly_4000_characters_from_the_start():
+    long = "".join(chr(97 + n % 26) for n in range(50_000))
+    assert view(reply(explanation=long))["explanation"] == long[:4000]
+
+
+def test_an_explanation_under_the_limit_is_shown_whole():
+    assert view(reply(explanation="y" * 3999))["explanation"] == "y" * 3999

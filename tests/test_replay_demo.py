@@ -7,7 +7,6 @@ as the answer page is in test_render.py.
 """
 
 import builtins
-import importlib.util
 import io
 import json
 import pathlib
@@ -18,9 +17,11 @@ from pathlib import Path
 
 import pytest
 from generation_world import DB, FACTS, A, reply, shown
+from script_loader import load_script
 from test_render import PAYLOADS, Collect, dump, need_browser
 
 from advisor.generation.checker import check
+from advisor.saved import read_lines
 from advisor.web.headers import CONTENT_SECURITY_POLICY
 from advisor.web.view import GITHUB, NVD, link_for, view
 
@@ -34,12 +35,7 @@ DATA_MAX_BYTES = 2 * 1024 * 1024
 # data file. docs/live-search-plan.md sets the cap at 5 MB.
 PAGE_MAX_BYTES = 5 * 1024 * 1024
 
-_loaded = importlib.util.spec_from_file_location(
-    "build_replay", ROOT / "scripts" / "build_replay.py"
-)
-build_replay = importlib.util.module_from_spec(_loaded)
-sys.modules["build_replay"] = build_replay
-_loaded.loader.exec_module(build_replay)
+build_replay = load_script("build_replay", ROOT / "scripts" / "build_replay.py")
 
 ALLOWED_TAGS = {
     "section",
@@ -61,10 +57,6 @@ STATUSES = {"passed", "failed", "unverifiable"}
 OUTCOMES = {"correct", "wrong"}
 VIEW_KEYS = {"state", "verdict", "ids", "value", "sources_differ", "scores", "explanation", "links"}
 CHECKED_KEYS = {"declined", "outcome", "verdict", "route", "rule", "reasons", "claims", "view"}
-
-
-def read_lines(path: Path) -> list[dict]:
-    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 @pytest.fixture(scope="module")
@@ -321,7 +313,17 @@ def small_files() -> dict:
            "stop_reason": "end_turn", "cost_usd": 0.03, "latency_s": 2.5,
            "model": "claude-sonnet-5-5", "commit": "abc1234"}  # fmt: skip
     checked = {**raw, "text": done.text, "checker": done.record()}
-    scored = [{"id": "vr-001", "run": 1, "outcome": "correct", "abstained": False}]
+    # The old system's line differs from the new one in its text, its verdict and its outcome, so a
+    # build that swapped the two would show.
+    old = {
+        **checked,
+        "text": reply(verdict="no", ids=[A], explanation="The old system's wording."),
+        "checker": {**done.record(), "verdict": "repaired", "route": "old-route"},
+    }
+
+    def scored(outcome):
+        return [{"id": "vr-001", "run": 1, "outcome": outcome, "abstained": False}]
+
     return {
         "questions": [
             {
@@ -341,11 +343,11 @@ def small_files() -> dict:
         ],  # fmt: skip
         "gold": [{"id": "vr-001", "gold": {"verdict": "yes"}, "derivation": "In the range."}],
         "raw": [raw],
-        "checked_old": [checked],
+        "checked_old": [old],
         "checked_new": [checked],
-        "scored_raw": scored,
-        "scored_old": scored,
-        "scored_new": scored,
+        "scored_raw": scored("correct"),
+        "scored_old": scored("wrong"),
+        "scored_new": scored("correct"),
     }
 
 
@@ -358,12 +360,21 @@ def test_the_build_makes_the_page_data_from_saved_lines_and_leaves_the_test_spli
     assert [q["id"] for q in built["questions"]] == ["vr-001"]
     question = built["questions"][0]
     assert question["gold"]["text"] == "Verdict: yes."
-    assert question["phase5"]["verdict"] == "passed" and question["phase5"]["outcome"] == "correct"
+    assert question["raw"]["outcome"] == "correct"
+    assert (question["phase5"]["verdict"], question["phase5"]["route"]) == ("repaired", "old-route")
+    assert question["phase5"]["outcome"] == "wrong"
     assert question["phase5"]["view"] == view(files["checked_old"][0]["text"])
-    assert question["phase5"]["claims"][0]["status"] == "passed"
-    assert question["phase5"]["claims"][0]["claim"].startswith("affects record=")
+    assert question["phase6"]["verdict"] == "passed" and question["phase6"]["outcome"] == "correct"
+    assert question["phase6"]["view"] == view(files["checked_new"][0]["text"])
+    assert question["phase5"]["view"] != question["phase6"]["view"]
+    assert question["phase6"]["claims"][0]["status"] == "passed"
+    assert question["phase6"]["claims"][0]["claim"].startswith("affects record=")
     assert built["records"][f"ghsa:{A}"]["url"] == GITHUB + A
-    assert built["meta"]["totals"]["raw"] == {"correct": 1, "of": 1}
+    assert built["meta"]["totals"] == {
+        "raw": {"correct": 1, "of": 1},
+        "phase5": {"correct": 0, "of": 1},
+        "phase6": {"correct": 1, "of": 1},
+    }
     assert "Held back?" not in json.dumps(built)
 
 

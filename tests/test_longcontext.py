@@ -1,6 +1,5 @@
 """The long-context row: the prompt, the request and the runner, against a stub client."""
 
-import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -9,6 +8,7 @@ import anthropic
 import httpx2
 import pytest
 from generation_world import UNITS, A, B, StubClient
+from script_loader import load_script
 
 from advisor.generation import answer
 from advisor.longcontext import (
@@ -19,16 +19,7 @@ from advisor.longcontext import (
     system_blocks,
 )
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, Path(path))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-rows = load("run_longcontext_for_tests", "scripts/run_longcontext.py")
+rows = load_script("run_longcontext_for_tests", "scripts/run_longcontext.py")
 runner = rows.load_runner()
 UNIT_LIST = list(UNITS.values())
 PROOF = {

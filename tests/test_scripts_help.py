@@ -1,10 +1,12 @@
-"""Every script answers --help with its own description and does nothing else.
+"""The scripts listed here answer --help with their own description and do nothing else.
 
-Nine scripts used to ignore the flag and run in full, which rewrote tracked files and, for one of
+Ten scripts used to ignore the flag and run in full, which rewrote tracked files and, for one of
 them, called the network. The check runs each one with --help and then looks at the repository
-status, which must not have moved.
+status and the content of every changed file, which must not have moved. Other scripts have their
+own argument parsers and are not in the list.
 """
 
+import ast
 import hashlib
 import subprocess
 import sys
@@ -16,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = [
     "make_brief", "make_figures", "make_replay_gif", "make_search_gif", "count_package_tokens",
     "split_reserve", "draw_gold_sample", "measure_ingest_check", "scan_records",
+    "replay_poison_fix",
 ]  # fmt: skip
 
 
@@ -38,6 +41,12 @@ def status() -> tuple[str, dict[str, str]]:
     return run("status", "--porcelain"), hashes
 
 
+def first_paragraph(name: str) -> str:
+    """The first paragraph of a script's docstring, with its whitespace collapsed."""
+    tree = ast.parse((ROOT / "scripts" / f"{name}.py").read_text(encoding="utf-8"))
+    return " ".join(ast.get_docstring(tree).split("\n\n")[0].split())
+
+
 @pytest.mark.parametrize("name", SCRIPTS)
 def test_help_prints_usage_and_changes_nothing(name):
     before = status()
@@ -49,4 +58,6 @@ def test_help_prints_usage_and_changes_nothing(name):
 
     assert done.returncode == 0, done.stderr[-300:]
     assert "usage:" in done.stdout
+    # The parser's description is the script's own docstring, not argparse's bare default.
+    assert first_paragraph(name) in " ".join(done.stdout.split())
     assert status() == before

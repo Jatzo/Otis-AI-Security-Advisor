@@ -1,16 +1,13 @@
 """The scroll expression the replay GIF script hands to ffmpeg. The picture itself is checked by
 looking at it, so this covers the one piece of arithmetic that can be wrong without any error."""
 
-import importlib.util
-import sys
 from pathlib import Path
 
+import pytest
+from script_loader import load_script
+
 ROOT = Path(__file__).resolve().parent.parent
-_path = ROOT / "scripts" / "make_replay_gif.py"
-_loaded = importlib.util.spec_from_file_location("make_replay_gif", _path)
-make_replay_gif = importlib.util.module_from_spec(_loaded)
-sys.modules["make_replay_gif"] = make_replay_gif
-_loaded.loader.exec_module(make_replay_gif)
+make_replay_gif = load_script("make_replay_gif", ROOT / "scripts" / "make_replay_gif.py")
 
 WAYPOINTS = ((0, 0), (1.6, 0), (2.6, 330), (5.6, 330), (6.8, 1000), (8.0, 1000))
 
@@ -37,6 +34,13 @@ def test_the_window_moves_down_smoothly_and_stays_between_the_two_ends_of_a_move
     assert steps == sorted(steps)
     assert min(steps) >= 0 and max(steps) <= 330
     assert 0 < steps[10] < 330
+
+
+def test_a_move_eases_in_and_out_instead_of_running_at_one_speed():
+    # Smoothstep: a quarter of the way through a move it has covered about 16% of the distance,
+    # half way 50% and three quarters 84%. A straight ramp would read 25%, 50% and 75%.
+    for seconds, share in ((1.85, 0.15625), (2.1, 0.5), (2.35, 0.84375)):
+        assert position(WAYPOINTS, seconds) == pytest.approx(330 * share)
 
 
 def test_a_scene_with_one_hold_stays_where_it_starts():

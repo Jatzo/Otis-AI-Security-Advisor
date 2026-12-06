@@ -1,25 +1,14 @@
 """The guards that keep the test split scored once. No test here reads a test question."""
 
-import importlib.util
 import json
 import subprocess
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from script_loader import load_script
 
-
-def load(name, path):
-    spec = importlib.util.spec_from_file_location(name, Path(path))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-preflight = load("phase5_preflight_for_tests", "scripts/phase5_preflight.py")
-runner = load("run_generation_for_phase5_tests", "scripts/run_generation.py")
+preflight = load_script("phase5_preflight_for_tests", "scripts/phase5_preflight.py")
+runner = load_script("run_generation_for_phase5_tests", "scripts/run_generation.py")
 
 
 def fake_git(tag_exists=True, differs=False, untracked=""):

@@ -60,8 +60,11 @@ def test_the_sample_still_meets_every_rule_it_was_picked_by(tmp_path):
     with closing(sqlite3.connect(tmp_path / "sample.db")) as db:
         chosen = sample.choose(db)
 
-    in_sample = {p.stem for p in raw.record_paths(SAMPLE / "osv")}
-    assert set(chosen.values()) <= in_sample
+    recorded = json.loads((SAMPLE / "chosen.json").read_text(encoding="utf-8"))["chosen_by"]
+    # The rules were run on the whole snapshot when the sample was drawn. Run again on the sample
+    # alone they must pick the same advisory for every rule, or a case has dropped out of it.
+    assert chosen == recorded
+    assert set(chosen) == set(sample.RULES)
 
 
 def test_a_rule_that_nothing_meets_is_an_error_not_a_gap():
@@ -120,6 +123,11 @@ def test_write_sample_copies_records_unchanged_and_cuts_kev_to_the_sampled_cves(
     assert [v["cveID"] for v in catalogue["vulnerabilities"]] == ["CVE-2020-0001"]
     assert catalogue["count"] == 1
     assert result == {"advisories": 1, "nvd_records": 1, "rules": 1}
+    written = json.loads((snapshot / "out" / "chosen.json").read_text(encoding="utf-8"))
+    assert written == {
+        "snapshot_id": "abc123",
+        "chosen_by": {"a PyPI advisory": "GHSA-2222-3333-4444"},
+    }
 
 
 def test_a_failed_write_leaves_the_old_sample_whole(snapshot):

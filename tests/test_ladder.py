@@ -4,11 +4,14 @@ import json
 
 import numpy as np
 import pytest
+from script_loader import load_script
 
 from advisor.retrieval import ladder
 from advisor.retrieval import pipeline as pipeline_module
-from advisor.retrieval.pipeline import DEPTH, Pipeline, Spec
+from advisor.retrieval.pipeline import DEPTH, SPLIT_OVERFETCH, Pipeline, Spec
 from advisor.retrieval.units import Unit
+
+script = load_script("retrieval_ladder", "scripts/retrieval_ladder.py")
 
 
 def unit(unit_id, header, body, packages=(), aliases=()):
@@ -148,6 +151,24 @@ def test_the_dense_fork_goes_to_more_full_hits_then_more_recall_then_the_smaller
     assert ladder.pick_dense([row(False, 0.5)], [row(False, 0.5)]) == "b"  # tie: the smaller
 
 
+def test_more_full_hits_beat_more_recall_whichever_model_has_them():
+    few_hits_high_recall, many_hits_low_recall = [row(False, 0.9)], [row(True, 0.1)]
+
+    assert ladder.pick_dense(many_hits_low_recall, few_hits_high_recall) == "a"
+    assert ladder.pick_dense(few_hits_high_recall, many_hits_low_recall) == "b"
+
+
+def test_the_dense_fork_adds_up_every_question_rather_than_reading_the_first():
+    a = [row(True, 0.0), row(False, 0.0), row(False, 0.0)]  # one full hit, no recall
+    b = [row(False, 1.0), row(False, 1.0), row(False, 1.0)]  # no full hit, all the recall
+
+    assert ladder.pick_dense(a, b) == "a"
+    assert (
+        ladder.pick_dense([row(False, 0.2), row(False, 0.9)], [row(False, 0.6), row(False, 0.4)])
+        == "a"
+    )
+
+
 # --- the pipeline ---
 
 
@@ -166,6 +187,35 @@ def test_hybrid_joins_keyword_and_dense_rankings():
 
     assert ranked[0] == "ghsa:GHSA-2222-2222-2222"
     assert set(ranked) <= {u.unit_id for u in UNITS}
+
+
+class FixedIndex:
+    """An index that always returns the same ranked doc ids, and notes how many it was asked for."""
+
+    def __init__(self, doc_ids):
+        self.doc_ids, self.asked = doc_ids, []
+
+    def search(self, query, count):
+        self.asked.append(count)
+        return [(doc_id, 1.0) for doc_id in self.doc_ids]
+
+
+G2, G3, G4 = (f"ghsa:GHSA-{n}-{n}-{n}" for n in ("2222", "3333", "4444"))
+N1 = "nvd:CVE-2020-0001"
+
+
+def test_hybrid_fuses_the_two_lists_so_the_result_matches_neither_list_alone():
+    p = pipeline()
+    keyword = FixedIndex([G2, G3, G4, N1])
+    dense = FixedIndex([G4, G2, N1, G3])
+    p.indexes[("header", False)], p.indexes[("a", False)] = keyword, dense
+
+    ranked = p.rank(Spec("r4", bm25="header", dense="a"), "anything")
+
+    # 1/(60+rank) summed over both lists: G2 0.03252, G4 0.03226, G3 0.03175, N1 0.03150
+    assert ranked == [G2, G4, G3, N1]
+    assert ranked not in ([G2, G3, G4, N1], [G4, G2, N1, G3])
+    assert keyword.asked == dense.asked == [DEPTH]
 
 
 def test_rerank_reorders_the_fused_candidates_and_the_filter_runs_after_it():
@@ -194,6 +244,19 @@ def test_split_docs_still_rank_unique_records():
 
     assert ranked[0] == "ghsa:GHSA-4444-4444-4444"
     assert len(ranked) == len(set(ranked))
+
+
+def test_a_split_rung_searches_the_pieces_and_collapses_them_to_one_unit_each():
+    p = pipeline()
+    pieces = [d.doc_id for d in p.docs[True] if d.unit_id == G4]
+    assert pieces == [f"{G4}#0", f"{G4}#1"]  # the long urllib3 record is cut in two
+    pieces_index, whole_index = FixedIndex([pieces[0], G2, pieces[1], G3]), FixedIndex([G3])
+    p.indexes[("header", True)], p.indexes[("header", False)] = pieces_index, whole_index
+
+    ranked = p.rank(Spec("r7", bm25="header", split=True), "anything")
+
+    assert ranked == [G4, G2, G3]  # the second piece of G4 is not a second hit
+    assert pieces_index.asked == [DEPTH * SPLIT_OVERFETCH] and whole_index.asked == []
 
 
 def test_decomposition_merges_the_sub_query_lists_into_one_ranking():
@@ -241,22 +304,7 @@ def test_an_index_is_built_once_however_many_rungs_use_it(monkeypatch):
 # --- the script's two small helpers ---
 
 
-def load_script():
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    spec = importlib.util.spec_from_file_location(
-        "retrieval_ladder", Path("scripts/retrieval_ladder.py")
-    )
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["retrieval_ladder"] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def test_the_memo_scorer_asks_the_model_once_for_a_pair_it_has_seen():
-    script = load_script()
     seen = []
 
     class Counting:
@@ -276,7 +324,6 @@ def test_the_memo_scorer_asks_the_model_once_for_a_pair_it_has_seen():
 
 
 def test_the_baseline_rows_count_what_a_package_filter_and_an_id_match_would_have_found():
-    script = load_script()
     from advisor.retrieval.query import Hints
 
     pyyaml, both, none = (
@@ -284,13 +331,31 @@ def test_the_baseline_rows_count_what_a_package_filter_and_an_id_match_would_hav
         frozenset({"ghsa:GHSA-2222-2222-2222", "nvd:CVE-2020-0001"}),
         frozenset({"ghsa:GHSA-3333-3333-3333"}),
     )
+    requests, urllib3 = frozenset({G3}), frozenset({G4})
     items = [
         ladder.Item("1", "lookup", "L1", "pyyaml 5.1 flaws", pyyaml),
         ladder.Item("2", "lookup", "L1", "tell me about CVE-2020-0001", both),
         ladder.Item("3", "lookup", "L1", "a flaw with no names", none),
+        ladder.Item("4", "lookup", "L1", "requests 2.31 flaws", requests),
+        ladder.Item("5", "lookup", "L1", "urllib3 slowness", urllib3),
     ]
 
     result = script.baselines(Hints(UNITS), items)
 
-    assert result["B0"] == {"all_in_whole_package": 1, "median_list_length": 0, "questions": 3}
-    assert result["B1"] == {"coverage": 1, "all_in_exact_matches": 1, "questions": 3}
+    # The package lists hold 2, 0, 0, 1 and 1 units: the median is 1, where the smallest and the
+    # commonest are 0, the mean 0.8 and the largest 2.
+    assert result["B0"] == {"all_in_whole_package": 3, "median_list_length": 1, "questions": 5}
+    assert result["B1"] == {"coverage": 1, "all_in_exact_matches": 1, "questions": 5}
+
+
+def test_the_median_package_list_length_is_the_mean_of_the_middle_two_when_the_count_is_even():
+    from advisor.retrieval.query import Hints
+
+    items = [  # list lengths 2, 0, 0 and 1 give a median of 0.5
+        ladder.Item("1", "lookup", "L1", "pyyaml 5.1 flaws", frozenset({G2})),
+        ladder.Item("2", "lookup", "L1", "a flaw with no names", frozenset({G3})),
+        ladder.Item("3", "lookup", "L1", "another flaw with no names", frozenset({G3})),
+        ladder.Item("4", "lookup", "L1", "requests 2.31 flaws", frozenset({G3})),
+    ]
+
+    assert script.baselines(Hints(UNITS), items)["B0"]["median_list_length"] == 0.5

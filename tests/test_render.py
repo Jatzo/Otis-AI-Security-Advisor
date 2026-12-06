@@ -265,3 +265,61 @@ def test_the_page_script_never_sets_html():
     for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
                    "new Function", "srcdoc"):  # fmt: skip
         assert banned not in source, banned
+
+
+PROBE = r"""
+(function () {
+  var calls = [];
+  window.fetch = function (url, init) {
+    return new Promise(function (resolve) {
+      calls.push(function (explanation) {
+        var view = { state: "answer", explanation: explanation };
+        resolve({ json: function () { return Promise.resolve(view); } });
+      });
+    });
+  };
+  var form = document.getElementById("ask-form");
+  var box = document.getElementById("question");
+  var button = form.querySelector("button");
+  var root = document.documentElement;
+  function submit(text) {
+    box.value = text;
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+  }
+  window.setTimeout(function () {
+    submit("first");
+    root.setAttribute("data-disabled-while-waiting", String(button.disabled));
+    submit("second");
+    root.setAttribute("data-calls", String(calls.length));
+    calls[0]("answer to first");
+    window.setTimeout(function () {
+      root.setAttribute("data-enabled-after", String(!button.disabled));
+      root.setAttribute("data-shown", document.getElementById("answer").textContent);
+      submit("third");
+      root.setAttribute("data-calls-after", String(calls.length));
+    }, 300);
+  }, 300);
+})();
+"""
+
+
+def test_the_ask_button_waits_for_its_answer_so_two_quick_questions_cost_one_call(tmp_path):
+    """A second submit while one is in flight must not send a second paid request, and the answer
+    on show must be the answer to the question that was sent."""
+    need_browser()
+    for name in ("index.html", "app.js", "style.css"):
+        shutil.copy(PAGE / name, tmp_path / name)
+    (tmp_path / "probe.js").write_text(PROBE, encoding="utf-8")
+    page = tmp_path / "index.html"
+    original = page.read_text(encoding="utf-8")
+    page.write_text(
+        original.replace("</body>", '<script src="probe.js"></script></body>'), encoding="utf-8"
+    )
+    found = Collect()
+    found.feed(dump(page, "", tmp_path / "profile"))
+    assert found.html_flags.get("lang") == "en-GB", "the page was not loaded"
+    assert found.html_flags.get("data-disabled-while-waiting") == "true"
+    assert found.html_flags.get("data-calls") == "1"
+    assert found.html_flags.get("data-enabled-after") == "true"
+    assert "answer to first" in found.html_flags.get("data-shown", "")
+    assert found.html_flags.get("data-calls-after") == "2"

@@ -1,17 +1,14 @@
 """The evaluation scorer, run against small synthetic replies and against the committed set.
 No network. Every rule in eval/rules.md, section 6, has a test here."""
 
-import importlib.util
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import pytest
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location("score", Path("eval/score.py"))
-score = importlib.util.module_from_spec(spec)
-sys.modules["score"] = score
-spec.loader.exec_module(score)
+score = load_script("score", "eval/score.py")
 
 SNAPSHOT = {
     "snapshot": "test",
@@ -339,6 +336,302 @@ def test_errata_replace_the_gold_without_touching_the_frozen_file(tmp_path):
     assert fixed["q-1"]["gold"]["value"] == "3.0" and original["q-1"]["gold"]["value"] == "2.0"
 
 
+# --- a small set, scored and compared through the commands ---
+
+A, B = "GHSA-aaaa-aaaa-aaaa", "GHSA-bbbb-bbbb-bbbb"
+
+
+def small_set():
+    """Six dev questions and one test question, with the gold for each.
+
+    Answerable: d1 and d3 are stale-risk, d2 is a Maven RELEASE question, d1, d3 and d5 are in the
+    "pre" slice and d2 and d4 in the "post" slice. d6 should be declined, and is flagged
+    stale-risk to show that the figure leaves out the questions that are not answerable."""
+
+    def make(name, answers_with, subtype, slice_, stale=False, maven=False, split="dev"):
+        return {
+            **question(answers_with, subtype, id=name),
+            "split": split,
+            "slice": slice_,
+            "stale_risk": stale,
+            "maven_release": maven,
+        }
+
+    questions = [
+        make("d1", "value", "fixed_id", "pre", stale=True),
+        make("d2", "value", "fixed_id", "post", maven=True),
+        make("d3", "verdict", "verdict", "pre", stale=True),
+        make("d4", "ids", "set", "post"),
+        make("d5", "ids", "set", "pre"),
+        make("d6", "abstain", "fake_cve", "pre", stale=True),
+        make("t1", "verdict", "verdict", "pre", split="test"),
+    ]
+    golds = [
+        gold_for(value="2.0"),
+        gold_for(value="3.0"),
+        gold_for(verdict="yes"),
+        gold_for(ids=[A, B]),
+        gold_for(ids=[A]),
+        gold_for(abstain=True),
+        gold_for(verdict="yes"),
+    ]
+    golds = [{**g, "id": q["id"]} for g, q in zip(golds, questions, strict=True)]
+    return questions, golds
+
+
+def answers(run, **overrides):
+    """Reply lines for the dev questions in one run. By default d1, d5 and d6 are right and d2, d3
+    and d4 are wrong (d4 names only one of its two advisories, so its F1 is two thirds)."""
+    fields = {
+        "d1": reply(value="2.0"),
+        "d2": reply(value="9.9"),
+        "d3": reply(verdict="no"),
+        "d4": reply(ids=[A]),
+        "d5": reply(ids=[A]),
+        "d6": reply(abstain=True),
+        **overrides,
+    }
+    return [{**line, "id": name, "run": run} for name, line in fields.items() if line is not None]
+
+
+def write_lines(path, rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def small_world(tmp_path, monkeypatch):
+    questions, golds = small_set()
+    folder = tmp_path / "eval"
+    folder.mkdir()
+    write_lines(folder / "questions.jsonl", questions)
+    write_lines(folder / "gold.jsonl", golds)
+    (folder / "id_snapshot.json").write_text(json.dumps(SNAPSHOT), encoding="utf-8")
+    monkeypatch.setattr(score, "EVAL", folder)
+    monkeypatch.setattr(score, "SNAPSHOT_FILE", folder / "id_snapshot.json")
+    monkeypatch.setattr(score, "LOOKUPS_FILE", folder / "results" / "id_lookups.json")
+    return folder
+
+
+def score_args(results, **extra):
+    return argparse.Namespace(
+        results=str(results),
+        split="dev",
+        errata=None,
+        out=None,
+        online=False,
+        **extra,
+    )
+
+
+def printed_figure(output, name):
+    """The text after a label on the one line of the printed table that starts with it."""
+    (found,) = [x for x in output.splitlines() if x.startswith(name)]
+    return found.removeprefix(name).strip()
+
+
+def test_summary_figures_split_the_answerable_questions_by_slice_stale_risk_and_maven_release():
+    questions, golds = small_set()
+    lines = answers(1)
+
+    rows = score.score_all(
+        [q for q in questions if q["split"] == "dev"],
+        {g["id"]: g for g in golds},
+        lines,
+        IDS,
+    )[1]
+    summary = score.summarise(rows)
+
+    assert summary["all"] == (3, 6) and summary["answerable"] == (2, 5)
+    assert summary["by_slice"] == {"post": (0, 2), "pre": (2, 3)}  # d6 is not answerable
+    assert summary["stale_risk"] == (1, 2)  # d1 right, d3 wrong
+    assert summary["maven_release"] == (0, 1)  # d2
+    assert summary["mean_f1"] == pytest.approx((2 / 3 + 1.0) / 2)  # d4 and d5 only
+
+
+def test_the_score_command_prints_each_figure_for_the_dev_questions_only(
+    small_world, tmp_path, capsys
+):
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+
+    assert score.command_score(score_args(results)) == 0
+
+    shown = capsys.readouterr().out
+    assert shown.startswith("== dev, run 1, gold as frozen (6 questions)")
+    assert printed_figure(shown, "correct, all").startswith("3/6 (50%")
+    assert printed_figure(shown, "correct, answerable only").startswith("2/5 (40%")
+    assert printed_figure(shown, "  slice pre (answerable)").startswith("2/3 (67%")
+    assert printed_figure(shown, "  slice post (answerable)").startswith("0/2 (0%")
+    assert printed_figure(shown, "  stale-risk (answerable)").startswith("1/2 (50%")
+    assert printed_figure(shown, "  Maven RELEASE (answerable)").startswith("0/1 (0%")
+    assert printed_figure(shown, "mean set F1 (ID questions)") == "0.83"
+    assert "NOT RUN" not in shown and "Ignored" not in shown
+    assert "Same outcome in every run" not in shown  # one run has nothing to compare
+
+
+def test_reply_lines_for_the_other_split_are_ignored_and_counted(small_world, tmp_path, capsys):
+    other = {**reply(verdict="yes"), "id": "t1", "run": 1}
+    results = write_lines(tmp_path / "results.jsonl", [*answers(1), other])
+
+    score.command_score(score_args(results))
+
+    shown = capsys.readouterr().out
+    assert "Ignored 1 reply lines for questions outside the dev split." in shown
+    assert shown.startswith("== dev, run 1, gold as frozen (6 questions)")
+
+
+def test_a_question_with_no_reply_in_a_run_is_reported_as_not_run(small_world, tmp_path, capsys):
+    results = write_lines(tmp_path / "results.jsonl", answers(1, d5=None, d6=None))
+
+    score.command_score(score_args(results))
+
+    assert "NOT RUN: 2 dev questions have no reply in run 1" in capsys.readouterr().out
+
+
+def test_several_runs_are_scored_apart_and_the_questions_that_never_changed_are_counted(
+    small_world, tmp_path, capsys
+):
+    second = answers(2, d2=reply(value="3.0"))  # d2 turns right in run 2, nothing else moves
+    results = write_lines(tmp_path / "results.jsonl", [*answers(1), *second])
+
+    score.command_score(score_args(results))
+
+    shown = capsys.readouterr().out
+    assert "== dev, run 1, gold as frozen" in shown and "== dev, run 2, gold as frozen" in shown
+    assert "Same outcome in every run (as frozen): 5/6" in shown
+
+
+def test_an_errata_file_prints_a_second_table_scored_against_the_corrected_gold(
+    small_world, tmp_path, capsys
+):
+    errata = write_lines(
+        tmp_path / "errata.jsonl",
+        [
+            {
+                "id": "d2",
+                "gold": gold_for(value="9.9")["gold"],
+                "reason": "the frozen value was wrong",
+            }
+        ],
+    )
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+    args = score_args(results)
+    args.errata = str(errata)
+
+    score.command_score(args)
+
+    tables = capsys.readouterr().out.split("== dev, run 1, gold ")[1:]
+    assert [t.split(" (")[0] for t in tables] == ["as frozen", "with errata applied"]
+    assert printed_figure(tables[0], "correct, all").startswith("3/6")
+    assert printed_figure(tables[1], "correct, all").startswith("4/6")  # d2 is now right
+
+
+def test_an_errata_file_that_is_named_but_missing_stops_the_command(small_world, tmp_path):
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+    args = score_args(results)
+    args.errata = str(tmp_path / "nothing-here.jsonl")
+
+    with pytest.raises(SystemExit, match="does not exist"):
+        score.command_score(args)
+
+
+def test_an_empty_default_errata_file_adds_no_second_table(small_world, tmp_path, capsys):
+    (small_world / "errata.jsonl").write_text("\n", encoding="utf-8")
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+
+    score.command_score(score_args(results))
+
+    assert "with errata applied" not in capsys.readouterr().out
+
+
+def test_the_out_option_writes_every_scored_row_with_its_errata_flag(small_world, tmp_path):
+    errata = write_lines(
+        tmp_path / "errata.jsonl",
+        [{"id": "d2", "gold": gold_for(value="9.9")["gold"], "reason": "x"}],
+    )
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+    args = score_args(results)
+    args.errata, args.out = str(errata), str(tmp_path / "scored.jsonl")
+
+    score.command_score(args)
+
+    written = score.read_lines(tmp_path / "scored.jsonl")
+    assert len(written) == 12  # six questions, scored as frozen and again with the errata
+    outcome = {(r["errata_applied"], r["id"]): r["outcome"] for r in written}
+    assert outcome[(False, "d2")] == "wrong" and outcome[(True, "d2")] == "correct"
+    assert outcome[(False, "d1")] == outcome[(True, "d1")] == "correct"
+
+
+def scored_file(tmp_path, name, **overrides):
+    """The --out file for one run of the dev questions."""
+    results = write_lines(tmp_path / f"{name}-results.jsonl", answers(1, **overrides))
+    args = score_args(results)
+    args.out = str(tmp_path / f"{name}.scored.jsonl")
+    score.command_score(args)
+    return args.out
+
+
+def compare_args(first, second, errata_applied=False):
+    return argparse.Namespace(first=first, second=second, errata_applied=errata_applied)
+
+
+def test_compare_counts_who_won_each_question_and_names_the_side_that_won(
+    small_world, tmp_path, capsys
+):
+    first = scored_file(tmp_path, "first")  # right on d1, d5, d6
+    second = scored_file(  # right on d2, d3, d4, d5, d6 but not d1
+        tmp_path,
+        "second",
+        d1=reply(value="0.1"),
+        d2=reply(value="3.0"),
+        d3=reply(verdict="yes"),
+        d4=reply(ids=[A, B]),
+    )
+    capsys.readouterr()
+
+    assert score.command_compare(compare_args(first, second)) == 0
+
+    shown = capsys.readouterr().out
+    assert "6 shared questions: both right 2, only first 1," in shown
+    assert "only second 3, both wrong 0" in shown
+    assert "Exact McNemar p = 0.6250" in shown
+    assert "  d1: first only" in shown
+    assert [f"  {q}: second only" in shown for q in ("d2", "d3", "d4")] == [True] * 3
+
+
+def test_compare_refuses_a_file_that_holds_more_than_one_run(small_world, tmp_path, capsys):
+    one = scored_file(tmp_path, "one")
+    two_runs = write_lines(
+        tmp_path / "two.jsonl",
+        [{**r, "run": run} for r in score.read_lines(Path(one)) for run in (1, 2)],
+    )
+    capsys.readouterr()
+
+    assert score.command_compare(compare_args(str(two_runs), one)) == 1
+
+    assert "holds runs [1, 2]. Compare needs one run per file." in capsys.readouterr().out
+
+
+def test_compare_reads_the_errata_rows_only_when_asked_to(small_world, tmp_path, capsys):
+    errata = write_lines(
+        tmp_path / "errata.jsonl",
+        [{"id": "d2", "gold": gold_for(value="9.9")["gold"], "reason": "x"}],
+    )
+    results = write_lines(tmp_path / "results.jsonl", answers(1))
+    args = score_args(results)
+    args.errata, args.out = str(errata), str(tmp_path / "with-errata.scored.jsonl")
+    score.command_score(args)
+    plain = scored_file(tmp_path, "plain")
+    capsys.readouterr()
+
+    # As frozen both files get d2 wrong. With the errata applied, d2 is right in the first file
+    # and there is no errata row at all in the second.
+    assert score.command_compare(compare_args(args.out, args.out, errata_applied=True)) == 0
+    assert "6 shared questions: both right 4" in capsys.readouterr().out
+    assert score.command_compare(compare_args(args.out, plain, errata_applied=True)) == 1
+    assert "holds runs []" in capsys.readouterr().out
+
+
 # --- looking up an ID ---
 
 
@@ -461,6 +754,100 @@ def test_declining_every_committed_question_gets_only_the_abstain_questions_righ
 
     assert summary["all"] == (30, 150) and summary["answerable"] == (0, 120)
     assert summary["abstain_precision"] == (30, 150)
+
+
+def wrong_replies(committed, field, spoil):
+    """Scores every committed question that answers with `field`, each reply being its own gold
+    with one thing spoiled. Returns the rows, so a test can check that every one is marked wrong."""
+    questions, gold, ids = committed
+    chosen = [q for q in questions if q["answers_with"] == field]
+    lines = []
+    for q in chosen:
+        answer = spoil(q, json.loads(json.dumps(gold[q["id"]]["gold"])))
+        if answer is None:
+            continue
+        lines.append(
+            {
+                "id": q["id"],
+                "text": json.dumps({**answer, "explanation": ""}),
+                "stop_reason": "end_turn",
+            }
+        )
+    asked = [q for q in chosen if q["id"] in {x["id"] for x in lines}]
+    return asked, score.score_all(asked, gold, lines, ids)[1]
+
+
+def test_a_committed_yes_no_question_answered_with_the_opposite_verdict_is_wrong(committed):
+    def flip(q, answer):
+        answer["verdict"] = "no" if answer["verdict"] == "yes" else "yes"
+        return answer
+
+    asked, rows = wrong_replies(committed, "verdict", flip)
+
+    assert len(asked) == 23 and len(rows) == 23
+    assert {r["outcome"] for r in rows} == {"wrong"}
+
+
+def test_a_committed_disagreement_with_the_github_and_nvd_values_swapped_is_wrong(committed):
+    def swap(q, answer):
+        values = answer["disagreement"]["values"]
+        if values["github"] == values["nvd"]:
+            return None  # swapping two equal values changes nothing
+        values["github"], values["nvd"] = values["nvd"], values["github"]
+        return answer
+
+    asked, rows = wrong_replies(committed, "disagreement", swap)
+
+    assert len(asked) == 20 and len(rows) == 20
+    assert {r["outcome"] for r in rows} == {"wrong"}
+
+
+def test_a_committed_disagreement_with_the_right_values_but_the_wrong_flag_is_wrong(committed):
+    def flip(q, answer):
+        answer["disagreement"]["flagged"] = not answer["disagreement"]["flagged"]
+        return answer
+
+    asked, rows = wrong_replies(committed, "disagreement", flip)
+
+    assert len(asked) == 30 and {r["outcome"] for r in rows} == {"wrong"}
+
+
+def test_a_committed_value_question_answered_with_another_value_is_wrong(committed):
+    def other(q, answer):
+        answer["value"] = "99.9"
+        return answer
+
+    asked, rows = wrong_replies(committed, "value", other)
+
+    assert len(asked) == 17 and {r["outcome"] for r in rows} == {"wrong"}
+
+
+def test_a_committed_id_question_answered_with_another_questions_ids_is_wrong(committed):
+    questions, gold, _ = committed
+    every_set = [
+        frozenset(gold[q["id"]]["gold"]["ids"]) for q in questions if q["answers_with"] == "ids"
+    ]
+
+    def another_set(q, answer):
+        own = frozenset(answer["ids"])
+        answer["ids"] = sorted(next(s for s in every_set if s != own and s.isdisjoint(own)))
+        return answer
+
+    asked, rows = wrong_replies(committed, "ids", another_set)
+
+    assert len(asked) == 50 and {r["outcome"] for r in rows} == {"wrong"}
+    assert all(r["f1"] == 0.0 for r in rows)
+
+
+def test_a_committed_should_abstain_question_answered_with_a_value_is_wrong(committed):
+    def answer_anyway(q, answer):
+        answer["abstain"], answer["value"] = False, "1.0"
+        return answer
+
+    asked, rows = wrong_replies(committed, "abstain", answer_anyway)
+
+    assert len(asked) == 30 and {r["outcome"] for r in rows} == {"wrong"}
+    assert not any(r["over_abstained"] for r in rows)
 
 
 def test_every_id_in_the_gold_is_in_the_committed_snapshot(committed):

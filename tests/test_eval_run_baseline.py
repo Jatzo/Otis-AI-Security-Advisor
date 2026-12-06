@@ -1,6 +1,5 @@
 """The baseline runner, run against a fake client. No network, no key, no spend."""
 
-import importlib.util
 import json
 import re
 import subprocess
@@ -9,13 +8,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic
-import httpx2
 import pytest
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location("run_baseline", Path("eval/run_baseline.py"))
-runner = importlib.util.module_from_spec(spec)
-sys.modules["run_baseline"] = runner
-spec.loader.exec_module(runner)
+runner = load_script("run_baseline", "eval/run_baseline.py")
 
 PROOF = {"commit": "abc123", "hashes": {"task.md": "00"}}
 ID_PATTERN = re.compile(r"GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,}", re.IGNORECASE)
@@ -193,7 +189,7 @@ def test_the_cap_counts_what_earlier_runs_already_spent(tmp_path):
 
 
 def connection_error():
-    return anthropic.APIConnectionError(request=httpx2.Request("POST", "https://example.test"))
+    return anthropic.APIConnectionError(request=SimpleNamespace(method="POST"))
 
 
 def no_waiting(monkeypatch):
@@ -291,6 +287,59 @@ def test_test_questions_need_the_flag_and_a_single_run(monkeypatch, capsys):
         call(monkeypatch, "--split", "test", "--allow-test", "--runs", "2", "--max-spend", "5") == 1
     )
     assert refusal in capsys.readouterr().out
+
+
+def test_a_test_split_that_already_has_every_baseline_reply_is_refused_before_any_call(
+    monkeypatch, tmp_path, capsys
+):
+    test_questions = [{**q, "split": "test"} for q in questions(2)]
+    (tmp_path / "questions.jsonl").write_text(
+        "".join(json.dumps(q) + "\n" for q in test_questions), encoding="utf-8"
+    )
+    answered = tmp_path / "results" / "baseline-test.jsonl"
+    answered.parent.mkdir()
+    answered.write_text(
+        "".join(
+            json.dumps({"id": q["id"], "run": 1, "cost_usd": 0.0}) + "\n" for q in test_questions
+        ),
+        encoding="utf-8",
+    )
+
+    def no_client(*a, **k):
+        raise AssertionError("a scored test split must not build a client")
+
+    monkeypatch.setattr(runner, "EVAL", tmp_path)
+    monkeypatch.setattr(runner, "system_prompt", lambda: "SYSTEM")
+    monkeypatch.setattr(runner.anthropic, "Anthropic", no_client)
+    monkeypatch.setattr(runner, "frozen_problem", lambda tag: None)
+    monkeypatch.setattr(runner, "ROOT", tmp_path)  # no real .env is read if the guard is missed
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    assert call(monkeypatch, "--split", "test", "--allow-test", "--max-spend", "5") == 1
+    assert "Test is scored once." in capsys.readouterr().out
+
+
+def test_a_test_split_with_a_question_still_unanswered_is_allowed_to_go_on(
+    monkeypatch, tmp_path, capsys
+):
+    test_questions = [{**q, "split": "test"} for q in questions(2)]
+    (tmp_path / "questions.jsonl").write_text(
+        "".join(json.dumps(q) + "\n" for q in test_questions), encoding="utf-8"
+    )
+    partial = tmp_path / "results" / "baseline-test.jsonl"
+    partial.parent.mkdir()
+    partial.write_text(
+        json.dumps({"id": "q-0", "run": 1, "cost_usd": 0.0}) + "\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(runner, "EVAL", tmp_path)
+    monkeypatch.setattr(runner, "system_prompt", lambda: "SYSTEM")
+    monkeypatch.setattr(runner, "frozen_problem", lambda tag: None)
+    monkeypatch.setattr(runner, "provenance", lambda: PROOF)
+    monkeypatch.setattr(runner.anthropic, "Anthropic", lambda **kwargs: FakeClient())
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-partial")
+
+    assert call(monkeypatch, "--split", "test", "--allow-test", "--max-spend", "5") == 0
+    assert "Test is scored once." not in capsys.readouterr().out
 
 
 def test_a_real_run_without_a_spend_cap_is_refused(monkeypatch, capsys):

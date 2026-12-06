@@ -1,18 +1,11 @@
 """The Test v2 freeze guard, run against small throwaway git repositories. No network."""
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import pytest
 from git_repo import commit, git, write
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location(
-    "check_eval_v2_frozen", Path("scripts/check_eval_v2_frozen.py")
-)
-guard = importlib.util.module_from_spec(spec)
-sys.modules["check_eval_v2_frozen"] = guard
-spec.loader.exec_module(guard)
+frozen_check = load_script("frozen_check", "scripts/frozen_check.py")
+guard = load_script("check_eval_v2_frozen", "scripts/check_eval_v2_frozen.py")
 
 
 @pytest.fixture
@@ -113,3 +106,30 @@ def test_a_rewritten_history_that_drops_the_tag_commit_fails(repo):
     commit(repo, "same files, new history")
 
     assert any("not an ancestor" in p for p in guard.check(repo))
+
+
+def test_a_failing_git_is_a_failure_and_not_a_pass(tmp_path):
+    problems = frozen_check.uncommitted(
+        tmp_path, "eval-v2", "eval-v2/errata.jsonl", "eval-v2/results/"
+    )
+
+    assert problems and "git" in problems[0]
+
+
+def test_an_uncommitted_rewrite_of_an_errata_line_fails_though_the_file_is_still_there(repo):
+    write(repo, "eval-v2/errata.jsonl", '{"id": "v2-lk-999"}\n')
+
+    assert any("uncommitted edit to lines already committed" in p for p in guard.check(repo))
+
+
+def test_an_uncommitted_line_added_to_the_errata_is_allowed(repo):
+    write(repo, "eval-v2/errata.jsonl", '{"id": "v2-lk-000"}\n{"id": "v2-lk-001"}\n')
+
+    assert guard.check(repo) == []
+
+
+def test_a_change_of_file_mode_alone_is_a_change(repo):
+    git(repo, "update-index", "--chmod=+x", "eval-v2/questions.jsonl")
+    commit(repo, "mode only")
+
+    assert any("questions.jsonl was changed" in p for p in guard.check(repo))

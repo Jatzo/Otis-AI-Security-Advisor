@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -102,22 +103,32 @@ def test_a_cve_nvd_did_not_know_is_asked_for_again_only_when_that_is_requested(t
     assert "now" not in raw.read_record(tmp_path / "CVE-2026-1002.json")
 
 
-def test_the_refetch_flag_is_refused_with_any_step_but_nvd(monkeypatch, capsys):
-    from advisor.ingest import __main__ as cli
+@pytest.fixture
+def cli(tmp_path, monkeypatch):
+    """The command line, with every folder it reads or writes inside the test's own folder, so a
+    step that ran for real could never touch the repository's data or docs."""
+    from advisor.ingest import __main__ as module
 
+    (tmp_path / "raw").mkdir()
+    monkeypatch.setattr(module, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(module, "DATA", tmp_path)
+    monkeypatch.setattr(module, "DOCS", tmp_path)
+    return module
+
+
+def test_the_refetch_flag_is_refused_with_any_step_but_nvd(cli, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["advisor.ingest", "build", "--refetch-missing"])
     with pytest.raises(SystemExit) as stopped:
         cli.main()
     assert stopped.value.code == 2
     assert "goes with the nvd step" in capsys.readouterr().err
+    assert not (tmp_path / "advisor.db").exists()
 
 
 @pytest.mark.parametrize(("flags", "expected"), [([], False), (["--refetch-missing"], True)])
 def test_the_refetch_flag_reaches_the_nvd_fetch_and_is_off_without_it(
-    monkeypatch, capsys, flags, expected
+    cli, monkeypatch, capsys, flags, expected
 ):
-    from advisor.ingest import __main__ as cli
-
     asked = []
 
     def fake_fetch_cves(cve_ids, directory, **options):
@@ -249,3 +260,15 @@ def test_every_file_ends_with_a_newline_so_the_pre_commit_fixer_changes_nothing(
 
     assert path.read_bytes().endswith(b"\n")
     assert (tmp_path / raw.FETCH_LOG).read_bytes().endswith(b"\n")
+
+
+@pytest.mark.parametrize("step", ["sample", "report"])
+def test_a_step_that_reads_the_store_does_not_create_one_when_it_is_missing(
+    cli, monkeypatch, tmp_path, step
+):
+    monkeypatch.setattr("sys.argv", ["advisor.ingest", step])
+
+    with pytest.raises(sqlite3.OperationalError):
+        cli.main()
+
+    assert not (tmp_path / "advisor.db").exists()

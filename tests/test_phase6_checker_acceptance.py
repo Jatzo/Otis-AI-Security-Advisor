@@ -40,3 +40,19 @@ def test_a_changed_file_is_reported_and_a_clean_tree_reports_nothing(monkeypatch
         acceptance.subprocess, "run", lambda c, **k: subprocess.CompletedProcess(c, 0, "", "")
     )
     assert acceptance.moved_files(("eval/results/x.jsonl",)) == ""
+
+
+def test_a_file_edited_and_committed_since_the_baseline_counts_as_moved(monkeypatch):
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append(command)
+        out = "eval/results/x.jsonl\n" if command[1] == "diff" else ""
+        return subprocess.CompletedProcess(command, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(acceptance.subprocess, "run", run)
+
+    moved = acceptance.moved_files(("eval/results/x.jsonl",), since="abc123")
+
+    assert moved == "eval/results/x.jsonl"
+    assert ["git", "diff", "--name-only", "abc123", "--", "eval/results/x.jsonl"] in calls

@@ -1,6 +1,8 @@
 """Release lists: how each registry's answer is read, and what is written. Nothing is fetched."""
 
+import hashlib
 import io
+import json
 from datetime import date
 
 import pytest
@@ -109,7 +111,17 @@ def test_every_corpus_package_is_written_with_the_date_and_a_hash_and_read_back(
     stored = releases.load(tmp_path)
     assert stored[("PyPI", "django")] == ["1.0", "2.0"]
     assert stored[("Maven", "org.apache.struts:struts2-core")] == ["2.0", "2.1"]
-    assert all(entry["sha256"] and entry["versions"] == 2 for entry in manifest["files"].values())
+    assert all(entry["versions"] == 2 for entry in manifest["files"].values())
+
+
+def test_each_manifest_hash_is_the_hash_of_the_bytes_on_disk_and_changes_with_them(tmp_path):
+    manifest = releases.fetch_all(tmp_path, fake_get, today=date(2026, 11, 5))
+
+    for name, entry in manifest["files"].items():
+        assert hashlib.sha256((tmp_path / name).read_bytes()).hexdigest() == entry["sha256"], name
+    assert len({entry["sha256"] for entry in manifest["files"].values()}) == len(PACKAGES)
+    on_disk = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert on_disk == manifest
 
 
 def test_get_json_can_return_the_text_of_an_answer_that_is_not_json(monkeypatch):

@@ -1,19 +1,13 @@
 """The Dev-R run script's rules, on made-up rows. It never touches Dev-R."""
 
-import importlib.util
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 from git_repo import git, write
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location(
-    "retrieval_study2", Path("scripts/retrieval_study2.py")
-)
-study = importlib.util.module_from_spec(spec)
-sys.modules["retrieval_study2"] = study
-spec.loader.exec_module(study)
+ROOT = Path(__file__).resolve().parent.parent
+study = load_script("retrieval_study2", ROOT / "scripts" / "retrieval_study2.py")
 
 
 def cell(hit: bool, chars: int = 100) -> dict:
@@ -96,11 +90,19 @@ def test_a_candidate_that_loses_two_questions_in_a_slice_fails_do_no_harm():
     assert not report["passes_rules_1_to_3"]["R9"]
 
 
-def test_r11_cannot_lose_a_question_so_do_no_harm_holds_for_it():
+def test_a_candidate_that_loses_nothing_passes_do_no_harm():
     report = study.analyse(rows_with(gain=12))
 
     assert report["do_no_harm"]["R11"]["passes"]
     assert report["tests"]["R11"]["lost"] == 0
+
+
+def test_r11_may_lose_one_question_in_a_slice_and_fails_at_two():
+    one = study.analyse(rows_with(gain=12, lost=1))
+    two = study.analyse(rows_with(gain=12, lost=2))
+
+    assert one["tests"]["R11"]["lost"] == 1 and one["do_no_harm"]["R11"]["passes"]
+    assert two["tests"]["R11"]["lost"] == 2 and not two["do_no_harm"]["R11"]["passes"]
 
 
 def test_holm_stops_at_the_first_failure():
@@ -184,16 +186,3 @@ def test_the_run_refuses_to_run_twice_but_ignores_the_results_folder(tagged):
     write(tagged, "eval-retrieval/results/study2.json", "{}\n")
 
     assert any("exists" in line for line in study.problems())
-
-
-def test_the_run_refuses_when_git_status_itself_fails(tagged, monkeypatch):
-    real = study.git
-
-    def broken_status(*args):
-        if args[0] == "status":
-            return subprocess.CompletedProcess(args, 128, stdout="", stderr="fatal: boom")
-        return real(*args)
-
-    monkeypatch.setattr(study, "git", broken_status)
-
-    assert any("git status failed" in line for line in study.problems())

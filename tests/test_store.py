@@ -193,3 +193,28 @@ def test_a_path_with_a_hash_or_a_percent_sign_opens_that_file(tmp_path):
 
     assert db.execute("SELECT COUNT(*) FROM things").fetchone() == (0,)
     db.close()
+
+
+def test_a_build_that_fails_part_way_leaves_the_previous_store_whole(tmp_path, monkeypatch):
+    path = tmp_path / "advisor.db"
+    writer = sqlite3.connect(path)
+    writer.execute("CREATE TABLE previous (name TEXT)")
+    writer.execute("INSERT INTO previous VALUES ('kept')")
+    writer.commit()
+    writer.close()
+    (tmp_path / "raw" / "osv").mkdir(parents=True)
+    monkeypatch.setattr(store.raw, "record_paths", lambda folder: [folder / "GHSA-bad.json"])
+
+    def broken(path):
+        raise ValueError("a bad record")
+
+    monkeypatch.setattr(store.raw, "read_record", broken)
+    monkeypatch.setattr(store.raw, "sha256_of", lambda path: "0")
+
+    with pytest.raises(ValueError, match="a bad record"):
+        store.build(tmp_path / "raw", path)
+
+    kept = sqlite3.connect(path)
+    assert kept.execute("SELECT name FROM previous").fetchall() == [("kept",)]
+    kept.close()
+    assert not (tmp_path / "advisor.db.new").exists()

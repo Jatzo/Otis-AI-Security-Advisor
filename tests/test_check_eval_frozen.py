@@ -1,18 +1,12 @@
 """The freeze guard, run against small throwaway git repositories. No network."""
 
-import importlib.util
 import sys
-from pathlib import Path
 
 import pytest
 from git_repo import commit, git, write
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location(
-    "check_eval_frozen", Path("scripts/check_eval_frozen.py")
-)
-guard = importlib.util.module_from_spec(spec)
-sys.modules["check_eval_frozen"] = guard
-spec.loader.exec_module(guard)
+guard = load_script("check_eval_frozen", "scripts/check_eval_frozen.py")
 
 
 @pytest.fixture
@@ -153,5 +147,41 @@ def test_uncommitted_results_and_errata_are_not_a_problem(repo):
     write(repo, "eval/results/new-run.jsonl", "{}\n")
     errata = (repo / "eval/errata.jsonl").read_text(encoding="utf-8")
     write(repo, "eval/errata.jsonl", errata + '{"id": "later"}\n')
+
+    assert guard.check(repo) == []
+
+
+def test_a_change_of_file_mode_alone_is_a_change(repo):
+    git(repo, "update-index", "--chmod=+x", "eval/questions.jsonl")
+    commit(repo, "mode only")
+
+    (problem,) = guard.check(repo)
+
+    assert "eval/questions.jsonl was changed after eval-freeze-v1" in problem
+
+
+def test_a_failing_git_status_is_a_failure_and_not_a_pass(repo):
+    # Tags and trees are still read from the object store; only git status needs the index.
+    (repo / ".git" / "index").write_bytes(b"not an index")
+
+    problems = guard.check(repo)
+
+    assert len(problems) == 1 and "git status failed" in problems[0]
+
+
+def test_an_uncommitted_rewrite_of_an_errata_line_fails_though_the_file_is_still_there(repo):
+    write(repo, "eval/errata.jsonl", '{"id": "lk-001"}\n')
+    commit(repo)
+    write(repo, "eval/errata.jsonl", '{"id": "lk-999"}\n')
+
+    problems = guard.check(repo)
+
+    assert any("uncommitted edit to lines already committed" in p for p in problems)
+
+
+def test_an_uncommitted_line_added_to_a_committed_errata_line_is_allowed(repo):
+    write(repo, "eval/errata.jsonl", '{"id": "lk-001"}\n')
+    commit(repo)
+    write(repo, "eval/errata.jsonl", '{"id": "lk-001"}\n{"id": "lk-002"}\n')
 
     assert guard.check(repo) == []

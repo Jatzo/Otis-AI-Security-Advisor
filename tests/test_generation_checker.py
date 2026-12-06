@@ -1,6 +1,7 @@
 """The checker, rule by rule, against a small store. No test here calls the API."""
 
 import json
+import time
 
 import pytest
 from generation_world import (
@@ -15,6 +16,7 @@ from generation_world import (
     reply,
     shown,
 )
+from script_loader import load_script
 
 from advisor.generation.answer import respond, system_prompt
 from advisor.generation.checker import (
@@ -23,7 +25,11 @@ from advisor.generation.checker import (
     check,
     question_pairs,
 )
-from advisor.generation.reading import ANY_ID, normal_id
+from advisor.generation.facts import canonical_package
+from advisor.generation.reading import ANY_ID, is_score_text, normal_id
+from advisor.retrieval.units import Unit
+
+score = load_script("score_for_generation_tests", "eval/score.py")
 
 GA, GB, GC, GD = (f"ghsa:{x}" for x in (A, B, C, D))
 NVD_A = "nvd:CVE-2020-0001"
@@ -117,7 +123,9 @@ def test_the_checked_reply_never_holds_an_id_the_evidence_did_not():
     checked = run("Which advisories affect django 3.0.4?", text, GA)
 
     found = {normal_id(found) for found in ANY_ID.findall(checked.text)}
-    assert found <= {A, "CVE-2020-0001"}
+    assert checked.verdict == "repaired", checked.reasons  # a refusal text holds no IDs at all
+    assert checked.removed_ids == ["CVE-2088-0002", "GHSA-qqqq-qqqq-qqqq"]
+    assert found == {A}
 
 
 def test_a_model_abstention_stands_unchanged_and_is_counted_as_the_models():
@@ -359,10 +367,23 @@ def test_a_right_fact_passes_and_a_wrong_one_is_refused(right, wrong, question, 
     refused_by(run(question, wrong, *units), 6)
 
 
-def test_a_cve_that_is_not_the_alias_of_exactly_one_shown_advisory_cannot_stand_for_github():
+def test_a_cve_that_is_the_alias_of_no_shown_advisory_cannot_stand_for_github():
     claim = {"kind": "score", "record": "CVE-2021-0002", "source": "github", "cvss3": None}
 
     refused_by(run("Score of CVE-2021-0002?", reply(value=None, claims=[claim]), GA), 4)
+
+
+def test_a_cve_that_is_the_alias_of_exactly_one_shown_advisory_stands_for_it_and_two_do_not():
+    claim = {"kind": "score", "record": "CVE-2020-0001", "source": "github", "cvss3": "7.5"}
+    text = reply(value="7.5", claims=[claim])
+    question = "Score of CVE-2020-0001?"
+    twin = Unit(
+        "ghsa:GHSA-eeee-eeee-eeee", "ghsa", "h", "b", frozenset({"django"}),
+        frozenset({"GHSA-eeee-eeee-eeee", "CVE-2020-0001"}),
+    )  # fmt: skip
+
+    assert run(question, text, GA).verdict == "passed"
+    refused_by(check(question, text, "end_turn", [*shown(GA), twin], FACTS), 4)
 
 
 # --- 6. unverifiable claims are refused and counted apart -------------------------------------
@@ -427,10 +448,16 @@ def test_with_no_verdict_an_advisory_that_does_not_apply_cannot_be_listed():
 
 
 def test_a_yes_cannot_list_an_advisory_backed_only_by_a_claim_that_it_does_not_apply():
-    question = f"Would django 3.0.5 be vulnerable to {A}?"
+    # "safe" keeps the yes from being held to the claim's polarity, so the only thing left to
+    # refuse the reply is the rule about the advisory listed in ids.
+    question = f"Is django 3.0.5 safe from {A}?"
     claims = [affects(A, "django", "3.0.5", False)]
 
-    refused_by(run(question, reply(verdict="yes", ids=[A], claims=claims), GA), 7)
+    checked = run(question, reply(verdict="yes", ids=[A], claims=claims), GA)
+
+    refused_by(checked, 7)
+    assert len(checked.reasons) == 1
+    assert "has no passing claim that it affects the pair" in checked.reasons[0]
 
 
 def test_a_verdict_with_no_matching_claim_is_refused_and_so_is_one_that_contradicts_its_claim():
@@ -569,19 +596,6 @@ def test_a_reply_that_answers_with_no_claim_is_refused():
 # --- 8. a correct reply passes unchanged, and the scorer reads both files ----------------------
 
 
-def scorer():
-    import importlib.util
-    import sys
-    from pathlib import Path
-
-    name = "score_for_generation_tests"
-    spec = importlib.util.spec_from_file_location(name, Path("eval/score.py"))
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def severity_case():
     question = {
         "id": "t-1", "type": "lookup", "subtype": "severity_id", "split": "dev", "slice": "x",
@@ -599,7 +613,6 @@ def severity_case():
 
 
 def test_a_correct_reply_passes_unchanged_and_the_scorer_reads_the_raw_and_checked_lines_alike():
-    score = scorer()
     question, gold, text = severity_case()
     checked = run(question["question"], text, GA)
     ids = score.Ids({"advisories": {A: []}, "out_of_scope": [], "nonexistent": []})
@@ -614,7 +627,6 @@ def test_a_correct_reply_passes_unchanged_and_the_scorer_reads_the_raw_and_check
 
 
 def test_a_raw_refusal_stays_a_refusal_in_the_checked_file():
-    score = scorer()
     question, gold, text = severity_case()
     checked = run(question["question"], text, GA, stop="refusal")
     ids = score.Ids({"advisories": {A: []}, "out_of_scope": [], "nonexistent": []})
@@ -633,17 +645,22 @@ def test_a_cut_off_reply_is_not_turned_into_an_answer():
     assert (checked.verdict, checked.text) == ("stopped", text[:30])
 
 
-def test_package_names_fold_only_for_pypi_and_a_null_value_needs_no_claim():
-    from advisor.generation.facts import canonical_package
-    from advisor.generation.reading import is_score_text
+def test_a_long_run_of_spaces_after_a_score_is_read_in_well_under_a_second():
+    started = time.perf_counter()
+    held = is_score_text("8.6" + " " * 50_000 + "x")
+    elapsed = time.perf_counter() - started
 
+    assert not held
+    assert elapsed < 1.0, f"took {elapsed:.1f} seconds"
+
+
+def test_package_names_fold_only_for_pypi_and_a_null_value_needs_no_claim():
     assert canonical_package("Pillow") == "pillow"
     assert canonical_package("log4j-core") == "org.apache.logging.log4j:log4j-core"
     assert canonical_package("log4j_core") is None
     assert canonical_package("spring.webmvc") is None
     assert canonical_package("numpy") is None
     assert is_score_text("8.6 (High)") and not is_score_text("2.3.29")
-    assert not is_score_text("8.6" + " " * 200_000 + "x")  # must not take quadratic time
 
     text = reply(value="none", verdict="yes", claims=[affects(A, "django", "3.0.4")])
     assert run(f"Is {A} affected by django 3.0.4?", text, GA).verdict == "passed"

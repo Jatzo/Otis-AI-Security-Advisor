@@ -1,7 +1,7 @@
 """A small in-memory store for the generation tests, built with the real loaders.
 
 Four advisories (PyPI, npm, Maven, and a PyPI one whose NVD record has nothing to read a fix from),
-two NVD records, one KEV entry. GHSA-aaaa-aaaa-aaaa's body names an ID that exists nowhere, so a
+three NVD records, one KEV entry. GHSA-aaaa-aaaa-aaaa's body names an ID that exists nowhere, so a
 test can show that text inside a record grounds nothing.
 """
 

@@ -318,7 +318,8 @@ def run_together(job, count=64):
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=30)
+    assert not any(thread.is_alive() for thread in threads), "a request is stuck"
     return results
 
 
@@ -333,13 +334,14 @@ def test_many_reservations_at_once_never_total_more_than_the_cap():
 
 
 # Threads on a busy machine rarely land inside the few instructions where a missing lock would
-# show, so the two tests above can pass without one. These two do not wait for luck: the state a
-# lock protects is made to report whether the lock was held at every read of it.
+# show, so the two tests above can pass without one. These do not wait for luck: the state a
+# lock protects is made to report whether the lock was held at every read and every write of it.
 
 
 class Watched:
     """A class's one attribute, kept in a property that notes whether the object's lock was held
-    each time it was read."""
+    each time it was read or written. The lock does not exist yet while the constructor sets the
+    first values, so those writes are not noted."""
 
     def __init__(self, name):
         self.name = name
@@ -354,6 +356,9 @@ class Watched:
         return getattr(obj, self.slot)
 
     def __set__(self, obj, value):
+        lock = getattr(obj, "lock", None)
+        if lock is not None:
+            obj.reads.append(lock.locked())
         setattr(obj, self.slot, value)
 
 
@@ -369,6 +374,7 @@ class WatchedLimiter(RateLimiter):
 class WatchedCap(SpendCap):
     reads: list
     day = Watched("day")
+    spent = Watched("spent")
 
     def __init__(self, limits):
         self.reads = []
@@ -382,12 +388,15 @@ def test_the_rate_limiter_reads_its_table_only_while_holding_its_lock():
     assert limiter.reads and all(limiter.reads)
 
 
-def test_the_spend_cap_reads_its_day_only_while_holding_its_lock():
+def test_the_spend_cap_touches_its_day_and_its_total_only_while_holding_its_lock():
     cap = WatchedCap(Limits(daily_spend_usd=1.0))
     cap.reads.clear()
     assert cap.reserve(0.4, 0.0) is True
+    assert cap.reserve(0.7, 0.0) is False  # the refusal reads the total and must not write it
     cap.settle(0.4, 0.1, 0.0)
-    assert len(cap.reads) >= 2 and all(cap.reads)  # one read in reserve and one in settle
+    # reserve reads the day, then the total to check, then reads and writes it to add; settle
+    # reads the day, then reads and writes the total. Fewer than ten means a path went unwatched.
+    assert len(cap.reads) >= 10 and all(cap.reads)
 
 
 # --- failures ------------------------------------------------------------------------------
@@ -423,3 +432,38 @@ def test_a_reply_that_leaks_markup_reaches_the_visitor_only_as_known_fields():
         "explanation",
         "links",
     }
+
+
+def test_a_question_with_a_lone_surrogate_is_a_400_and_spends_nothing():
+    """json.loads accepts "\\ud800". The SDK cannot encode it, so the request used to fail after
+    a reservation had been kept, and five of them emptied the day's cap at no cost to the model."""
+    deps, client = build()
+    sent = b'{"question": "\\ud800 requests 2.25"}'
+
+    code, body = ask.handle(deps, "1.2.3.4", None, sent)
+
+    assert code == 400
+    assert client.requests == []
+    assert deps.spend.spent == 0
+    assert question_problem("requests \ud800") is not None
+
+
+@pytest.mark.parametrize(
+    ("peer", "key"),
+    [
+        ("203.0.113.9", "203.0.113.9"),
+        ("::ffff:203.0.113.9", "203.0.113.9"),
+        ("2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2::/64"),
+        ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+        ("not an address", "not an address"),
+    ],
+)
+def test_the_rate_limit_counts_an_ipv6_visitor_by_its_64_and_a_mapped_address_as_ipv4(peer, key):
+    assert client_address(peer, None) == key
+    assert client_address("10.0.0.1", f"6.6.6.6, {peer}", trusted_hops=1) == key
+
+
+def test_one_ipv6_network_cannot_fill_the_table_with_addresses_of_its_own():
+    limiter = RateLimiter()
+    assert all(limiter.allow(client_address(f"2001:db8:1:2:{n:x}::1", None), 0.0) for n in range(5))
+    assert not limiter.allow(client_address("2001:db8:1:2:ffff::1", None), 0.0)

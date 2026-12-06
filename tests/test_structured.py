@@ -1,6 +1,7 @@
 """Row S: structured lookups against the small store. No model, no API."""
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,18 @@ from advisor.generation.reading import read_reply
 from advisor.structured import Lookups
 
 LOOKUPS = Lookups(DB)
+
+
+def changed_store(*statements):
+    """A copy of the small store with the (sql, values) statements run on it, so the shared one is
+    left alone."""
+    copy = sqlite3.connect(":memory:")
+    DB.backup(copy)
+    for sql, values in statements:
+        copy.execute(sql, values)
+    return Lookups(copy)
+
+
 KEV_LINE = (
     f"Which of {A}, {B}, {C}, {D} name a CVE on the CISA Known Exploited Vulnerabilities list?"
 )
@@ -77,6 +90,8 @@ def test_kev_sets_and_picks():
 def test_scores_dates_and_the_two_comparisons():
     assert ask(f"What is NVD's v3 base score for the CVE that {A} covers?")["value"] == "9.8"
     assert ask(f"Which has the higher GitHub CVSS v3 score: {A} or {C}?")["ids"] == [C]
+    assert ask(f"Which has the higher GitHub CVSS v3 score: {C} or {A}?")["ids"] == [C]
+    assert ask(f"Between {C} and {A}, which does GitHub score higher on CVSS v3?")["ids"] == [C]
     assert ask(f"Which has the higher GitHub CVSS v3 score: {A} or {D}?")["abstain"]  # a tie
     assert ask(f"Which was published first: {A} or {B}?")["ids"] == [B]
     assert ask(f"Between {B} and {A}, which advisory is older?")["ids"] == [B]
@@ -98,6 +113,58 @@ def test_the_sources_disagree_forms_flag_bands_silence_and_fixed_versions():
         "flagged": False,
         "values": {"github": "3.0.5", "nvd": "3.0.5"},
     }
+
+
+def test_the_band_forms_are_not_flagged_when_both_sources_fall_in_one_band():
+    same_band = changed_store(
+        (
+            "UPDATE records SET cvss3_score = ? WHERE record_id = ? AND source = 'nvd'",
+            (7.8, "CVE-2020-0001"),
+        )
+    )  # GitHub gives A 7.5 and NVD now 7.8, both high
+
+    band = same_band.answer(
+        f"Do GitHub and NVD put {A} in the same severity band? Give the score each one gives."
+    )
+    silent = same_band.answer(f"What CVSS v3 score do GitHub and NVD each give {A}?")
+
+    for reply in (band, silent):
+        assert reply["disagreement"] == {
+            "flagged": False,
+            "values": {"github": "7.5", "nvd": "7.8"},
+        }
+
+
+def test_the_fixed_pair_forms_are_flagged_when_the_two_sources_name_no_version_in_common():
+    apart = changed_store(
+        (
+            "UPDATE cpe_matches SET version_end_excluding = ? WHERE record_id = ?",
+            ("3.0.6", "CVE-2020-0001"),
+        )
+    )
+
+    reply = apart.answer(
+        f"Do GitHub and NVD agree on the first fixed version for {A}? "
+        "Give the version each one names."
+    )
+
+    assert reply["disagreement"] == {
+        "flagged": True,
+        "values": {"github": "3.0.5", "nvd": "3.0.6"},
+    }
+
+
+def test_the_first_fixed_version_is_the_lowest_by_the_ecosystems_order_not_by_the_text():
+    two_fixes = changed_store(
+        (
+            "INSERT INTO affected VALUES (?, 'PyPI', 'pillow', 'ECOSYSTEM', '1.0', '10.0', NULL)",
+            (D,),
+        )
+    )  # pillow now lists 9.0 and 10.0, which sort the other way round as text
+
+    reply = two_fixes.answer(f"What is the first patched version of pillow for {D}?")
+
+    assert reply["value"] == "9.0"
 
 
 @pytest.mark.parametrize(

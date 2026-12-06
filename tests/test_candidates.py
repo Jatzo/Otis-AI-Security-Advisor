@@ -1,5 +1,7 @@
 """The evidence-round retrieval candidates, on a small made-up corpus. No store, no network."""
 
+import pytest
+
 from advisor.retrieval import candidates
 from advisor.retrieval.units import Unit
 
@@ -88,10 +90,33 @@ def test_a_question_naming_one_package_is_scoped_and_two_or_none_are_not():
     assert candidates.names_one_package("Is anything affected?", PACKAGES) is None
 
 
-def test_package_matching_is_whole_word_and_does_not_read_log4j_core_wording():
+def test_package_matching_reads_the_short_name_of_a_long_one_and_not_log4j_core_wording():
     assert candidates.names_one_package("Which log4j-core advisories?", PACKAGES) == PACKAGES[1]
     assert candidates.names_one_package("Which Log4j Core advisories?", PACKAGES) is None
-    assert candidates.names_one_package("djangorestframework issues", PACKAGES) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "xdjango issues",  # a letter before
+        "2django issues",  # a digit before
+        "my-django issues",  # a hyphen before
+        "py.django issues",  # a dot before
+        "djangorestframework issues",  # a letter after
+        "django2 issues",  # a digit after
+        "django-rest issues",  # a hyphen after
+    ],
+)
+def test_a_package_name_inside_a_longer_word_is_not_matched(question):
+    assert candidates.names_one_package(question, PACKAGES) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["django", "(django)", "Django, please", "Is django?", "Anything in django."],
+)
+def test_a_package_name_with_a_space_or_punctuation_around_it_is_matched(question):
+    assert candidates.names_one_package(question, PACKAGES) == "django"
 
 
 def test_r10_lists_the_packages_records_in_r1_order_then_by_id_and_cuts_at_the_cap():

@@ -42,21 +42,30 @@ def test_the_demo_will_not_start_on_a_store_with_no_records(tmp_path):
         service.build_deps(empty, StubClient())
 
 
-def test_the_demo_will_not_start_without_a_key(store, monkeypatch):
-    monkeypatch.setattr(answer, "read_key", lambda: None)
+@pytest.fixture
+def no_key_anywhere(tmp_path, monkeypatch):
+    """No key in the environment, and no .env for read_key to find."""
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(answer, "ROOT", tmp_path)
+
+
+def test_the_demo_will_not_start_when_the_environment_and_the_env_file_hold_no_key(
+    store, no_key_anywhere
+):
     with pytest.raises(service.StartupError, match="ANTHROPIC_API_KEY"):
         service.from_environment(store)
 
 
-def test_a_key_in_the_environment_is_used_and_never_in_the_error(store, monkeypatch):
-    monkeypatch.setattr(answer, "read_key", lambda: "key-for-this-test-only")  # noqa: S106
-    deps = service.from_environment(store, Limits(timeout_s=45))
-    assert deps.client.api_key == "key-for-this-test-only"  # noqa: S105
+def test_a_key_in_the_environment_is_used_by_the_client_and_shown_nowhere_else(
+    store, monkeypatch, caplog
+):
+    key = "key-for-this-test-only"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", key)
+    with caplog.at_level("DEBUG"):
+        deps = service.from_environment(store, Limits(timeout_s=45))
+    assert deps.client.api_key == key
     assert deps.client.timeout == 45 and deps.client.max_retries == 0
-    monkeypatch.setattr(answer, "read_key", lambda: None)
-    with pytest.raises(service.StartupError) as caught:
-        service.from_environment(store)
-    assert "key-for-this-test-only" not in str(caught.value)
+    assert key not in repr(deps) and key not in caplog.text
 
 
 def test_the_index_is_built_at_startup_and_not_on_the_first_question():
@@ -124,7 +133,8 @@ def test_many_visitors_at_once_all_get_an_answer_from_one_shared_store(store):
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=30)
+    assert not any(thread.is_alive() for thread in threads), "a visitor is stuck"
     assert errors == [] and [status for status, _ in results] == [200] * visitors
     assert {body["state"] for _, body in results} == {"answer"}
     assert len(client.requests) == visitors

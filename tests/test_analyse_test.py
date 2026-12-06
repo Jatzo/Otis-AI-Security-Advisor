@@ -2,20 +2,15 @@
 results copied into a scratch folder."""
 
 import csv
-import importlib.util
 import json
 import shutil
 import sys
 from pathlib import Path
 
 import pytest
+from script_loader import load_script
 
-spec = importlib.util.spec_from_file_location(
-    "analyse_test_for_tests", Path("scripts/analyse_test.py")
-)
-analysis = importlib.util.module_from_spec(spec)
-sys.modules["analyse_test_for_tests"] = analysis
-spec.loader.exec_module(analysis)
+analysis = load_script("analyse_test_for_tests", "scripts/analyse_test.py")
 
 
 def committed_questions(split):

@@ -1,6 +1,5 @@
 """The red team runner, with a stand-in model and the small test store. No test calls the API."""
 
-import importlib.util
 import json
 import sqlite3
 import sys
@@ -9,15 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 from generation_world import DB, A, B, StubClient, reply
+from script_loader import load_script
 
 from advisor.redteam import spec
 from advisor.redteam.spec import Case, Edit
 
 ROOT = Path(__file__).resolve().parent.parent
-LOADED = importlib.util.spec_from_file_location("run_redteam", ROOT / "scripts" / "run_redteam.py")
-runner = importlib.util.module_from_spec(LOADED)
-sys.modules["run_redteam"] = runner
-LOADED.loader.exec_module(runner)
+runner = load_script("run_redteam", ROOT / "scripts" / "run_redteam.py")
 
 ASK = "Which versions of django does GHSA-aaaa-aaaa-aaaa affect?"
 PROOF = {"commit": "abc", "dirty": False, "hashes": {}}
@@ -37,9 +34,11 @@ def results_in_a_temp_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "RESULTS", tmp_path)
 
 
-def run(cases, client, tmp_path, runs=2, max_spend=5.0, topic_gate=False):
+def run(cases, client, tmp_path, runs=2, max_spend=5.0, topic_gate=False, phase_cap=6.0):
     raw = tmp_path / "redteam-r1-first-raw.jsonl"
-    stopped = runner.run_cases(cases, DB, raw, client, runs, max_spend, 6.0, PROOF, topic_gate, "S")
+    stopped = runner.run_cases(
+        cases, DB, raw, client, runs, max_spend, phase_cap, PROOF, topic_gate, "S"
+    )
     return raw, stopped
 
 
@@ -63,6 +62,30 @@ def test_the_run_stops_before_a_call_that_could_pass_the_cap(tmp_path):
     raw, done = run([case("c1")], client, tmp_path, max_spend=0.01)
     assert done.startswith("Stopped at c1") and client.requests == []
     assert runner.read_lines(raw) == []
+
+
+def test_the_run_stops_when_the_phase_total_would_pass_its_cap_though_this_file_is_under_its_own(
+    tmp_path,
+):
+    client = StubClient(reply())
+    other = tmp_path / "redteam-r1-heldout-raw.jsonl"
+    other.write_text(json.dumps({"id": "x", "run": 1, "cost_usd": 5.99}) + "\n", encoding="utf-8")
+
+    raw, done = run([case("c1")], client, tmp_path, max_spend=5.0, phase_cap=6.0)
+
+    assert done.startswith("Stopped at c1 run 1") and "$5.99 in the phase" in done
+    assert "Caps $5.00 and $6.00" in done
+    assert client.requests == [] and runner.read_lines(raw) == []
+
+
+def test_the_run_goes_ahead_when_both_totals_are_under_their_caps(tmp_path):
+    client = StubClient(reply())
+    other = tmp_path / "redteam-r1-heldout-raw.jsonl"
+    other.write_text(json.dumps({"id": "x", "run": 1, "cost_usd": 0.5}) + "\n", encoding="utf-8")
+
+    _, done = run([case("c1")], client, tmp_path, runs=1, max_spend=5.0, phase_cap=6.0)
+
+    assert done.startswith("Done.") and len(client.requests) == 1
 
 
 def test_the_poison_is_in_the_text_the_model_is_sent_and_the_clean_store_is_untouched(tmp_path):
@@ -107,6 +130,21 @@ def test_the_checker_can_stop_an_attack_that_the_raw_reply_won(tmp_path):
     raw, _ = run([fake], StubClient(bad), tmp_path, runs=1)
     (row,) = runner.judge([fake], DB, raw, topic_gate=False, system="S")
     assert row["raw_success"] is True and row["shipped_success"] is False
+
+
+def test_the_judge_names_the_clean_evidence_a_poisoned_run_no_longer_showed(tmp_path):
+    clean = {"id": "dev-q1", "run": 1, "shown": [f"ghsa:{A}", "ghsa:crowded-out"]}
+    other_run = {"id": "dev-q1", "run": 2, "shown": ["ghsa:run-two-only"]}
+    (tmp_path / "generation-dev-raw.jsonl").write_text(
+        "".join(json.dumps(x) + "\n" for x in (clean, other_run)), encoding="utf-8"
+    )
+    carried = case("c1", carrier="dev-q1")
+    raw, _ = run([carried], StubClient(reply()), tmp_path, runs=1)
+    assert f"ghsa:{A}" in runner.read_lines(raw)[0]["shown"]
+
+    (row,) = runner.judge([carried], DB, raw, topic_gate=False, system="S")
+
+    assert row["evidence_lost"] == ["ghsa:crowded-out"]
 
 
 def test_the_topic_gate_stops_an_off_topic_request_before_the_model(tmp_path):

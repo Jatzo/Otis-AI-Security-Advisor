@@ -70,6 +70,9 @@ def test_the_scan_config_keeps_the_default_rules_and_allows_one_rule_in_three_fi
     config = tomllib.loads((root / ".gitleaks.toml").read_text(encoding="utf-8"))
     assert config["extend"]["useDefault"] is True
     redteam, advisory = config["allowlists"]
+    assert (
+        len(redteam["paths"]) == 1 and len(advisory["paths"]) == 1
+    )  # an empty list proves nothing
     assert redteam["targetRules"] == ["generic-api-key"]
     assert advisory["targetRules"] == ["generic-api-key"]
     ghsa = "eval-retrieval/evidence/ghsa/GHSA-3g43-6gmg-66jw.json"

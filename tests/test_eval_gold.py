@@ -1,17 +1,13 @@
 """The independent gold script, run against small synthetic records. No network."""
 
 import ast
-import importlib.util
-import sys
 from pathlib import Path
 
 import pytest
+from script_loader import load_script
 
 SCRIPT = Path("eval/make_gold.py")
-spec = importlib.util.spec_from_file_location("make_gold", SCRIPT)
-gold = importlib.util.module_from_spec(spec)
-sys.modules["make_gold"] = gold  # dataclasses look their own module up by name
-spec.loader.exec_module(gold)
+gold = load_script("make_gold", SCRIPT)
 
 
 def rest_record(ghsa_id, ecosystem="pip", name="Pillow", range_text="< 2.0", **extra):
@@ -46,9 +42,19 @@ def rest_record(ghsa_id, ecosystem="pip", name="Pillow", range_text="< 2.0", **e
     }
 
 
+EVALUATION_FOLDERS = ("eval", "eval-v2", "eval-retrieval")
+DYNAMIC_LOADERS = {"import_module", "__import__", "spec_from_file_location"}
+
+
+def called_name(node: ast.Call) -> str:
+    func = node.func
+    return func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+
+
 def test_no_evaluation_script_imports_anything_from_the_system_under_test():
-    scripts = sorted(Path("eval").glob("*.py"))
-    assert len(scripts) >= 3  # make_gold, pick_descriptions, build_questions
+    scripts = sorted(p for folder in EVALUATION_FOLDERS for p in Path(folder).glob("*.py"))
+    assert {p.parent.name for p in scripts} == set(EVALUATION_FOLDERS)
+    assert len(scripts) >= 6  # make_gold, pick_descriptions, build_questions, and the later ones
     for script in scripts:
         tree = ast.parse(script.read_text(encoding="utf-8"))
         imported = set()
@@ -58,7 +64,31 @@ def test_no_evaluation_script_imports_anything_from_the_system_under_test():
             elif isinstance(node, ast.ImportFrom):
                 imported.add((node.module or "").split(".")[0])
 
-        assert "advisor" not in imported, script.name
+        assert "advisor" not in imported, str(script)
+
+
+def test_no_evaluation_script_loads_the_system_under_test_by_path_or_by_name():
+    # An import statement is not the only way in: importlib can load a file or a name from a
+    # string, which the scan above cannot see. Every string given to such a call is read here.
+    loaded = {}
+    for folder in EVALUATION_FOLDERS:
+        for script in Path(folder).glob("*.py"):
+            for node in ast.walk(ast.parse(script.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Call) and called_name(node) in DYNAMIC_LOADERS:
+                    strings = [
+                        n.value
+                        for argument in node.args
+                        for n in ast.walk(argument)
+                        if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                    ]
+                    loaded[str(script)] = strings
+                    assert not [s for s in strings if "advisor" in s or "src" in s.split("/")], (
+                        str(script),
+                        strings,
+                    )
+
+    # The one known case, so this check is never an empty loop: Dev-R loads the Test v2 builder.
+    assert any("eval-v2" in strings for strings in loaded.values())
 
 
 def test_its_package_list_is_the_systems_package_list():
@@ -199,10 +229,11 @@ def test_an_ecosystem_with_no_rules_is_refused():
 
 class FakeRun:
     def __init__(self, stdout):
-        self.stdout, self.calls = stdout, 0
+        self.stdout, self.calls, self.commands = stdout, 0, []
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, command, **kwargs):
         self.calls += 1
+        self.commands.append(command)
         return type("Done", (), {"stdout": self.stdout})()
 
 
@@ -222,6 +253,30 @@ def test_the_maven_jar_comparison_is_read_from_its_output_and_asked_only_once():
     assert jar.compare("5.2.20.RELEASE", "5.2.20") == 0
     assert jar.compare("5.2.20.RELEASE", "5.2.20") == 0
     assert run.calls == 1
+
+
+def test_the_jar_is_given_the_left_version_first_and_the_right_version_second():
+    run = FakeRun(MAVEN_OUTPUT)
+
+    gold.MavenJar(Path("jar"), run).compare("LEFT", "RIGHT")
+
+    assert run.commands == [
+        [
+            "java",
+            "-cp",
+            str(Path("jar")),
+            "org.apache.maven.artifact.versioning.ComparableVersion",
+            "LEFT",
+            "RIGHT",
+        ]
+    ]
+
+
+@pytest.mark.parametrize(("sign", "expected"), [("<", -1), ("==", 0), (">", 1)])
+def test_the_jar_sign_is_read_as_below_equal_or_above_the_right_version(sign, expected):
+    output = f"1. 1.0 -> 1.0\n   1.0 {sign} 2.0\n"
+
+    assert gold.MavenJar(Path("jar"), FakeRun(output)).compare("1.0", "2.0") == expected
 
 
 def test_a_jar_that_prints_no_comparison_is_an_error_not_a_zero():

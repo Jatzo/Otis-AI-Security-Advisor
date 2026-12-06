@@ -1,14 +1,13 @@
 """The completeness check of docs/completeness-spec-v1.md, and the runner options that use it.
 No test here calls the API."""
 
-import importlib.util
 import json
 import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from generation_world import FACTS, SPRING, UNITS, A, B, C, D, StubClient, reply, shown
+from generation_world import DB, FACTS, SPRING, UNITS, A, B, C, D, StubClient, reply, shown
+from script_loader import load_script
 
 from advisor.generation import completeness as spec
 from advisor.generation.checker import check
@@ -23,15 +22,7 @@ DJANGO = sorted(COMPLETE.scope["django"])
 QUESTION = "Which advisories affect django 3.0.4?"
 
 
-def load(name, path):
-    module_spec = importlib.util.spec_from_file_location(name, Path(path))
-    module = importlib.util.module_from_spec(module_spec)
-    sys.modules[name] = module
-    module_spec.loader.exec_module(module)
-    return module
-
-
-runner = load("run_generation_for_completeness_tests", "scripts/run_generation.py")
+runner = load_script("run_generation_for_completeness_tests", "scripts/run_generation.py")
 
 
 def affects(record):
@@ -93,7 +84,24 @@ def test_a_question_that_asks_for_a_list_about_one_package_is_covered(question, 
         "What is the severity of django?",
     ],
 )
-def test_yes_no_questions_and_questions_with_no_or_two_packages_are_not_covered(question):
+def test_a_question_with_no_list_wording_or_with_no_or_two_packages_is_not_covered(question):
+    assert COMPLETE.covered(question) is None
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Are all the advisories for pillow fixed?",
+        "  Can you list all advisories for axios?",
+        "Do you know which advisories affect django?",
+        "Is it true that all versions of axios are affected?",
+        "Were all versions of pillow patched?",
+        "Has anyone listed all the advisories for django?",
+    ],
+)
+def test_a_yes_no_question_is_not_covered_even_when_it_uses_the_list_wording(question):
+    assert spec.SET_ASK.search(question), "this question must reach the yes/no rule"
+
     assert COMPLETE.covered(question) is None
 
 
@@ -121,7 +129,25 @@ def test_the_check_is_off_unless_it_is_asked_for():
     assert check(QUESTION, good(), "end_turn", shown(GA), FACTS).verdict == "passed"
 
 
-@pytest.mark.parametrize("phrase", spec.PARTIAL_PHRASES)
+# The spec's nine phrases, written out here so that dropping or changing one in the code fails.
+PARTIAL_PHRASES = [
+    "only part of",
+    "not a complete list",
+    "not the complete list",
+    "not the full list",
+    "incomplete",
+    "may not be complete",
+    "there may be more",
+    "there may be other",
+    "not every advisory",
+]
+
+
+def test_the_spec_has_the_nine_phrases_and_no_more():
+    assert sorted(spec.PARTIAL_PHRASES) == sorted(PARTIAL_PHRASES)
+
+
+@pytest.mark.parametrize("phrase", PARTIAL_PHRASES)
 def test_a_reply_that_says_plainly_it_covers_only_part_of_the_list_is_shown(phrase):
     text = reply(
         ids=[A], claims=[affects(A)], explanation=f"{A} affects it. This is {phrase.upper()}."
@@ -160,10 +186,7 @@ def test_a_reply_that_rule_3_repaired_is_still_withheld_when_records_are_missing
 
 
 def test_a_package_with_more_than_ten_records_can_never_pass():
-    many = [
-        Unit(f"ghsa:GHSA-{i:04d}", "ghsa", "h", "b", frozenset({"django"}), frozenset())
-        for i in range(11)
-    ]
+    many = plain_units(11)
     big = Completeness(many, ["django"])
     shown_ten = {u.unit_id for u in many[:10]}
 
@@ -211,6 +234,14 @@ def test_a_recheck_with_completeness_must_write_elsewhere():
     )
 
 
+def plain_units(count):
+    """Advisories with no CVE alias, so nothing links to anything."""
+    return [
+        Unit(f"ghsa:GHSA-{i:04d}", "ghsa", "h", "b", frozenset({"django"}), frozenset())
+        for i in range(count)
+    ]
+
+
 def test_shown_ids_is_r1s_top_ten_by_default_and_r9s_linked_records_for_r9():
     units = list(UNITS.values())
     links = candidates.Links(units)
@@ -218,6 +249,14 @@ def test_shown_ids_is_r1s_top_ten_by_default_and_r9s_linked_records_for_r9():
 
     assert runner.shown_ids(ranked, "R1", None) == ranked[:10]
     assert runner.shown_ids(ranked, "R9", links) == candidates.r9(ranked, links, 10)
+
+
+def test_shown_ids_cuts_a_ranking_longer_than_ten_to_ten_for_r1_and_for_r9():
+    long_ranking = [unit.unit_id for unit in plain_units(15)]
+    links = candidates.Links(plain_units(15))
+
+    assert runner.shown_ids(long_ranking, "R1", None) == long_ranking[:10]
+    assert runner.shown_ids(long_ranking, "R9", links) == long_ranking[:10]
 
 
 def test_a_file_is_never_resumed_with_another_retrieval_but_older_lines_count_as_r1():
@@ -264,27 +303,42 @@ def test_a_phrase_in_a_sentence_that_rule_3_cuts_still_counts_as_the_reply_sayin
     assert checked.verdict == "repaired" and checked.rule is None
 
 
-def test_a_run_with_r9_shows_r9s_list_and_stamps_its_lines_while_r1_lines_stay_as_before(
-    tmp_path, monkeypatch
-):
-    monkeypatch.setattr(runner, "RESULTS", tmp_path)
-    units = list(UNITS.values())
-    pipeline, links = runner.Pipeline(units), candidates.Links(units)
-    question = {"id": "t-1", "split": "dev", "type": "version", "question": QUESTION}
+def paid_run_by_main(tmp_path, monkeypatch, *flags):
+    """runner.main() as a paid run would start it, with the store, the key, the client, git and
+    the freeze check stood in for. Returns the one line it wrote to the raw file."""
     proof = {"commit": "abc", "dirty": False, "hashes": {"addendum.md": "aa", "task.md": "bb"}}
-    expected = candidates.r9(pipeline.rank(runner.R1, QUESTION), links, 10)
+    question = {"id": "t-1", "split": "dev", "type": "version", "question": QUESTION}
+    monkeypatch.setattr(runner, "RESULTS", tmp_path)
+    monkeypatch.setattr(runner, "load_questions", lambda split, smoke=False: [question])
+    monkeypatch.setattr(runner, "open_store", lambda path: DB)
+    monkeypatch.setattr(runner, "guard_freeze", lambda: None)
+    monkeypatch.setattr(runner, "provenance", lambda: dict(proof))
+    monkeypatch.setattr(runner.answer, "read_key", lambda: "test-key-not-real")
+    monkeypatch.setattr(runner.anthropic, "Anthropic", lambda **options: StubClient(good()))
+    argv = ["run_generation.py", "--max-spend", "10", "--phase-cap", "10", *flags]
+    monkeypatch.setattr(sys, "argv", argv)
 
-    def asked(retrieval, stamped):
-        raw = tmp_path / f"{retrieval}-raw.jsonl"
-        runner.run_questions(
-            [question], pipeline, UNITS, raw, StubClient(good()), 1, 10.0, 10.0,
-            {**proof, **stamped}, retrieval=retrieval, links=links,
-        )  # fmt: skip
-        return json.loads(raw.read_text(encoding="utf-8").splitlines()[0])
+    assert runner.main() == 0
+    (raw,) = tmp_path.glob("generation-*-raw.jsonl")
+    return json.loads(raw.read_text(encoding="utf-8").splitlines()[0])
 
-    r9_line = asked("R9", {"retrieval": "R9"})
-    r1_line = asked("R1", {})
 
-    assert r9_line["shown"] == expected and r9_line["retrieval"] == "R9"
-    assert r1_line["shown"] == pipeline.rank(runner.R1, QUESTION)[:10]
-    assert "retrieval" not in r1_line
+def test_a_run_with_r9_stamps_its_lines_and_shows_r9s_list(tmp_path, monkeypatch):
+    units = list(UNITS.values())
+    expected = candidates.r9(
+        runner.Pipeline(units).rank(runner.R1, QUESTION), candidates.Links(units), 10
+    )
+
+    line = paid_run_by_main(tmp_path, monkeypatch, "--label", "r9", "--retrieval", "R9")
+
+    assert line["retrieval"] == "R9"
+    assert line["shown"] == expected
+
+
+def test_a_run_with_r1_leaves_its_lines_unstamped_and_shows_r1s_list(tmp_path, monkeypatch):
+    ranked = runner.Pipeline(list(UNITS.values())).rank(runner.R1, QUESTION)
+
+    line = paid_run_by_main(tmp_path, monkeypatch)
+
+    assert "retrieval" not in line
+    assert line["shown"] == ranked[:10]
