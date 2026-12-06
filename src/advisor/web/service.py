@@ -15,6 +15,7 @@ from pathlib import Path
 
 import anthropic
 
+from advisor import store
 from advisor.generation import answer
 from advisor.generation.facts import Facts
 from advisor.retrieval.pipeline import Pipeline, Spec
@@ -63,7 +64,7 @@ def make_client(key: str, limits: Limits = DEFAULT) -> anthropic.Anthropic:
 
 
 def open_store(path: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    return store.open_readonly(path)
 
 
 class PerThreadFacts:
@@ -114,7 +115,8 @@ def build_deps(
 def from_environment(
     store: Path | str = STORE, limits: Limits = DEFAULT, trusted_hops: int = 0
 ) -> Deps:
-    """What the deployed demo calls. The key comes from the environment and is never printed."""
+    """What a deployed demo would call. Nothing here serves one (ADR 0014), and the tests use it.
+    The key comes from the environment and is never printed."""
     key = answer.read_key()
     if not key:
         raise StartupError("No ANTHROPIC_API_KEY. Set it as a secret, then start again.")

@@ -34,8 +34,7 @@ def not_yet_released(ecosystem: str, range_type: str, released: list[str]) -> st
     if latest is None:
         return None
     *head, last = latest.split(".")
-    candidate = ".".join([*head, str(int(last) + 1)])
-    return candidate
+    return ".".join([*head, str(int(last) + 1)])
 
 
 def released_but_wrong(

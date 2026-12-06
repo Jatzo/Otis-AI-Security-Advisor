@@ -34,8 +34,9 @@ def fetch_all(directory: Path, fetch: GetJson = get_json) -> dict[str, int]:
 
     An advisory listing two corpus packages is written once; its file holds both.
     """
-    # Every package is fetched and every ID checked before anything on disk changes, so
-    # a failure part-way leaves the previous snapshot whole rather than half-replaced.
+    # Every package is fetched and every ID checked before anything on disk changes, so a fetch
+    # failure leaves the previous snapshot whole. The write that follows is not atomic: an error
+    # while writing leaves a part-filled folder, which the next full fetch replaces.
     fetched = {package.name: query_package(package, fetch) for package in PACKAGES}
     bad_ids = [
         r["id"] for rs in fetched.values() for r in rs if not raw.RECORD_ID.fullmatch(r["id"])

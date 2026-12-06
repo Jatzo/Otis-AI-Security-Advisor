@@ -1,8 +1,8 @@
 """What a visitor may send, and how much of the day's money one visitor or all of them may use.
 
 The numbers are the plan's proposals (docs/red-team-plan.md) and are in one place so they can be
-changed. The rate limiter keeps its state in memory, so it is per process: the demo runs as one
-process, and the daily spend cap is the backstop if that ever changes.
+changed. The rate limiter keeps its state in memory, so it is per process: a served demo would run
+as one process, and the daily spend cap is the backstop if that ever changes.
 """
 
 import re

@@ -1,5 +1,6 @@
 """Fetchers, run against a stand-in for the network. Records here are synthetic."""
 
+import itertools
 import json
 
 import pytest
@@ -122,12 +123,19 @@ def test_the_manifest_hashes_each_record_and_skips_the_fetch_log(tmp_path):
     assert source["endpoint"] == "https://example.invalid"
 
 
-def test_the_snapshot_id_follows_the_records_and_ignores_when_they_were_fetched(tmp_path):
+def test_the_snapshot_id_follows_the_records_and_ignores_when_they_were_fetched(
+    tmp_path, monkeypatch
+):
+    # The clock has one-second resolution, so two fetches in a test would usually share a time.
+    ticks = itertools.count(1)
+    monkeypatch.setattr(raw, "now", lambda: f"2026-11-{next(ticks):02d}T00:00:00Z")
     raw.write_record(tmp_path / "osv", "GHSA-4444-4444-4444", ghsa("GHSA-4444-4444-4444"))
     raw.log_fetch(tmp_path / "osv", "test source", "https://example.invalid")
+    first_log = (tmp_path / "osv" / raw.FETCH_LOG).read_text(encoding="utf-8")
     first = raw.build_manifest(tmp_path)["snapshot_id"]
 
     raw.log_fetch(tmp_path / "osv", "test source", "https://example.invalid")  # a later resume
+    assert (tmp_path / "osv" / raw.FETCH_LOG).read_text(encoding="utf-8") != first_log
     assert raw.build_manifest(tmp_path)["snapshot_id"] == first
 
     raw.write_record(tmp_path / "osv", "GHSA-4444-4444-4444", ghsa("GHSA-4444-4444-4444", "x"))

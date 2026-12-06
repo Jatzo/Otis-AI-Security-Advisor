@@ -14,6 +14,7 @@ from collections import Counter
 from collections.abc import Sequence
 from statistics import mean
 
+from advisor.generation.reading import band
 from advisor.packages import PACKAGES
 
 
@@ -55,15 +56,7 @@ def source_counts(db: sqlite3.Connection) -> dict[str, int]:
 
 def severity_band(score: float | None) -> str:
     """NVD's own bands for CVSS v3, applied to a computed score."""
-    if not score:
-        return "none"
-    if score < 4:
-        return "low"
-    if score < 7:
-        return "medium"
-    if score < 9:
-        return "high"
-    return "critical"
+    return band(score) if score else "none"
 
 
 def metrics_of(vector: str) -> str:
@@ -159,7 +152,7 @@ def fixed_version_strings(db: sqlite3.Connection) -> Counter[str]:
     """GitHub's 'fixed' versions against NVD's 'versionEndExcluding', compared as plain text.
 
     This is a first look at range disagreement, not a verdict: strings that differ may
-    still mean the same version, and the version-aware comparison comes with the comparators.
+    still mean the same version. `versions.py` compares them by version order.
     """
     github: dict[str, set[str]] = {}
     for record_id, fixed in db.execute(

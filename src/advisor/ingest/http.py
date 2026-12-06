@@ -1,14 +1,20 @@
-"""One small JSON-over-HTTPS client, so every fetcher retries and times out the same way."""
+"""One small JSON-over-HTTPS client, so every ingest fetcher retries and times out the same way.
+
+The evaluation builders and the scorer in eval/ make their own requests on purpose: the scorer must
+not import the system it marks, and those files are frozen."""
 
 import json
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from http.client import HTTPException
 from typing import Any
 
 USER_AGENT = "otis-ai-security-advisor/0.1 (+https://github.com/Jatzo/Otis-AI-Security-Advisor)"
-# Rate limits and brief outages answer with these; anything else is a real error.
+# Rate limits and brief outages answer with these; anything else is a real error. NVD answers 403
+# when it rate limits, so 403 is retried, and a wrong API key also gets a 403 and waits through
+# every retry (about 75 seconds) before it raises.
 RETRY_STATUSES = {403, 429, 500, 502, 503, 504}
 
 GetJson = Callable[..., Any]
@@ -41,7 +47,9 @@ def get_json(
         except urllib.error.HTTPError as error:
             if error.code not in RETRY_STATUSES or attempt == attempts:
                 raise
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException):
+            # A reset connection or a body cut off part-way is as temporary as a timeout. A body
+            # that arrives whole but is not valid JSON is a real error and is not retried.
             if attempt == attempts:
                 raise
         sleep(min(60, 5 * 2 ** (attempt - 1)))

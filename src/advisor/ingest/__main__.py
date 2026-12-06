@@ -58,10 +58,11 @@ def main() -> None:
     elif step == "sample":
         result = sample.write_sample(RAW, DATA / "advisor.db", DATA / "sample", snapshot_id())
     else:
+        snapshot = snapshot_id()  # hashes every raw file, so it is worked out once
         with closing(sqlite3.connect(DATA / "advisor.db")) as db:
-            text = report.render(db, snapshot_id())
+            text = report.render(db, snapshot)
         (DOCS / "data-report.md").write_text(text, encoding="utf-8", newline=raw.LF)
-        result = {"written": "docs/data-report.md", "snapshot_id": snapshot_id()}
+        result = {"written": "docs/data-report.md", "snapshot_id": snapshot}
     print(json.dumps(result, indent=1))  # noqa: T201
 
 

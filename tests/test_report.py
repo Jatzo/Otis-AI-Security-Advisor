@@ -198,3 +198,14 @@ def test_markup_in_upstream_text_is_shown_as_text():
     text = report.table(["Status"], [["<img src=x onerror=alert(1)>"]])
 
     assert "<" not in text.splitlines()[-1]
+
+
+@pytest.mark.parametrize(
+    ("score", "band"),
+    [
+        (None, "none"), (0, "none"), (0.1, "low"), (3.9, "low"), (4.0, "medium"),
+        (6.9, "medium"), (7.0, "high"), (8.9, "high"), (9.0, "critical"), (10.0, "critical"),
+    ],
+)  # fmt: skip
+def test_severity_band_follows_the_nvd_cut_points(score, band):
+    assert report.severity_band(score) == band

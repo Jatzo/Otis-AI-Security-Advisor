@@ -2,6 +2,7 @@
 
 import io
 import urllib.error
+from http.client import IncompleteRead
 
 import pytest
 
@@ -33,6 +34,26 @@ def test_a_rate_limit_is_retried_and_the_later_answer_returned(monkeypatch):
     assert result == {"ok": True}
     assert len(calls) == 2
     assert waits == [5]
+
+
+def test_a_connection_reset_or_a_cut_off_body_is_retried_like_a_server_error(monkeypatch):
+    calls, waits = [], []
+    responses = [ConnectionResetError("reset"), IncompleteRead(b"{"), b'{"ok": 1}']
+    monkeypatch.setattr(http.urllib.request, "urlopen", stand_in_urlopen(responses, calls))
+
+    assert http.get_json("https://example.invalid", sleep=waits.append) == {"ok": 1}
+    assert len(calls) == 3
+    assert waits == [5, 10]
+
+
+def test_a_body_that_is_not_json_is_not_retried(monkeypatch):
+    calls, waits = [], []
+    monkeypatch.setattr(http.urllib.request, "urlopen", stand_in_urlopen([b"<html>"], calls))
+
+    with pytest.raises(ValueError):
+        http.get_json("https://example.invalid", sleep=waits.append)
+
+    assert len(calls) == 1 and waits == []
 
 
 def test_a_not_found_fails_at_once_without_retrying(monkeypatch):

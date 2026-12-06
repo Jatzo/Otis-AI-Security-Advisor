@@ -1,4 +1,5 @@
-"""Headers every response from the demo carries. The policy lets the page load its own script and
+"""Headers a served demo would send on every response. Nothing serves one yet (ADR 0014), and the
+tests are what use them. The policy lets the page load its own script and
 style and talk to its own server, and nothing else: no inline script, no other origin, no
 framing."""
 

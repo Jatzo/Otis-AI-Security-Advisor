@@ -111,7 +111,10 @@ def checked(record_id: str) -> str:
 def write_sample(raw_root: Path, db_path: Path, sample_root: Path, snapshot_id: str) -> dict:
     """Replace sample_root with the advisories the rules pick, their NVD records and the
     KEV entries for their CVEs. The new sample is built beside the old one and swapped in
-    only when it is whole, so a failure part-way leaves the old sample as it was."""
+    only when it is whole, so a failure while building leaves the old sample as it was. The swap
+    itself deletes the old folder and then renames the new one, so a failure inside it (a locked
+    file on Windows) can leave no sample, or a part-deleted one, until the next run builds it
+    again."""
     with closing(sqlite3.connect(db_path)) as db:
         chosen = choose(db)
     advisory_ids = sorted({checked(record_id) for record_id in chosen.values()})

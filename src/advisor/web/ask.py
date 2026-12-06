@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from advisor.generation import answer
 from advisor.generation.evidence import user_message
 from advisor.generation.facts import Facts
+from advisor.packages import PACKAGES
 from advisor.retrieval.units import Unit
 from advisor.web.limits import (
     Limits,
@@ -29,8 +30,8 @@ log = logging.getLogger(__name__)
 TOO_MANY = "That is a lot of questions in a short time. Wait a minute and ask again."
 DAILY_FULL = "Otis has answered as many questions as it can today. Try again tomorrow."
 OFF_TOPIC = (
-    "Otis answers questions about advisories for 18 named packages. Name an advisory ID, a CVE "
-    "or one of the packages, and ask again."
+    f"Otis answers questions about advisories for {len(PACKAGES)} named packages. Name an "
+    "advisory ID, a CVE or one of the packages, and ask again."
 )
 FAILED = "Otis could not answer that. Try again in a moment."
 REFUSED = "Otis is not giving an answer to that. Try rewording it."

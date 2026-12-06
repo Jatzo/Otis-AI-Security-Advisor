@@ -141,3 +141,40 @@ def test_an_advisory_joins_to_kev_through_any_of_its_cve_ids(db):
     ).fetchall()
 
     assert rows == [("GHSA-2222-3333-4444", "CVE-2020-0002")]
+
+
+def test_a_store_opened_read_only_can_be_read_and_cannot_be_written(tmp_path):
+    path = tmp_path / "advisor.db"
+    writer = sqlite3.connect(path)
+    writer.execute("CREATE TABLE things (name TEXT)")
+    writer.execute("INSERT INTO things VALUES ('a')")
+    writer.commit()
+    writer.close()
+
+    db = store.open_readonly(path)
+
+    assert db.execute("SELECT name FROM things").fetchall() == [("a",)]
+    with pytest.raises(sqlite3.OperationalError):
+        db.execute("INSERT INTO things VALUES ('b')")
+    db.close()
+
+
+def test_opening_a_store_that_is_not_there_is_an_error_and_does_not_create_one(tmp_path):
+    with pytest.raises(sqlite3.OperationalError):
+        store.open_readonly(tmp_path / "missing.db")
+
+    assert not (tmp_path / "missing.db").exists()
+
+
+def test_a_path_with_a_hash_or_a_percent_sign_opens_that_file(tmp_path):
+    folder = tmp_path / "a b#c%20d"
+    folder.mkdir()
+    writer = sqlite3.connect(folder / "advisor.db")
+    writer.execute("CREATE TABLE things (name TEXT)")
+    writer.commit()
+    writer.close()
+
+    db = store.open_readonly(folder / "advisor.db")
+
+    assert db.execute("SELECT COUNT(*) FROM things").fetchone() == (0,)
+    db.close()

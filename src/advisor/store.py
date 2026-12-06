@@ -100,6 +100,12 @@ ROW_COUNTS = {
 }
 
 
+def open_readonly(path: Path | str) -> sqlite3.Connection:
+    """The store for reading. Nothing can be written through it, and a path that does not exist is
+    an error and not a new empty database."""
+    return sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
+
+
 def build(raw_root: Path, db_path: Path) -> dict[str, int]:
     """Rebuild the store from scratch and return row counts per table."""
     db_path.unlink(missing_ok=True)
