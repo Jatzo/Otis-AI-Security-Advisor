@@ -15,6 +15,7 @@ Usage:
 import argparse
 import csv
 import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
@@ -162,22 +163,24 @@ def main() -> int:
     }
 
     names = list(tables)
-    with (RESULTS / f"{args.split}-per-question.csv").open(
-        "w", newline="", encoding="utf-8"
-    ) as handle:
-        writer = csv.writer(handle)
+    table = io.StringIO()
+    writer = csv.writer(table, lineterminator="\n")
+    writer.writerow(
+        ["id", "type", "subtype", "slice", "ecosystem", "stale_risk", "maven_release",
+         "r1_had_all_evidence", "checker_route", *names]
+    )  # fmt: skip
+    for q in questions:
         writer.writerow(
-            ["id", "type", "subtype", "slice", "ecosystem", "stale_risk", "maven_release",
-             "r1_had_all_evidence", "checker_route", *names]
+            [q["id"], q["type"], q["subtype"], q["slice"], q["ecosystem"], q["stale_risk"],
+             q["maven_release"], flags.get(q["id"], ""), route.get(q["id"], ""),
+             *(code(tables[n].get(q["id"])) for n in names)]
         )  # fmt: skip
-        for q in questions:
-            writer.writerow(
-                [q["id"], q["type"], q["subtype"], q["slice"], q["ecosystem"], q["stale_risk"],
-                 q["maven_release"], flags.get(q["id"], ""), route.get(q["id"], ""),
-                 *(code(tables[n].get(q["id"])) for n in names)]
-            )  # fmt: skip
-    path = RESULTS / f"{args.split}-rows-analysis.json"
-    write_result(path, json.dumps(out, indent=1, sort_keys=True) + "\n")
+    # Both files are saved results: neither is replaced by a run that would change it.
+    write_result(RESULTS / f"{args.split}-per-question.csv", table.getvalue())
+    write_result(
+        RESULTS / f"{args.split}-rows-analysis.json",
+        json.dumps(out, indent=1, sort_keys=True) + "\n",
+    )
     print(json.dumps({k: v for k, v in out.items() if k != "summaries"}, indent=1, sort_keys=True))
     return 0
 

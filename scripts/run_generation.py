@@ -1,8 +1,9 @@
 """Runs the generation and checker on the dev questions, as fixed in docs/generation-plan.md and
 docs/generation-plan-2.md.
 
-Dev only: the questions are filtered to the dev split as they are read, and the run refuses to start
-unless everything frozen under eval/ still matches the freeze tag. The model's replies go to
+Dev by default: the questions are filtered to the split as they are read (--split test needs
+--allow-test and is scored once), and the run refuses to start unless everything frozen under
+eval/ still matches the freeze tag. The model's replies go to
 eval/results/generation-dev-raw.jsonl and the same replies after the checker to
 generation-dev-checked.jsonl. Both are in the baseline's line format, so eval/score.py reads them
 unchanged. The checked file is always rebuilt from the raw one, so --recheck costs nothing.
@@ -322,6 +323,13 @@ def recheck(
     return counts
 
 
+def refresh_checked(grew: bool, *arguments) -> Counter:
+    """The checked file after a paid run. When the run added replies the file is rebuilt, as it
+    has to be. When it added none (every question was already answered, so the run cost nothing)
+    the file is only compared, so a repeated command cannot change a saved result."""
+    return recheck(*arguments) if grew else recheck_in_place(*arguments)
+
+
 def recheck_in_place(
     questions: list[dict], units_by_id: dict, facts: Facts, raw_path: Path, checked_path: Path,
     completeness: Completeness | None = None,
@@ -437,13 +445,17 @@ def main() -> int:
         return 1
     client = anthropic.Anthropic(api_key=key, max_retries=0)
     RESULTS.mkdir(parents=True, exist_ok=True)
+    replies_before = len(read_lines(raw_path))
     print(
         run_questions(
             questions, Pipeline(units), units_by_id, raw_path, client, args.runs,
             args.max_spend, args.phase_cap, proof, args.split, args.retrieval, links,
         )
     )  # fmt: skip
-    counts = recheck(questions, units_by_id, Facts(db), raw_path, checked_path, completeness)
+    counts = refresh_checked(
+        len(read_lines(raw_path)) > replies_before,
+        questions, units_by_id, Facts(db), raw_path, checked_path, completeness,
+    )  # fmt: skip
     if args.split == "dev":
         for (route, verdict), number in sorted(counts.items()):
             print(f"{route:<8}{verdict:<14}{number}")

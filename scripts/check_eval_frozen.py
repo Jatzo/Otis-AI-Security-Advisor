@@ -42,13 +42,13 @@ def freeze_tags(repo: Path) -> list[str]:
 
 
 def blobs(repo: Path, ref: str) -> dict[str, str]:
-    """Path to blob id for every frozen file at a commit."""
+    """Path to "file mode and blob id" for every frozen file at a commit."""
     listing = git(repo, "ls-tree", "-r", "--full-tree", ref, "--", "eval").stdout
     result = {}
     for line in listing.splitlines():
         meta, path = line.split("\t", 1)
         if path != ERRATA and not path.startswith(NOT_FROZEN_PREFIX):
-            result[path] = meta.split()[2]
+            result[path] = " ".join((meta.split()[0], meta.split()[2]))
     return result
 
 

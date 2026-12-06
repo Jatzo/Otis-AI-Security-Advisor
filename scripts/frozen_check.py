@@ -19,13 +19,14 @@ def git(repo: Path, *args: str, binary: bool = False) -> subprocess.CompletedPro
 
 
 def blobs(repo: Path, ref: str, folder: str, errata: str, results_prefix: str) -> dict[str, str]:
-    """Path to blob id for every frozen file under the folder at a commit."""
+    """Path to "file mode and blob id" for every frozen file under the folder at a commit. The mode
+    is kept so that making a file executable counts as a change."""
     listing = git(repo, "ls-tree", "-r", "--full-tree", ref, "--", folder).stdout
     result = {}
     for line in listing.splitlines():
         meta, path = line.split("\t", 1)
         if path != errata and not path.startswith(results_prefix):
-            result[path] = meta.split()[2]
+            result[path] = " ".join((meta.split()[0], meta.split()[2]))
     return result
 
 
@@ -38,9 +39,19 @@ def uncommitted(repo: Path, folder: str, errata: str, results_prefix: str) -> li
     """Every frozen file whose working copy differs from HEAD, or that is new and not committed.
 
     The guards compare HEAD with the tag, so without this a local run passes on an edit that has
-    not been committed yet. In CI the checkout is clean and this finds nothing."""
-    listing = git(repo, "status", "--porcelain", "--untracked-files=all", "--", folder).stdout
+    not been committed yet. In CI the checkout is clean and this finds nothing. The errata file may
+    grow but not change, so an uncommitted edit to its existing lines is reported too."""
+    status = git(repo, "status", "--porcelain", "--untracked-files=all", "--", folder)
+    if status.returncode != 0:
+        return [f"git status failed, so uncommitted edits cannot be ruled out: {status.stderr}"]
+    listing = status.stdout
     problems = []
+    working = repo / errata
+    if working.is_file():
+        on_disk = working.read_bytes().replace(b"\r\n", b"\n")
+        committed = show_errata(repo, "HEAD", errata).replace(b"\r\n", b"\n")
+        if not on_disk.startswith(committed):
+            problems.append(f"{errata} has an uncommitted edit to lines already committed.")
     for line in listing.splitlines():
         path = line[3:].split(" -> ")[-1].strip('"')
         if path != errata and not path.startswith(results_prefix):

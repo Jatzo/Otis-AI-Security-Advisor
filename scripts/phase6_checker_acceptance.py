@@ -60,16 +60,24 @@ def git(*args: str) -> str:
     ).stdout.strip()  # fmt: skip
 
 
-def moved_files(paths: tuple[str, ...]) -> str:
-    """What git reports as changed among these paths. A git failure stops the run: it must not
-    read as no change."""
-    done = subprocess.run(  # noqa: S603
-        ["git", "status", "--porcelain", "--", *paths],  # noqa: S607
-        cwd=ROOT, capture_output=True, text=True, check=False,
-    )  # fmt: skip
-    if done.returncode != 0:
-        raise SystemExit("git status failed, so the checked files are unconfirmed: " + done.stderr)
-    return done.stdout.strip()
+def moved_files(paths: tuple[str, ...], since: str | None = None) -> str:
+    """What git reports as changed among these paths: an uncommitted edit, and with `since` also
+    any change committed after that commit. A git failure stops the run: it must not read as no
+    change."""
+    found = []
+    commands = [["git", "status", "--porcelain", "--", *paths]]
+    if since:
+        commands.append(["git", "diff", "--name-only", since, "--", *paths])
+    for command in commands:
+        done = subprocess.run(  # noqa: S603
+            command, cwd=ROOT, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+        if done.returncode != 0:
+            raise SystemExit(
+                f"git {command[1]} failed, so the checked files are unconfirmed: " + done.stderr
+            )
+        found.append(done.stdout.strip())
+    return "\n".join(part for part in found if part)
 
 
 def key(*parts) -> str:
@@ -196,8 +204,8 @@ def command_accept() -> int:
         for k in pairs if before["pairs"].get(k) != pairs[k]
     }  # fmt: skip
 
-    # The committed checked files must not have moved.
-    moved = moved_files(COMMITTED_CHECKED)
+    # The committed checked files must not have moved, committed or not, since the baseline.
+    moved = moved_files(COMMITTED_CHECKED, since=before["commit"])
     report["committed_checked_files_unchanged"] = not moved
     if moved:
         report["problems"].append("a committed checked file has changed")

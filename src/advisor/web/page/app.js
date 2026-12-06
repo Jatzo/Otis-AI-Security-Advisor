@@ -60,8 +60,14 @@
   if (!form) return;
   var box = document.getElementById("question");
   var out = document.getElementById("answer");
+  var button = form.querySelector("button");
+  var waiting = false;
   form.addEventListener("submit", function (event) {
     event.preventDefault();
+    // One question at a time: each one is a paid call, and a late answer must not replace a newer one.
+    if (waiting) return;
+    waiting = true;
+    button.disabled = true;
     fetch("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -71,6 +77,10 @@
       .then(function (data) { render(out, data); })
       .catch(function () {
         render(out, { state: "error", explanation: "Otis could not be reached. Try again in a moment." });
+      })
+      .then(function () {
+        waiting = false;
+        button.disabled = false;
       });
   });
 })();

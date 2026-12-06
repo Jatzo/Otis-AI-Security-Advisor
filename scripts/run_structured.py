@@ -66,7 +66,12 @@ def main() -> int:
             return 1
     runner.guard_freeze()
     lookups = Lookups(store.open_readonly(STORE))
-    proof = {"commit": runner.git("rev-parse", "HEAD"), "dirty": False, "hashes": {}}
+    # No prompt is used, so there are no prompt hashes. The tree is checked as the model runs are.
+    proof = {
+        "commit": runner.git("rev-parse", "HEAD"),
+        "dirty": bool(runner.git("status", "--porcelain", "--", *runner.CODE)),
+        "hashes": {},
+    }
     lines, declined = [], 0
     for question in questions:
         started = time.monotonic()

@@ -16,6 +16,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from advisor import store
 from advisor.ingest import raw
 from advisor.ingest.kev import CATALOGUE_ID
 
@@ -115,7 +116,7 @@ def write_sample(raw_root: Path, db_path: Path, sample_root: Path, snapshot_id: 
     itself deletes the old folder and then renames the new one, so a failure inside it (a locked
     file on Windows) can leave no sample, or a part-deleted one, until the next run builds it
     again."""
-    with closing(sqlite3.connect(db_path)) as db:
+    with closing(store.open_readonly(db_path)) as db:
         chosen = choose(db)
     advisory_ids = sorted({checked(record_id) for record_id in chosen.values()})
     staging = sample_root.with_name(sample_root.name + ".new")

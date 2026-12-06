@@ -1,6 +1,7 @@
 """Counts and disagreement statistics over the store, written to docs/data-report.md.
 
-Everything is counted over the 18 corpus packages. An OSV advisory can also list packages
+The advisory and record counts are over the 18 corpus packages, and the CISA KEV line counts the
+whole catalogue. An OSV advisory can also list packages
 in other ecosystems (RubyGems, Go and so on); those ranges are in the store but are left
 out of every figure here, and their number is reported so the omission is visible.
 

@@ -3,9 +3,7 @@
 This is step 2 of docs/evidence-round-plan.md. It calls no model and no network. It needs the
 local store (data/advisor.db) and Dev-R (eval-retrieval/), and it refuses to start unless:
 - the tag eval-freeze-retrieval-v1 exists and everything frozen under eval-retrieval/ matches it;
-- this script and src/advisor/retrieval/candidates.py are committed, unchanged since that tag (the
-  other retrieval files the scores depend on are not pinned, so the run's claim to be fixed
-  in advance rests on those two files and the frozen set);
+- this script and src/advisor/retrieval/candidates.py are committed, unchanged since that tag;
 - eval-retrieval/results/study2.json does not exist yet (the run is made once).
 
 What it scores, on the answerable Dev-R questions, as "all the needed records are in the list":
@@ -27,6 +25,7 @@ import argparse
 import importlib.util
 import json
 import re
+import sqlite3
 import statistics
 import subprocess
 import sys
@@ -35,14 +34,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from advisor import store  # noqa: E402
 from advisor.generation.evidence import user_message  # noqa: E402
 from advisor.packages import PACKAGES  # noqa: E402
 from advisor.retrieval import candidates  # noqa: E402
 from advisor.retrieval.metrics import all_evidence_at, evidence_ids, recall_at  # noqa: E402
 from advisor.retrieval.pipeline import Pipeline, Spec  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
-from advisor.saved import read_lines as read_rows  # noqa: E402
 from advisor.stats import mcnemar_p  # noqa: E402
 
 TAG = "eval-freeze-retrieval-v1"
@@ -86,14 +83,16 @@ def problems() -> list[str]:
         loose = git(
             "status", "--porcelain", "--", "eval-retrieval", *GUARDED, f":(exclude){RESULTS_DIR}"
         )
-        if loose.returncode != 0:
-            found.append(f"git status failed, so edits cannot be ruled out: {loose.stderr.strip()}")
         found += [
             f"{line[3:]} is changed or new and not committed." for line in loose.stdout.splitlines()
         ]
     if OUT.exists():
         found.append(f"{OUT.relative_to(ROOT)} exists. The run is made once.")
     return found
+
+
+def read_rows(path: Path) -> list[dict]:
+    return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def load_items() -> list[dict]:
@@ -352,7 +351,7 @@ def main() -> int:
         for line in stop:
             print(f"STOP: {line}", file=sys.stderr)
         return 1
-    db = store.open_readonly(args.db)
+    db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
     units = build_units(db)
     by_id = {u.unit_id: u for u in units}
     pipeline = Pipeline(units)

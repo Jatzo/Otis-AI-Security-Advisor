@@ -107,9 +107,12 @@ def open_readonly(path: Path | str) -> sqlite3.Connection:
 
 
 def build(raw_root: Path, db_path: Path) -> dict[str, int]:
-    """Rebuild the store from scratch and return row counts per table."""
-    db_path.unlink(missing_ok=True)
-    db = sqlite3.connect(db_path)
+    """Rebuild the store from scratch and return row counts per table. The new store is built
+    beside the old one and put in its place only when it is whole, so a failure part-way (a bad
+    record) leaves the previous store as it was."""
+    building = db_path.with_name(db_path.name + ".new")
+    building.unlink(missing_ok=True)
+    db = sqlite3.connect(building)
     try:
         db.executescript(SCHEMA)
         db.executemany("INSERT INTO corpus_packages VALUES (?,?)", PACKAGES)
@@ -121,9 +124,14 @@ def build(raw_root: Path, db_path: Path) -> dict[str, int]:
         if kev_path.exists():
             load_kev(db, raw.read_record(kev_path))
         db.commit()
-        return {table: db.execute(query).fetchone()[0] for table, query in ROW_COUNTS.items()}
-    finally:
+        counts = {table: db.execute(query).fetchone()[0] for table, query in ROW_COUNTS.items()}
+    except BaseException:
         db.close()
+        building.unlink(missing_ok=True)
+        raise
+    db.close()
+    building.replace(db_path)
+    return counts
 
 
 def load_ghsa(db: sqlite3.Connection, record: dict, sha256: str) -> None:

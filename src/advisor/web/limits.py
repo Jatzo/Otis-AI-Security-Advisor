@@ -5,6 +5,7 @@ changed. The rate limiter keeps its state in memory, so it is per process: a ser
 as one process, and the daily spend cap is the backstop if that ever changes.
 """
 
+import ipaddress
 import re
 import threading
 from collections import deque
@@ -106,12 +107,17 @@ class SpendCap:
 
 def question_problem(text: object, limits: Limits = DEFAULT) -> str | None:
     """Says what is wrong with a question, or None. The text is the visitor's own, so it is
-    judged by length and by control characters only."""
+    judged by length, by control characters and by whether it can be encoded as UTF-8 (JSON lets
+    through a lone surrogate such as "\\ud800", which the model client cannot send)."""
     if not isinstance(text, str) or not text.strip():
         return "Type a question about an advisory or a package."
     if len(text) > limits.question_chars:
         return f"Keep the question under {limits.question_chars} characters."
     if any(ord(c) < 32 and c not in "\n\t" for c in text):
+        return "The question has characters that cannot be read."
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
         return "The question has characters that cannot be read."
     return None
 
@@ -132,14 +138,29 @@ def on_topic(text: str) -> bool:
     return bool(ANY_ID.search(text)) or names_package(text)
 
 
+def rate_key(address: str) -> str:
+    """What the rate limit counts. An IPv6 visitor controls a whole /64, so the key is the /64, not
+    one address of it; an IPv4 address written in IPv6 form is the IPv4 address. Anything that is
+    not an address is used as written."""
+    try:
+        parsed = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(parsed, ipaddress.IPv6Address):
+        if parsed.ipv4_mapped:
+            return str(parsed.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    return str(parsed)
+
+
 def client_address(peer: str, forwarded_for: str | None, trusted_hops: int = 0) -> str:
     """The address to rate-limit. With no trusted proxy it is the connection's own address and the
     header is ignored, so a visitor cannot pick their own. Behind a proxy we run, trusted_hops is
     how many proxies add to the header, and the address is the entry the nearest one added,
     counted from the right, because the entries on the left are whatever the visitor sent."""
     if trusted_hops <= 0 or not forwarded_for:
-        return peer
+        return rate_key(peer)
     entries = [part.strip() for part in forwarded_for.split(",") if part.strip()]
     if len(entries) < trusted_hops:
-        return peer
-    return entries[-trusted_hops]
+        return rate_key(peer)
+    return rate_key(entries[-trusted_hops])

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from advisor.generation.reading import ANY_ID, normal_id, read_reply  # noqa: E402
-from advisor.saved import read_lines  # noqa: E402
+from advisor.saved import read_lines, write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 SEED = 20261102
@@ -83,7 +83,9 @@ def reader_view(text: str) -> str:
         parts.append(f"<li>Value: <b>{html.escape(answer['value'])}</b></li>")
     d = answer["disagreement"]
     if d["flagged"] or any(v is not None for v in d["values"].values()):
-        values = ", ".join(f"{k} {html.escape(str(v))}" for k, v in d["values"].items())
+        values = ", ".join(
+            f"{html.escape(str(k))} {html.escape(str(v))}" for k, v in d["values"].items()
+        )
         parts.append(
             f"<li>Sources differ: <b>{'yes' if d['flagged'] else 'no'}</b> ({values})</li>"
         )
@@ -159,9 +161,7 @@ def main() -> int:
         return 0
     sample = json.loads(path.read_text(encoding="utf-8"))
     sheet = RESULTS / f"spotcheck-sheet-{args.split}.html"
-    sheet.write_text(
-        build_sheet(args.split, sample, {q["id"]: q for q in questions}), encoding="utf-8"
-    )
+    write_result(sheet, build_sheet(args.split, sample, {q["id"]: q for q in questions}))
     print(f"Sheet written: {sheet.relative_to(ROOT)}")
     return 0
 

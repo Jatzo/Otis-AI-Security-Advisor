@@ -68,6 +68,8 @@ def declined(text: str) -> tuple[int, dict]:
 def handle(deps: Deps, peer: str, forwarded_for: str | None, body: bytes) -> tuple[int, dict]:
     """Returns the status and the data the page shows. Nothing in it comes from the model except
     through view(), and no error carries a trace or any text from the prompt."""
+    # The body is already in memory here. A server in front of this must stop reading at
+    # body_bytes + 1, or this check protects nothing.
     if len(body) > deps.limits.body_bytes:
         return message(413, TOO_BIG)
     try:

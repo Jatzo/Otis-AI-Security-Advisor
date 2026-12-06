@@ -7,7 +7,6 @@ for the ingest check, and is not part of the snapshot.
 
 import argparse
 import json
-import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -59,7 +58,7 @@ def main() -> None:
         result = sample.write_sample(RAW, DATA / "advisor.db", DATA / "sample", snapshot_id())
     else:
         snapshot = snapshot_id()  # hashes every raw file, so it is worked out once
-        with closing(sqlite3.connect(DATA / "advisor.db")) as db:
+        with closing(store.open_readonly(DATA / "advisor.db")) as db:
             text = report.render(db, snapshot)
         (DOCS / "data-report.md").write_text(text, encoding="utf-8", newline=raw.LF)
         result = {"written": "docs/data-report.md", "snapshot_id": snapshot}

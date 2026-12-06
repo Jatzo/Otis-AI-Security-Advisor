@@ -16,9 +16,14 @@ Usage:
 import argparse
 import json
 import random
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from advisor.saved import write_result  # noqa: E402
+
 OUT = ROOT / "docs" / "gold-review-sample.json"
 SEED = 20261116
 BY_TYPE = {"lookup": 4, "version": 6, "multihop": 5, "abstain": 3, "disagree": 8}
@@ -54,7 +59,7 @@ def main() -> int:
         "maven_rows": sum(r["ecosystem"] == "Maven" for r in sample),
         "disagree_rows": sum(r["type"] == "disagree" for r in sample),
     }
-    OUT.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_result(OUT, json.dumps(result, indent=1) + "\n")
     print(f"{len(sample)} rows: {result['maven_rows']} Maven, {result['disagree_rows']} disagree.")
     return 0
 

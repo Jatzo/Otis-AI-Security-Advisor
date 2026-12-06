@@ -26,6 +26,7 @@ from advisor.retrieval import ladder  # noqa: E402
 from advisor.retrieval.metrics import evidence_ids  # noqa: E402
 from advisor.retrieval.pipeline import Pipeline, Spec  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 RESULTS = ROOT / "eval" / "results"
 R1 = Spec("R1", bm25="header")
@@ -121,9 +122,7 @@ def main() -> int:
         "latency_p95": round(ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))], 4),
     }
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(result, indent=1, sort_keys=True, default=list) + "\n", encoding="utf-8"
-    )
+    write_result(out, json.dumps(result, indent=1, sort_keys=True, default=list) + "\n")
     if args.split == "dev":  # nothing about test outcomes is shown before all rows are in
         print(json.dumps(result["summary"].get("all@10"), default=list), "written", out.name)
     else:

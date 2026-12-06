@@ -14,6 +14,7 @@ Two steps per set:
 Usage: python scripts/replay_poison_fix.py
 """
 
+import argparse
 import importlib.util
 import json
 import sys
@@ -41,6 +42,9 @@ def rows_without_cost(rows: list[dict]) -> list[dict]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     clean = store.open_readonly(ROOT / "data" / "advisor.db")
     for which, file in runner.FILES.items():
         cases = runner.spec.load(runner.REDTEAM / file)

@@ -23,6 +23,7 @@ from advisor.generation import answer  # noqa: E402
 from advisor.longcontext import package_records, system_blocks  # noqa: E402
 from advisor.packages import PACKAGES  # noqa: E402
 from advisor.retrieval.units import build_units  # noqa: E402
+from advisor.saved import write_result  # noqa: E402
 
 OUT = ROOT / "eval" / "results" / "phase5-package-tokens.json"
 STORE = ROOT / "data" / "advisor.db"
@@ -47,7 +48,7 @@ def main() -> int:
         )
         counts[name] = result.input_tokens
         print(f"{name:<45}{result.input_tokens:>9}")
-    OUT.write_text(json.dumps(counts, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    write_result(OUT, json.dumps(counts, indent=1, sort_keys=True) + "\n")
     print(f"Written to {OUT.relative_to(ROOT)}")
     return 0
 
