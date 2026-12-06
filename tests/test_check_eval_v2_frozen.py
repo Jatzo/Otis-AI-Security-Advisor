@@ -1,11 +1,11 @@
 """The Test v2 freeze guard, run against small throwaway git repositories. No network."""
 
 import importlib.util
-import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from git_repo import commit, git, write
 
 spec = importlib.util.spec_from_file_location(
     "check_eval_v2_frozen", Path("scripts/check_eval_v2_frozen.py")
@@ -13,26 +13,6 @@ spec = importlib.util.spec_from_file_location(
 guard = importlib.util.module_from_spec(spec)
 sys.modules["check_eval_v2_frozen"] = guard
 spec.loader.exec_module(guard)
-
-
-def git(repo, *args):
-    done = subprocess.run(  # noqa: S603
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.test", "-c",  # noqa: S607
-         "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    return done.stdout
-
-
-def write(repo, name, text):
-    path = repo / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-
-
-def commit(repo, message="change"):
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", message)
 
 
 @pytest.fixture

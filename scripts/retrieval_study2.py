@@ -86,6 +86,8 @@ def problems() -> list[str]:
         loose = git(
             "status", "--porcelain", "--", "eval-retrieval", *GUARDED, f":(exclude){RESULTS_DIR}"
         )
+        if loose.returncode != 0:
+            found.append(f"git status failed, so edits cannot be ruled out: {loose.stderr.strip()}")
         found += [
             f"{line[3:]} is changed or new and not committed." for line in loose.stdout.splitlines()
         ]

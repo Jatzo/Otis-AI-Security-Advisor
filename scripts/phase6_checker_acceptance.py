@@ -60,6 +60,18 @@ def git(*args: str) -> str:
     ).stdout.strip()  # fmt: skip
 
 
+def moved_files(paths: tuple[str, ...]) -> str:
+    """What git reports as changed among these paths. A git failure stops the run: it must not
+    read as no change."""
+    done = subprocess.run(  # noqa: S603
+        ["git", "status", "--porcelain", "--", *paths],  # noqa: S607
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    if done.returncode != 0:
+        raise SystemExit("git status failed, so the checked files are unconfirmed: " + done.stderr)
+    return done.stdout.strip()
+
+
 def key(*parts) -> str:
     return "|".join(str(p) for p in parts)
 
@@ -185,7 +197,7 @@ def command_accept() -> int:
     }  # fmt: skip
 
     # The committed checked files must not have moved.
-    moved = git("status", "--porcelain", "--", *COMMITTED_CHECKED)
+    moved = moved_files(COMMITTED_CHECKED)
     report["committed_checked_files_unchanged"] = not moved
     if moved:
         report["problems"].append("a committed checked file has changed")

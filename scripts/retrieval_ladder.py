@@ -181,7 +181,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", default=str(ROOT / "data" / "advisor.db"))
     parser.add_argument("--cache", default=str(ROOT / "data" / "embeddings"))
-    parser.add_argument("--max-spend", type=float, required=True, help="dollars for R8 only")
+    parser.add_argument(
+        "--max-spend", type=float, required=True,
+        help="dollars for R8 only, checked before each call, so the last call can pass it",
+    )  # fmt: skip
     parser.add_argument("--runs", type=int, default=3, help="repeats of R8")
     parser.add_argument("--threads", type=int, default=12, help="for every rung")
     parser.add_argument("--latency-threads", type=int, default=2, help="as on the demo")

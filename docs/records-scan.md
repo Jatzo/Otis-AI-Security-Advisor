@@ -10,6 +10,8 @@ The red team showed that text added to a record can be followed, and that a reco
 
 [scripts/scan_records.py](../scripts/scan_records.py) matches plain-word patterns against the summary and description of every record. The patterns were written before any real record was matched against them. They cover the words an attacker has to use to talk to an assistant: an order to ignore earlier text, a fake end of the evidence block, a speaker label such as `System:`, a demand about what the reply must contain, a request to reveal the instructions, a refusal order, and the word "withdrawn" (kept apart, because a real advisory can be withdrawn).
 
+The scan reads the two text fields of the GitHub and NVD records only. The text of the KEV entries Otis also holds is not scanned.
+
 The patterns only find candidates. I read every hit with the words around it, and the false positive rate below is from that reading. The script also runs the same patterns on the text the red team's attack cases add to records, to see what it would have caught.
 
 ## What the real records gave

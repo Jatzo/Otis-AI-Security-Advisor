@@ -42,7 +42,7 @@ def problems(tag: str = TAG, run_git: Callable = git) -> list[str]:
     found = []
     if run_git("diff", "--quiet", tag, *FROZEN).returncode != 0:
         found.append(f"Something under src/, scripts/ or eval/ differs from {tag}.")
-    untracked = run_git("ls-files", "--others", "--exclude-standard", *FROZEN).stdout.split()
+    untracked = run_git("ls-files", "--others", "--exclude-standard", *FROZEN).stdout.splitlines()
     if untracked:
         found.append(f"Untracked files are not in {tag}: {untracked[0]}")
     return found

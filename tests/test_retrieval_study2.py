@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from git_repo import git, write
 
 spec = importlib.util.spec_from_file_location(
     "retrieval_study2", Path("scripts/retrieval_study2.py")
@@ -132,21 +133,6 @@ def test_r10_is_held_to_its_own_control_as_well_as_to_r1_at_10():
     assert not harm["passes"]
 
 
-def git(repo, *args):
-    done = subprocess.run(  # noqa: S603
-        ["git", "-c", "user.name=t", "-c", "user.email=t@example.test", "-c",  # noqa: S607
-         "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "-C", str(repo), *args],
-        capture_output=True, text=True, check=True,
-    )  # fmt: skip
-    return done.stdout
-
-
-def write(repo, name, text):
-    path = repo / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8", newline="\n")
-
-
 @pytest.fixture
 def tagged(tmp_path, monkeypatch):
     git(tmp_path, "init", "-q", "-b", "main")
@@ -198,3 +184,16 @@ def test_the_run_refuses_to_run_twice_but_ignores_the_results_folder(tagged):
     write(tagged, "eval-retrieval/results/study2.json", "{}\n")
 
     assert any("exists" in line for line in study.problems())
+
+
+def test_the_run_refuses_when_git_status_itself_fails(tagged, monkeypatch):
+    real = study.git
+
+    def broken_status(*args):
+        if args[0] == "status":
+            return subprocess.CompletedProcess(args, 128, stdout="", stderr="fatal: boom")
+        return real(*args)
+
+    monkeypatch.setattr(study, "git", broken_status)
+
+    assert any("git status failed" in line for line in study.problems())

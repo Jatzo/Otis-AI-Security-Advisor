@@ -9,7 +9,8 @@ also compares the run with the first one.
 Usage (R is eval/results/generation-dev):
     python eval/score.py score --results R-raw.jsonl --split dev --out R-raw.scored.jsonl
     python eval/score.py score --results R-checked.jsonl --split dev --out R-checked.scored.jsonl
-    python scripts/analyse_generation.py
+    python scripts/analyse_generation.py            (dev, the default)
+    python scripts/analyse_generation.py --split test
 """
 
 import argparse
