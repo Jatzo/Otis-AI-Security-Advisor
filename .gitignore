@@ -18,6 +18,7 @@ data/raw/
 .coverage
 CLAUDE.md
 PLAN.md
+PROGRESS.md
 data/*.db
 data/*.log
 .hypothesis/

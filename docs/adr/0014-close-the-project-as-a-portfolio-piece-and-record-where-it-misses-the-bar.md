@@ -4,9 +4,9 @@
 - Date: 2026-11-05
 
 ## Context
-[PLAN.md](../../PLAN.md) sets a bar for the end of the project. Two things in it will not be met, and the repository has said "work in progress" about them for two days. The credit that would pay for the rest is spent.
+My working plan (`PLAN.md`, kept out of this repository along with the progress log, `PROGRESS.md`) sets a bar for the end of the project. Two things in it will not be met, and the repository has said "work in progress" about them for two days. The credit that would pay for the rest is spent.
 
-- **The bar asks for a deployed, clickable demo, "not only something runnable locally".** The deliverables ask for a deployed demo link, and the brief for a link to the live demo. The Phase 7 plan was superseded on 3 November 2026 ([demo-plan.md](../demo-plan.md)): a live page needs a server, a hosted space and money for the model, and Otis is a portfolio project and not a product.
+- **The bar asks for a deployed, clickable demo, "not only something runnable locally".** The deliverables ask for a deployed demo link, and the brief for a link to the live demo. The Phase 7 plan was superseded on 3 November 2026: a live page needs a server, a hosted space and money for the model, and Otis is a portfolio project and not a product.
 - **PROGRESS.md added a weekly drift job to Phase 8.** `PLAN.md` does not ask for one. It asks for one paragraph on a staleness strategy.
 - **About $0.74 of API credit is left.** The roadmap's remaining stages cost about $3.55 (retrieval on dev), about $7 (the clean run on Test v2) and about $9.5 (red team round 2).
 
@@ -34,7 +34,7 @@ Close the project here, and say where each part of the bar stands.
 - **Left open on purpose:** [ADR 0013](0013-move-the-default-system-tag-under-redteam-freeze-v3.md) is still proposed. Nothing runs against the model without credit, and a run can pass `--system-tag phase6-system-v1`.
 
 ## Alternatives not taken
-- **Deploy a live demo.** It needs credit, a hosted space, a secret and my accounts. The plan for it is kept in [demo-plan.md](../demo-plan.md) in case that changes.
+- **Deploy a live demo.** It needs credit, a hosted space, a secret and my accounts. The plan for it is in the Git history in case that changes.
 - **Leave the phases open.** The repository would keep reading as unfinished, and the missing parts are not coming without credit. A named list of limits is more honest than a banner that says "work in progress" indefinitely.
 - **Soften the wording of the bar in PLAN.md.** `PLAN.md` is the source of truth and is left as written. This ADR records where the project falls short of it, and I did not edit the bar to match.
 - **Fund Stage 2 first.** Scoring Test v2 would give the only fresh accuracy number. It costs about $7 and the credit is not there. If it arrives, that is the first step, from the tag `phase6-system-v1`.

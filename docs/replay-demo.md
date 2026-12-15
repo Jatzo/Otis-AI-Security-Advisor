@@ -1,6 +1,6 @@
 # Replay demo: saved answers on a static page
 
-This is a replay, published at https://jatzo.github.io/Otis-AI-Security-Advisor/demo/. No model is called, nothing is fetched and nothing you do on the page is sent anywhere. It replaces the live demo that [demo-plan.md](demo-plan.md) described, which needs money for the model and a server, and Otis is a portfolio project and not a product.
+This is a replay, published at https://jatzo.github.io/Otis-AI-Security-Advisor/demo/. No model is called, nothing is fetched and nothing you do on the page is sent anywhere. It replaces the live demo I first planned, which needs money for the model and a server, and Otis is a portfolio project and not a product.
 
 ## Run it
 
