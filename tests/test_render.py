@@ -97,6 +97,11 @@ def dump(page: Path, fragment: str, profile: Path) -> str:
         timeout=90,
         check=False,
     )
+    if not done.stdout.strip():
+        pytest.fail(
+            f"{browser} returned an empty page (exit {done.returncode}). Put another Chromium "
+            "browser first on PATH, or update this one."
+        )
     return done.stdout
 
 
