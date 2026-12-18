@@ -110,6 +110,9 @@ def test_scrub_also_replaces_basic_and_bearer_headers_and_unquoted_example_value
     assert scrub("authorization: basic dXNlcjpwYXNzd29yZA") == f"authorization: basic {removed}"
     assert scrub("Use Bearer token1234567890. Then") == f"Use Bearer {removed}. Then"
     assert scrub("Set password=hunter2hunter2.") == f"Set password={removed}."
+    assert (
+        scrub("token=" + "abcd1234-" + "efgh5678-ijkl") == f"token={removed}"
+    )  # hyphens inside a value
     assert scrub("secretKey=" + "abcd1234" + "efgh5678") == f"secretKey={removed}"
     # the decoded form and a bare copy of the encoded text go too, in the same text
     header = "Authorization: Basic dXNlcjpwYXNz\nDecoded: user:pass\nCopy: dXNlcjpwYXNz"
@@ -120,6 +123,8 @@ def test_scrub_also_replaces_basic_and_bearer_headers_and_unquoted_example_value
         "Basic Settings",  # does not decode to text at all
         "tokenizer=sentence-transformers",  # the name is a longer word
         "token = refresh_token_v2(x)",  # a call, not a value
+        "token = my-long-function2-name(x)",  # a call with hyphens: no part of it is a value
+        "secret=abcdef123456-789xyz.json",  # a file name: all of it stays, or all of it goes
         "send a Bearer token in the header",
         "Authorization: Bearer VALID_USER_TOKEN",  # a placeholder: no digit
         "password = configAuth.password",

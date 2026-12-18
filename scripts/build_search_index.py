@@ -90,9 +90,10 @@ REMOVED = "[example value removed]"
 KEYWORD = r"(?:api[_-]?key|secret|token|passw(?:or)?d)"
 AFTER_NAME = r"\w{0,40}[\"']?\s*[:=]\s*"  # bounded, so a long run of one name stays fast
 CREDENTIAL = re.compile(rf"({KEYWORD}{AFTER_NAME}[\"'])[^\"'\s]{{12,}}([\"'])", re.IGNORECASE)
-# A name that carries on in lower case (tokenizer) is another word; secretKey is not.
+# A name that carries on in lower case (tokenizer) is another word; secretKey is not. The value
+# run is possessive (+), so a value that fails the check after it is left whole, not cut short.
 UNQUOTED = re.compile(
-    rf"({KEYWORD}(?-i:(?![a-z])){AFTER_NAME})([A-Za-z0-9_+/=-]{{12,}})(?!\w|\.\w|[(\[])",
+    rf"({KEYWORD}(?-i:(?![a-z])){AFTER_NAME})([A-Za-z0-9_+/=-]{{12,}}+)(?!\w|\.\w|[(\[])",
     re.IGNORECASE,
 )
 BASIC = re.compile(r"\b(basic\s+)([A-Za-z0-9+/]{8,}={0,2})", re.IGNORECASE)
