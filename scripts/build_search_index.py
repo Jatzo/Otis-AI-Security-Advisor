@@ -15,7 +15,7 @@ It writes three files from the local store, with no model call and no key:
       is checked without the store. It carries a hash of the unit text, so a golden file that has
       drifted from corpus.json is caught
 
-Email addresses (with the rule the replay build uses) and quoted example credentials are replaced
+Email addresses (with the rule the replay build uses) and example credentials are replaced
 first, so the text published is the text indexed here. The words come from the real FTS5 index
 over that text, not from a copy of its rules. docs/live-search-plan.md says why.
 
@@ -24,6 +24,7 @@ Usage:
 """
 
 import argparse
+import base64
 import functools
 import hashlib
 import json
@@ -78,21 +79,52 @@ VOCAB = {
 
 # Example code in an advisory often sets a password or key to a sample value. The page has no use
 # for the value, and a secret scanner cannot tell it from a real one, so it is replaced. The name
-# and the quotes stay, so the line still reads as code.
-CREDENTIAL = re.compile(
-    r"((?:api[_-]?key|secret|token|passw(?:or)?d)\w*[\"']?\s*[:=]\s*[\"'])[^\"'\s]{12,}([\"'])",
+# and the quotes stay, so the line still reads as code. Four shapes are covered: a quoted value
+# after a name, an unquoted value after a name, a Basic header that decodes to a name and a
+# password (the encoded and the decoded text are both replaced wherever they appear in the same
+# text), and a Bearer token that has a digit in it. Anything shorter or plainer stays. Not
+# covered: a token with a dot in it after a name (a JWT), a password made of symbols, a value in
+# backticks, an all-lower-case `secretkey`, and a scheme such as `Token ghp_...`. None is in the
+# corpus now, and the corpus test would show one.
+REMOVED = "[example value removed]"
+KEYWORD = r"(?:api[_-]?key|secret|token|passw(?:or)?d)"
+AFTER_NAME = r"\w{0,40}[\"']?\s*[:=]\s*"  # bounded, so a long run of one name stays fast
+CREDENTIAL = re.compile(rf"({KEYWORD}{AFTER_NAME}[\"'])[^\"'\s]{{12,}}([\"'])", re.IGNORECASE)
+# A name that carries on in lower case (tokenizer) is another word; secretKey is not.
+UNQUOTED = re.compile(
+    rf"({KEYWORD}(?-i:(?![a-z])){AFTER_NAME})([A-Za-z0-9_+/=-]{{12,}})(?!\w|\.\w|[(\[])",
     re.IGNORECASE,
 )
+BASIC = re.compile(r"\b(basic\s+)([A-Za-z0-9+/]{8,}={0,2})", re.IGNORECASE)
+BEARER = re.compile(r"\b(bearer\s+)([A-Za-z0-9._~+/=-]{11,}[A-Za-z0-9_~+/=-])", re.IGNORECASE)
+# The value after a name is replaced only when it has a digit or starts like a key (sk- or pk-).
+LOOKS_REAL = re.compile(r"[0-9]|^[sp]k-")
+
+
+def _name_and_password(encoded: str) -> str | None:
+    """The text a Basic header carries (printable, with a colon), or None if this is not one."""
+    try:
+        padded = encoded + "=" * (-len(encoded) % 4)
+        decoded = base64.b64decode(padded, validate=True).decode("ascii")
+    except ValueError:  # bad padding, or bytes that are not ASCII
+        return None
+    return decoded if ":" in decoded and decoded.isprintable() else None
 
 
 def scrub(text: str) -> str:
-    """Email addresses and quoted example credentials replaced, as the page publishes the text."""
-    return CREDENTIAL.sub(r"\1[example value removed]\2", EMAIL.sub("[email removed]", text))
+    """Email addresses and example credentials replaced, as the page publishes the text."""
+    text = CREDENTIAL.sub(r"\1" + REMOVED + r"\2", EMAIL.sub("[email removed]", text))
+    text = UNQUOTED.sub(lambda m: m[1] + (REMOVED if LOOKS_REAL.search(m[2]) else m[2]), text)
+    for match in BASIC.finditer(text):
+        if decoded := _name_and_password(match[2]):
+            text = text.replace(decoded, REMOVED).replace(match[2], REMOVED)
+    return BEARER.sub(lambda m: m[1] + (REMOVED if re.search(r"[0-9]", m[2]) else m[2]), text)
 
 
 def published_docs(db: sqlite3.Connection) -> list[Doc]:
     """The documents as the page publishes them: the units, with email addresses replaced and with
-    example passwords and keys of 12 characters or more replaced. A shorter quoted value stays."""
+    example passwords, keys and tokens replaced (the comment above CREDENTIAL says which). A
+    value of 11 characters or fewer stays."""
     return [
         Doc(d.doc_id, d.unit_id, scrub(d.header), scrub(d.body))
         for d in whole_docs(build_units(db))

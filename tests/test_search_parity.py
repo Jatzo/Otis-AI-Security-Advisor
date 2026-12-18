@@ -80,9 +80,9 @@ def test_the_corpus_has_one_entry_per_shipped_unit_and_no_email_address():
         assert set(unit) == {"id", "source", "header", "body", "url"}
         assert unit["id"].startswith(unit["source"] + ":")
         assert unit["url"].startswith((GITHUB, NVD))
-        text = unit["header"] + unit["body"]
-        assert not build_search_index.EMAIL.search(text), unit["id"]
-        assert not build_search_index.CREDENTIAL.search(text), unit["id"]
+        for text in (unit["header"], unit["body"]):
+            assert not build_search_index.EMAIL.search(text), unit["id"]
+            assert build_search_index.scrub(text) == text, unit["id"]
 
 
 def test_scrub_replaces_emails_and_quoted_example_credentials_and_leaves_other_text_alone():
@@ -96,6 +96,36 @@ def test_scrub_replaces_emails_and_quoted_example_credentials_and_leaves_other_t
         'token = "short"',
         "reset the password for lodash@4.17.21 or spring-webmvc@5.2.20.RELEASE",
         "secret scanning is on by default",
+    ):
+        assert scrub(untouched) == untouched
+
+
+def test_scrub_also_replaces_basic_and_bearer_headers_and_unquoted_example_values():
+    scrub = build_search_index.scrub
+    removed = "[example value removed]"
+    assert scrub("Authorization: Basic dXNlcjpwYXNz") == f"Authorization: Basic {removed}"
+    assert scrub("Authorization: Bearer sk-test-1234567890") == f"Authorization: Bearer {removed}"
+    assert scrub("apiKey: sk-secret-internal-key") == f"apiKey: {removed}"
+    assert scrub("XSRF-TOKEN=secret-csrf-token-abc123") == f"XSRF-TOKEN={removed}"
+    assert scrub("authorization: basic dXNlcjpwYXNzd29yZA") == f"authorization: basic {removed}"
+    assert scrub("Use Bearer token1234567890. Then") == f"Use Bearer {removed}. Then"
+    assert scrub("Set password=hunter2hunter2.") == f"Set password={removed}."
+    assert scrub("secretKey=" + "abcd1234" + "efgh5678") == f"secretKey={removed}"
+    # the decoded form and a bare copy of the encoded text go too, in the same text
+    header = "Authorization: Basic dXNlcjpwYXNz\nDecoded: user:pass\nCopy: dXNlcjpwYXNz"
+    assert scrub(header) == (f"Authorization: Basic {removed}\nDecoded: {removed}\nCopy: {removed}")
+    for untouched in (
+        "Basic authentication sends the name and password in every request",
+        "Basic Zm9vYmFy",  # decodes to "foobar": no colon, so not a name and a password
+        "Basic Settings",  # does not decode to text at all
+        "tokenizer=sentence-transformers",  # the name is a longer word
+        "token = refresh_token_v2(x)",  # a call, not a value
+        "send a Bearer token in the header",
+        "Authorization: Bearer VALID_USER_TOKEN",  # a placeholder: no digit
+        "password = configAuth.password",
+        "token: this.auth?.password",
+        "password = confirmPassword",
+        "authorization: req.headers.authorization",
     ):
         assert scrub(untouched) == untouched
 
