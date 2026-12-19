@@ -54,6 +54,8 @@
       hash: window.location.hash,
       query: input ? input.value : null,
       status: (document.getElementById("search-status") || {}).textContent || "",
+      records: (document.getElementById("search-data") || {}).value || "",
+      stamp: (document.getElementById("search-snapshot") || {}).textContent || "",
       ids: texts("#search-results ol > li .record-top a"),
       needed: texts("#search-results ol > li .badge"),
       missing: texts("#search-results .missing a"),
@@ -75,6 +77,10 @@
     } else if (item.set !== undefined) {
       input.value = item.set;
       input.dispatchEvent(new Event("input", { bubbles: true }));
+    } else if (item.choose !== undefined) {
+      var picker = document.getElementById("search-data");
+      picker.value = item.choose;
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
     } else if (item.hash !== undefined) {
       window.location.hash = item.hash;
     } else if (item.click !== undefined) {

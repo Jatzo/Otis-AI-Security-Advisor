@@ -12,8 +12,8 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: ["--maxkb=1024"]
-        # The live search ships the corpus text (about 1.8 MB), built by
+        # The live search ships the corpus text of each snapshot (about 2 MB each), built by
         # scripts/build_search_index.py. The cap stays at 1 MB for every other file.
-        exclude: ^docs/demo/corpus\.json$
+        exclude: ^docs/demo/corpus(-\d{4}-\d{2}-\d{2})?\.json$
       - id: end-of-file-fixer
       - id: trailing-whitespace

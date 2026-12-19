@@ -21,6 +21,13 @@ over that text, not from a copy of its rules. docs/live-search-plan.md says why.
 
 Usage:
     python scripts/build_search_index.py
+    python scripts/build_search_index.py --snapshot 2026-12-19
+
+With no --snapshot it rebuilds the files for the pinned snapshot, the ones the replay page and its
+saved answers use. With one, it reads that snapshot's store and writes that snapshot's own files
+(corpus-DATE.json and the two fixtures with the same suffix), and the pinned files are left alone
+unless the snapshot named is the pinned one itself. A corpus must keep the name corpus-DATE.json,
+the shape the page will fetch.
 """
 
 import argparse
@@ -41,7 +48,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_replay import EMAIL  # noqa: E402
 
-from advisor import store  # noqa: E402
+from advisor import snapshots, store  # noqa: E402
 from advisor.generation.facts import FOLDED_NAMES, PLAIN_NAMES  # noqa: E402
 from advisor.generation.reading import normal_id  # noqa: E402
 from advisor.retrieval.bm25 import IDS, Bm25Index, match_expression  # noqa: E402
@@ -402,13 +409,40 @@ def golden_file(docs: list[Doc], queries: list[dict], hash_of_text: str) -> str:
     return json.dumps(data, ensure_ascii=True, separators=(",", ":")) + "\n"
 
 
+def paths_for(name: str | None) -> dict[str, Path]:
+    """The store to read and the three files to write. No name means the pinned snapshot. A named
+    snapshot's fixtures carry the suffix its corpus file has (corpus-DATE.json), so two snapshots
+    never share a file."""
+    if name is None:
+        return {
+            "db": ROOT / "data" / "advisor.db",
+            "corpus": CORPUS,
+            "tokens": TOKENS,
+            "golden": GOLDEN,
+        }
+    found = snapshots.find(name, ROOT)
+    suffix = found.corpus.stem.removeprefix("corpus")
+    return {
+        "db": found.store,
+        "corpus": found.corpus,
+        "tokens": TOKENS.with_name(f"search-tokens{suffix}.json"),
+        "golden": GOLDEN.with_name(f"search-golden{suffix}.json"),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--db", default=str(ROOT / "data" / "advisor.db"))
-    parser.add_argument("--corpus", default=str(CORPUS))
-    parser.add_argument("--tokens", default=str(TOKENS))
-    parser.add_argument("--golden", default=str(GOLDEN))
+    parser.add_argument("--snapshot", help="a date or ID from data/snapshots.json")
+    for flag in ("db", "corpus", "tokens", "golden"):
+        parser.add_argument(f"--{flag}", help="overrides the path the snapshot gives")
     args = parser.parse_args()
+    try:
+        chosen = paths_for(args.snapshot)
+    except snapshots.SnapshotError as error:
+        parser.error(str(error))
+    for flag in chosen:
+        if getattr(args, flag) is None:
+            setattr(args, flag, str(chosen[flag]))
     db = store.open_readonly(args.db)
     docs = published_docs(db)
     alphabet = id_alphabet()

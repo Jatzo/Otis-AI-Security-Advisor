@@ -11,9 +11,13 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..", "..");
 const { tokenize } = require(path.join(root, "docs", "demo", "search-core.js"));
-const corpus = JSON.parse(fs.readFileSync(path.join(root, "docs", "demo", "corpus.json"), "utf8"));
+// OTIS_SNAPSHOT names a date from data/snapshots.json: that snapshot's own files are used.
+const suffix = process.env.OTIS_SNAPSHOT ? "-" + process.env.OTIS_SNAPSHOT : "";
+const corpus = JSON.parse(
+  fs.readFileSync(path.join(root, "docs", "demo", `corpus${suffix}.json`), "utf8")
+);
 const expected = JSON.parse(
-  fs.readFileSync(path.join(root, "tests", "fixtures", "search-tokens.json"), "utf8")
+  fs.readFileSync(path.join(root, "tests", "fixtures", `search-tokens${suffix}.json`), "utf8")
 );
 
 test("the corpus and the token fixture list the same units", () => {

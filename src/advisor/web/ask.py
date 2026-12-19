@@ -51,6 +51,7 @@ class Deps:
     limiter: RateLimiter | None = None
     spend: SpendCap | None = None
     trusted_hops: int = 0
+    snapshot: str = ""  # which data the answers come from, shown with each answer when known
 
     def __post_init__(self) -> None:
         self.limiter = self.limiter or RateLimiter(self.limits)
@@ -114,4 +115,7 @@ def handle(deps: Deps, peer: str, forwarded_for: str | None, body: bytes) -> tup
         if line.get("stop_reason") == "refusal":
             return declined(REFUSED)
         return message(502, TOO_LONG if line.get("stop_reason") == "max_tokens" else FAILED)
-    return 200, view(done.checked.text)
+    page = view(done.checked.text)
+    if deps.snapshot:
+        page = {**page, "snapshot": deps.snapshot}
+    return 200, page

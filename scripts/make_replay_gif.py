@@ -36,9 +36,11 @@ FPS, OUT_WIDTH, COLOURS = 12.5, 760, 48
 # How far down the page to scroll so the three result cards, the list of records, the search box
 # and the end of the search results sit in the window. The search section sits above the question
 # panel, so these were measured again when it was added (tests/test_replay_gif.py holds them to the
-# real page): the panel moved down by 364 px.
+# real page): the panel moved down by 364 px. The records picker adds a row above the search box,
+# which puts the end of the results 51 px lower. A recording starts the picker on the saved
+# answers' records.
 CARDS, RECORDS = 694, 1364
-SEARCH, LIST_END = 380, 1250
+SEARCH, LIST_END = 380, 1310
 # A question the Phase 6 checker lets through, one it still refuses, one the model declined, and
 # then the live search for a dev question. A key is a question ID, or "search:" and the ID of the
 # dev question whose text is searched. Each scene is (key, waypoints), and a waypoint is (seconds,
@@ -85,8 +87,24 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def serve() -> http.server.ThreadingHTTPServer:
-    handler = functools.partial(Quiet, directory=str(DEMO))
+def start_on_saved_records(page: str) -> str:
+    """The page with its records picker on the records the saved answers were made on, so a search
+    scene shows what the saved answer beside it was made from and not the latest records."""
+    latest, saved = " selected>", '<option value="corpus.json"'
+    if latest not in page or saved not in page:
+        raise SystemExit("The records picker is not in index.html as this script expects.")
+    return page.replace(latest, ">", 1).replace(saved, saved + " selected", 1)
+
+
+def prepare_site(folder: Path) -> None:
+    """A copy of the page to record, so the real one is not changed."""
+    shutil.copytree(DEMO, folder, dirs_exist_ok=True)
+    page = folder / "index.html"
+    page.write_text(start_on_saved_records(page.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def serve(folder: Path) -> http.server.ThreadingHTTPServer:
+    handler = functools.partial(Quiet, directory=str(folder))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
@@ -126,7 +144,9 @@ def main() -> int:
     ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     exe = browser()
     saved = json.loads((DEMO / "data.json").read_text(encoding="utf-8"))
-    server = serve()
+    site = tempfile.TemporaryDirectory()
+    prepare_site(Path(site.name))
+    server = serve(Path(site.name))
     port = server.server_address[1]
     try:
         with tempfile.TemporaryDirectory() as folder:
@@ -163,6 +183,7 @@ def main() -> int:
                 raise SystemExit("ffmpeg failed:\n" + done.stderr)
     finally:
         server.shutdown()
+        site.cleanup()
     print(f"Wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB).")
     return 0
 

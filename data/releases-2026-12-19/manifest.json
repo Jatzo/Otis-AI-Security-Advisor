@@ -1,0 +1,77 @@
+{
+ "fetched": "2026-12-19",
+ "files": {
+  "Maven/org.apache.logging.log4j__log4j-core.json": {
+   "sha256": "6239332cc58253ef39038e5ae18b0da5b480ec8d0b69d4e29bd8ada5c680a860",
+   "versions": 79
+  },
+  "Maven/org.apache.struts__struts2-core.json": {
+   "sha256": "55534fba832fa9e94b09f43257beedefd4054639d2f6bafd3c791fe19b81faf2",
+   "versions": 115
+  },
+  "Maven/org.springframework__spring-webmvc.json": {
+   "sha256": "2f052927b16312684bd127f6fa9c6b3640cd36e7a8dcd1be85b7cd143b776887",
+   "versions": 342
+  },
+  "PyPI/aiohttp.json": {
+   "sha256": "78ddc543293e29b6844931e05d74deb95a3849acc70405ad11ee23a3da0b36ed",
+   "versions": 314
+  },
+  "PyPI/cryptography.json": {
+   "sha256": "e9ae322e68a4479fd7c3f3582ba80717e4b0c753d33f40d122955d783f92d98c",
+   "versions": 162
+  },
+  "PyPI/django.json": {
+   "sha256": "893792236ff026c9a8eeea590116672106b16c1c2578f874de5862e0c6140954",
+   "versions": 444
+  },
+  "PyPI/flask.json": {
+   "sha256": "51dbbfd8be004979361dc4fdf8e0bd206505f00f406510056654f3c75145c995",
+   "versions": 64
+  },
+  "PyPI/jinja2.json": {
+   "sha256": "87c4c3b513e67d7350c120db74e096d2e355dd4376995e9c6a09a433afc223c9",
+   "versions": 52
+  },
+  "PyPI/pillow.json": {
+   "sha256": "a57e4ad3925982345526c73f495b1707f4db53fcf3220d56b568c25dd8e67bc3",
+   "versions": 108
+  },
+  "PyPI/pyyaml.json": {
+   "sha256": "6fea82e678b637c10e03e848e46e9ae5196cd2a2fa7067ea8f153050dcc0db44",
+   "versions": 33
+  },
+  "PyPI/requests.json": {
+   "sha256": "a8a8f58daeeeeedd6be0ca405f4b1d3c55fbd868c0942c2ec24245d646c59123",
+   "versions": 160
+  },
+  "PyPI/urllib3.json": {
+   "sha256": "59597bf02396a04ce6cdf62f4d1e2c15933bef52aa8ea4eca736f2c588fe1023",
+   "versions": 106
+  },
+  "npm/axios.json": {
+   "sha256": "72a0ac9410ad63c5936d8ba71b01d04c9b0a3f65428ab33a0c1a292d261966bc",
+   "versions": 150
+  },
+  "npm/express.json": {
+   "sha256": "b18c8c4ec9ce34502990f67acff0a07851dfb9def1b588543346e54021f65a5a",
+   "versions": 290
+  },
+  "npm/jsonwebtoken.json": {
+   "sha256": "9886ce55b8d815edbc7a9f9d079665db8e1a76b344e4599b4c161d5077e8292a",
+   "versions": 82
+  },
+  "npm/lodash.json": {
+   "sha256": "8dc1b74472fea152593a6b09fe4865f4da00428fb16749b6fb547a61f84450d7",
+   "versions": 117
+  },
+  "npm/minimist.json": {
+   "sha256": "f29d7dce6bf0704c9c092ae3366c07b9abcee13032807ff3f21c6e307918315e",
+   "versions": 31
+  },
+  "npm/ws.json": {
+   "sha256": "0f6642cddb84e585ecf4760602514ad75f8cfdb1f3cfe2482a13666479187f4d",
+   "versions": 205
+  }
+ }
+}

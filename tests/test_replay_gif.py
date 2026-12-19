@@ -127,3 +127,14 @@ def test_the_search_scene_shows_a_finished_search_and_ends_on_the_note_below_it(
     # The whole first result is in view at the hold, and the note under the list at the end.
     assert hold <= tops["items"][0] <= hold + VIEW - 250, tops
     assert last <= tops["note"] <= last + VIEW - 60, tops
+
+
+def test_the_recording_starts_on_the_records_the_saved_answers_were_made_on():
+    page = (ROOT / "docs" / "demo" / "index.html").read_text(encoding="utf-8")
+
+    started = make_replay_gif.start_on_saved_records(page)
+
+    assert re.findall(r'<option value="([^"]+)"[^>]*selected', started) == ["corpus.json"]
+    assert started.count("<option") == page.count("<option")
+    with pytest.raises(SystemExit, match="picker"):
+        make_replay_gif.start_on_saved_records("<html></html>")

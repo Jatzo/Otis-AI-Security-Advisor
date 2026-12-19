@@ -189,9 +189,11 @@ def test_the_page_scripts_never_set_html_or_reach_for_the_network_except_their_o
                        "new Function", "srcdoc", ".style", "setAttribute", "XMLHttpRequest",
                        "WebSocket", "localStorage", "sendBeacon"):  # fmt: skip
             assert banned not in source, banned
-    # The live search adds one fetch, for the corpus. Any other is a new way out of the page.
+    # The live search adds one fetch, for the records the picker names. Any other is a new way out
+    # of the page, so the name is checked against a fixed shape before it is fetched.
     assert app.count("fetch(") == 2
-    assert 'fetch("data.json")' in app and 'fetch("corpus.json")' in app
+    assert 'fetch("data.json")' in app and "fetch(file)" in app
+    assert "CORPUS_FILE.test(picker.value)" in app
     assert "fetch(" not in search
 
 

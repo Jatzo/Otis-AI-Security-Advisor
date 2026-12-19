@@ -11,6 +11,10 @@
   var SHOWN = 10;
   var EXCERPT = 240;
   var SEARCH_HASH = "#search=";
+  // The records the saved answers were made on, and the only ones a saved question's own search may
+  // use. The picker holds one file name per snapshot, and a name is only fetched if it has this shape.
+  var SAVED_CORPUS = "corpus.json";
+  var CORPUS_FILE = /^corpus(-\d{4}-\d{2}-\d{2})?\.json$/;
   var OFF_TOPIC = "This search covers 18 open-source packages and advisory or CVE IDs. " +
     "Name one of them, for example django 3.0.4.";
   var LOAD_FAILED = "The records could not be loaded. Serve this folder with " +
@@ -370,34 +374,49 @@
     var status = document.getElementById("search-status");
     var out = document.getElementById("search-results");
     if (!input || !status || !out) return null;
+    var picker = document.getElementById("search-data");
+    var stamp = document.getElementById("search-snapshot");
     var devQuestions = new Map();
-    var index = null;
-    var loading = null;
+    var indexes = new Map();
+    var loadings = new Map();
     var ticket = 0;
     var shown = null;
 
-    function load() {
-      if (index) return Promise.resolve(index);
-      if (!loading) {
-        loading = fetch("corpus.json")
+    // The records file the picker names. Anything that is not a corpus file name falls back to the
+    // saved answers' records, so the page never fetches a name it was not given.
+    function chosenFile() {
+      return picker && CORPUS_FILE.test(picker.value) ? picker.value : SAVED_CORPUS;
+    }
+
+    function chosenLabel() {
+      var option = picker && picker.options[picker.selectedIndex];
+      return (option && option.getAttribute("data-snapshot")) || "";
+    }
+
+    function load(file) {
+      if (indexes.has(file)) return Promise.resolve(indexes.get(file));
+      if (!loadings.has(file)) {
+        loadings.set(file, fetch(file)
           .then(function (response) { return response.json(); })
           .then(function (corpus) {
             var units = new Map();
             corpus.units.forEach(function (unit) { units.set(unit.id, unit); });
-            index = { search: window.OtisSearch.createSearch(corpus), units: units, total: corpus.units.length };
-            return index;
+            var found = { search: window.OtisSearch.createSearch(corpus), units: units, total: corpus.units.length };
+            indexes.set(file, found);
+            return found;
           })
           .catch(function (error) {
-            loading = null;
+            loadings.delete(file);
             throw error;
-          });
+          }));
       }
-      return loading;
+      return loadings.get(file);
     }
 
     function run(query) {
       var mine = ++ticket;
       out.replaceChildren();
+      if (stamp) stamp.textContent = "";
       if (!window.OtisSearch) {
         status.textContent = NO_SEARCH;
         return;
@@ -415,7 +434,9 @@
       }
       writeHash(query);
       status.textContent = "Loading the records.";
-      load().then(function (found) {
+      var label = chosenLabel();
+      var file = chosenFile();
+      load(file).then(function (found) {
         if (mine !== ticket) return;
         if (!found.search.onTopic(query)) {
           status.textContent = OFF_TOPIC;
@@ -432,8 +453,11 @@
         if (entries.some(function (entry) { return entry.score < PRINTS_AS_ZERO; })) {
           status.textContent += ZERO_NOTE;
         }
-        var dev = devQuestions.get(query.trim());
+        // The gold records belong to the records the saved answers were made on, so a dev
+        // question is only marked against them.
+        var dev = file === SAVED_CORPUS ? devQuestions.get(query.trim()) : undefined;
         renderResults(out, entries, dev ? dev.evidence : null, dev ? dev.type === "abstain" : false);
+        if (stamp && label) stamp.textContent = "Records as of " + label + ".";
       }, function () {
         if (mine === ticket) status.textContent = LOAD_FAILED;
       }).catch(function () {
@@ -448,6 +472,15 @@
       shown = questionId;
     }
 
+    // A saved question's own search must use the records it was answered from, whatever the
+    // picker showed before.
+    function useSavedRecords() {
+      if (!picker) return;
+      for (var i = 0; i < picker.options.length; i++) {
+        if (picker.options[i].value === SAVED_CORPUS) picker.selectedIndex = i;
+      }
+    }
+
     function setQuestions(questions) {
       devQuestions = new Map();
       questions.forEach(function (q) {
@@ -456,7 +489,11 @@
     }
 
     input.addEventListener("input", function () { run(input.value); });
-    return { input: input, run: run, setQuestions: setQuestions, setShown: setShown };
+    if (picker) picker.addEventListener("change", function () { run(input.value); });
+    return {
+      input: input, run: run, setQuestions: setQuestions, setShown: setShown,
+      useSavedRecords: useSavedRecords
+    };
   }
 
   window.OtisReplay = {
@@ -499,6 +536,7 @@
         if (searching.input.value !== "") searching.run(searching.input.value);
       }
       function searchWith(question) {
+        searching.useSavedRecords();
         searching.input.value = question.question;
         searching.run(question.question);
         document.getElementById("search").scrollIntoView({ block: "start" });

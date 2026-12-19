@@ -1,0 +1,26 @@
+{
+ "snapshots": [
+  {
+   "id": "2d04b933ea7b",
+   "date": "2026-11-01",
+   "raw": "data/raw",
+   "manifest": "data/manifest.json",
+   "store": "data/advisor.db",
+   "releases": "data/releases",
+   "corpus": "docs/demo/corpus.json",
+   "sample": "data/sample",
+   "report": "docs/data-report.md"
+  },
+  {
+   "id": "4777ee79202c",
+   "date": "2026-12-19",
+   "raw": "data/raw-2026-12-19",
+   "manifest": "data/snapshots/2026-12-19/manifest.json",
+   "store": "data/advisor-2026-12-19.db",
+   "releases": "data/releases-2026-12-19",
+   "corpus": "docs/demo/corpus-2026-12-19.json",
+   "sample": "data/snapshots/2026-12-19/sample",
+   "report": "docs/data-report-2026-12-19.md"
+  }
+ ]
+}

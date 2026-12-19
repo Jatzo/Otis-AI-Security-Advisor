@@ -48,9 +48,13 @@ NOTHING_TYPED = "Type a question about an advisory or a package."
 RESULT_TAGS = {"ol", "li", "p", "a", "span", "ul"}
 RESULT_ATTRIBUTES = {"class", "href", "rel", "target"}
 # Every element the search section may hold, and the attributes each may carry.
+# The pinned snapshot's records, which the saved answers and every golden file below belong to.
+SAVED_RECORDS = "corpus.json"
+LATEST_RECORDS = "corpus-2026-12-19.json"
 SECTION_ATTRIBUTES = {
     "h2": {"id"}, "p": {"id", "class", "role"}, "label": {"for"}, "div": {"id", "class"},
     "input": {"id", "type", "autocomplete", "spellcheck", "placeholder"},
+    "select": {"id"}, "option": {"value", "data-snapshot", "selected"},
     "ol": {"class"}, "ul": {"class"}, "li": {"class"}, "span": {"class"},
     "a": {"class", "href", "rel", "target"},
 }  # fmt: skip
@@ -107,12 +111,14 @@ def session(
     saved_file: bool = True,
     early: list[dict] | None = None,
     size: tuple[int, int] | None = None,
+    records: str = SAVED_RECORDS,
 ):
     """Loads the page at `#fragment`, runs the plan, and returns the probe's notes: one after the
     load and one after each step. `corpus` and `saved` replace corpus.json and data.json in the
     copy, `search_script=False` leaves search-core.js out of it, and `saved_file=False` leaves
     data.json out. `early` steps run at once, before the saved answers have loaded. `size` is the
-    window's width and height, with no scrollbars."""
+    window's width and height, with no scrollbars. `records` is the file the picker starts on: the
+    pinned snapshot's, unless a test is about the default."""
     site = tmp_path / "site"
     shutil.copytree(DEMO, site)
     shutil.copy(PROBE, site / "search_probe.js")
@@ -130,11 +136,18 @@ def session(
     page = page.replace("</body>", scripts)
     # The error counter goes first, so it also sees what the page's own scripts do on load.
     page = page.replace("</head>", '<script src="search_errors.js"></script></head>')
+    if records != LATEST_RECORDS:
+        # The page starts on the latest records. Move "selected" to the file the test is about.
+        latest = f'<option value="{LATEST_RECORDS}"'
+        wanted = f'<option value="{records}"'
+        assert latest in page and wanted in page
+        page = page.replace(" selected>", ">", 1).replace(wanted, wanted + " selected", 1)
     if not search_script:
         page = page.replace('<script src="search-core.js"></script>', "")
     (site / "index.html").write_text(page, encoding="utf-8")
     if corpus is not None:
-        (site / "corpus.json").write_text(json.dumps(corpus), encoding="utf-8")
+        for name in (SAVED_RECORDS, LATEST_RECORDS):
+            (site / name).write_text(json.dumps(corpus), encoding="utf-8")
     if saved is not None:
         (site / "data.json").write_text(json.dumps(saved), encoding="utf-8")
     if not saved_file:
@@ -240,6 +253,70 @@ def test_a_search_link_a_typed_query_and_the_buttons_behave_like_the_real_search
     # A question pasted with a trailing space is still recognised.
     pasted = named["step 11"]
     assert len(pasted["needed"]) == len(lk3["evidence"]) and pasted["notes"] != []
+
+
+@pytest.fixture(scope="module")
+def latest_golden() -> dict:
+    path = ROOT / "tests" / "fixtures" / "search-golden-2026-12-19.json"
+    return {q["q"]: q for q in json.loads(path.read_text("utf-8"))["queries"]}
+
+
+def top_ten(golden_for: dict, text: str) -> list[str]:
+    return [bare(u) for u, _ in golden_for[text]["top"][:10]]
+
+
+def test_the_page_starts_on_the_latest_records_and_the_picker_switches_between_snapshots(
+    tmp_path, data, golden, latest_golden
+):
+    asked = question(data, "vr-005")["question"]
+    plan = [{"choose": SAVED_RECORDS}, {"choose": LATEST_RECORDS}, {"set": ""}]
+    notes = session(tmp_path, "search=" + quote(asked, safe=""), plan, records=LATEST_RECORDS)
+    named = {n["label"]: n for n in notes}
+    for note in notes:
+        assert_page_made_it(note)
+
+    load, saved, latest, emptied = (named[k] for k in ("load", "step 0", "step 1", "step 2"))
+    assert load["records"] == LATEST_RECORDS
+    assert load["ids"] == top_ten(latest_golden, asked)
+    assert load["status"] == "The top 10 of 1,261 records, best first."
+    # The marks for the records a question needs belong to the saved answers' records only.
+    assert load["needed"] == [] and load["missing"] == [] and load["notes"] == []
+    assert load["stamp"] == "Records as of 2026-12-19 (4777ee79202c)."
+    # Choosing the saved answers' records searches those, with the same query and the same box.
+    assert saved["records"] == SAVED_RECORDS and saved["query"] == asked
+    assert saved["ids"] == top_ten(golden, asked)
+    assert saved["status"] == "The top 10 of 1,174 records, best first."
+    assert len(saved["needed"]) == len(question(data, "vr-005")["evidence"]) == 1
+    assert saved["stamp"] == "Records as of 2026-11-01 (2d04b933ea7b)."
+    assert latest["ids"] == load["ids"] and latest["stamp"] == load["stamp"]
+    # With the box empty there is no result list, so there is no snapshot line either.
+    assert emptied["stamp"] == "" and emptied["ids"] == []
+
+
+def test_a_saved_questions_own_search_uses_the_records_it_was_answered_from(tmp_path, data, golden):
+    asked = question(data, "lk-003")["question"]
+    notes = session(tmp_path, "lk-003", [{"click": "#detail .try"}], records=LATEST_RECORDS)
+    named = {n["label"]: n for n in notes}
+
+    assert named["load"]["records"] == LATEST_RECORDS  # nothing has been searched yet
+    pressed = named["step 0"]
+    assert pressed["records"] == SAVED_RECORDS and pressed["query"] == asked
+    assert pressed["ids"] == top_ten(golden, asked)
+    assert pressed["stamp"] == "Records as of 2026-11-01 (2d04b933ea7b)."
+
+
+def test_a_records_name_that_is_not_one_of_the_pickers_is_never_fetched(tmp_path):
+    notes = session(
+        tmp_path,
+        "",
+        [{"choose": "../../secret.json"}, {"set": "django 3.0.4"}],
+        records=LATEST_RECORDS,
+    )
+    after = notes[-1]
+
+    assert after["errors"] == 0 and len(after["ids"]) == 10
+    assert after["records"] in ("", SAVED_RECORDS)  # no option matches, so none is selected
+    assert after["status"] == "The top 10 of 1,174 records, best first."
 
 
 def test_a_slow_answer_does_not_appear_after_the_box_was_cleared(tmp_path):
@@ -468,7 +545,7 @@ def test_the_search_section_is_the_fixed_markup_and_the_scripts_load_in_order():
     assert inputs[0]["type"] == "search" and inputs[0]["id"] == "query"
     assert "maxlength" not in inputs[0], "a limit in the box would hide the 500-character refusal"
     labels = [a for t, a in markup.elements if t == "label"]
-    assert labels == [{"for": "query"}]
+    assert labels == [{"for": "search-data"}, {"for": "query"}]
     assert "<form" not in page, "the policy has form-action 'none', so the search uses input events"
     start = page.rindex("<section", 0, page.index('id="search"'))
     inside = Markup()
@@ -479,6 +556,26 @@ def test_the_search_section_is_the_fixed_markup_and_the_scripts_load_in_order():
     for tag, attributes in children:
         assert tag in SECTION_ATTRIBUTES, tag
         assert set(attributes) <= SECTION_ATTRIBUTES[tag], (tag, attributes)
+
+
+def test_the_picker_offers_every_snapshot_with_a_corpus_newest_first_and_starts_on_the_latest():
+    from advisor import snapshots
+
+    page = (DEMO / "index.html").read_text(encoding="utf-8")
+    options = re.findall(r"<option ([^>]*)>([^<]*)</option>", page)
+    found = {
+        re.search(r'value="([^"]+)"', attrs).group(1): (
+            re.search(r'data-snapshot="([^"]+)"', attrs).group(1),
+            "selected" in attrs.split(),
+        )
+        for attrs, _ in options
+    }
+    registered = [s for s in reversed(snapshots.load()) if s.corpus.is_file()]
+
+    assert list(found) == [s.corpus.name for s in registered]
+    assert [found[s.corpus.name][0] for s in registered] == [s.label() for s in registered]
+    assert [name for name, (_, chosen) in found.items() if chosen] == [registered[0].corpus.name]
+    assert SAVED_RECORDS in found  # the records the saved answers belong to can always be picked
 
 
 def test_the_page_holds_no_test_or_test_v2_question_text_or_id():

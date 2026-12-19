@@ -144,3 +144,50 @@ def test_the_store_is_opened_read_only(store):
     deps = service.build_deps(store, StubClient())
     with pytest.raises(sqlite3.OperationalError, match="readonly"):
         deps.facts.db.execute("DELETE FROM records")
+
+
+def chosen_snapshot(store):
+    from advisor import snapshots
+
+    return snapshots.Snapshot(
+        id="bbbbbbbbbbbb",
+        date="2026-12-19",
+        raw=store.parent / "raw",
+        manifest=store.parent / "manifest.json",
+        store=store,
+        releases=store.parent / "releases",
+        corpus=store.parent / "corpus.json",
+        sample=store.parent / "sample",
+        report=store.parent / "report.md",
+    )
+
+
+def test_with_no_store_named_the_demo_runs_on_the_newest_snapshot_and_says_which(
+    store, monkeypatch
+):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-for-this-test-only")
+    monkeypatch.setattr(service.snapshots, "resolve", lambda: chosen_snapshot(store))
+
+    deps = service.from_environment()  # builds a client but sends nothing
+
+    assert deps.snapshot == "2026-12-19 (bbbbbbbbbbbb)"
+
+
+def test_an_answer_carries_the_snapshot_it_was_made_from_and_only_when_one_is_known(store):
+    client = StubClient(reply(explanation="Fixed in 3.0.5.", **PASSES))
+    named = service.build_deps(store, client, clock=lambda: 1_000_000.0, snapshot="x (y)")
+    plain = service.build_deps(store, StubClient(reply(explanation="Fixed.", **PASSES)))
+
+    _, with_name = ask.handle(named, "1.2.3.4", None, GOOD)
+    _, without = ask.handle(plain, "1.2.3.5", None, GOOD)
+
+    assert with_name["state"] == "answer" and with_name["snapshot"] == "x (y)"
+    assert "snapshot" not in without
+
+
+def test_a_snapshot_that_cannot_be_chosen_stops_the_demo_with_the_reason(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key-for-this-test-only")
+    monkeypatch.setenv("ADVISOR_SNAPSHOT", "2020-01-01")
+
+    with pytest.raises(service.StartupError, match="No snapshot named"):
+        service.from_environment()

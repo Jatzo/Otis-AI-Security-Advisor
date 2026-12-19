@@ -92,11 +92,15 @@ RULES: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-def choose(db: sqlite3.Connection) -> dict[str, str]:
+def choose(db: sqlite3.Connection, allow_unmatched: bool = False) -> dict[str, str]:
+    """One advisory per rule. A rule nothing meets is an error, unless the caller allows it to drop
+    out: a later snapshot can lose a case for good reason (NVD catching up on a missing CVE)."""
     chosen = {}
     for name, (query, params) in RULES.items():
         record_id = db.execute(query, params).fetchone()[0]
         if record_id is None:
+            if allow_unmatched:
+                continue
             raise LookupError(f"No advisory in the snapshot is {name}; the sample would miss it.")
         chosen[name] = record_id
     return chosen
@@ -109,7 +113,13 @@ def checked(record_id: str) -> str:
     return record_id
 
 
-def write_sample(raw_root: Path, db_path: Path, sample_root: Path, snapshot_id: str) -> dict:
+def write_sample(
+    raw_root: Path,
+    db_path: Path,
+    sample_root: Path,
+    snapshot_id: str,
+    allow_unmatched: bool = False,
+) -> dict:
     """Replace sample_root with the advisories the rules pick, their NVD records and the
     KEV entries for their CVEs. The new sample is built beside the old one and swapped in
     only when it is whole, so a failure while building leaves the old sample as it was. The swap
@@ -117,7 +127,7 @@ def write_sample(raw_root: Path, db_path: Path, sample_root: Path, snapshot_id: 
     file on Windows) can leave no sample, or a part-deleted one, until the next run builds it
     again."""
     with closing(store.open_readonly(db_path)) as db:
-        chosen = choose(db)
+        chosen = choose(db, allow_unmatched)
     advisory_ids = sorted({checked(record_id) for record_id in chosen.values()})
     staging = sample_root.with_name(sample_root.name + ".new")
     shutil.rmtree(staging, ignore_errors=True)
@@ -139,7 +149,9 @@ def write_sample(raw_root: Path, db_path: Path, sample_root: Path, snapshot_id: 
         ]
         catalogue["count"] = len(catalogue["vulnerabilities"])
         raw.write_record(staging / "kev", CATALOGUE_ID, catalogue)
-        summary = {"snapshot_id": snapshot_id, "chosen_by": chosen}
+        summary: dict = {"snapshot_id": snapshot_id, "chosen_by": chosen}
+        if unmatched := sorted(set(RULES) - set(chosen)):
+            summary["unmatched"] = unmatched  # a case this snapshot no longer has, said openly
         text = json.dumps(summary, indent=1, sort_keys=True) + raw.LF
         (staging / "chosen.json").write_text(text, encoding="utf-8", newline=raw.LF)
     except BaseException:

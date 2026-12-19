@@ -22,10 +22,18 @@
     <div id="summary" class="summary"></div>
     <section id="search" class="search" aria-labelledby="search-title">
       <h2 id="search-title">Search the records</h2>
-      <p class="search-note">This part is live. It runs in your browser over 1,174 saved units (1,164 advisories and NVD records, and 10 CISA KEV entries) from 18 packages, and sends nothing anywhere. It is the keyword search Otis uses to choose the 10 records its model is shown, one rung of the nine the project tried. The answers below it are saved. For two of the 40 dev questions (vr-001 and ab-005) the live top 10 differs from the saved one by a record, because the text here has email addresses and example passwords replaced.</p>
+      <p class="search-note">This part is live. It runs in your browser over the saved records of the snapshot you pick, from 18 packages, and sends nothing anywhere. It is the keyword search Otis uses to choose the 10 records its model is shown, one rung of the nine the project tried. The answers below it are saved, and were made on the 1 November snapshot. For two of the 40 dev questions (vr-001 and ab-005) the live top 10 on that snapshot differs from the saved one by a record, because the text here has email addresses and example passwords replaced.</p>
+      <div class="search-data">
+        <label for="search-data">Records from</label>
+        <select id="search-data">
+          <option value="corpus-2026-12-19.json" data-snapshot="2026-12-19 (4777ee79202c)" selected>19 December 2026, the latest</option>
+          <option value="corpus.json" data-snapshot="2026-11-01 (2d04b933ea7b)">1 November 2026, the one the saved answers use</option>
+        </select>
+      </div>
       <label for="query">Type a question, a package with a version, or an advisory or CVE ID</label>
       <input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="django 3.0.4, GHSA-3gh2-xw74-jmcw, requests proxy">
       <p id="search-status" class="search-status" role="status"></p>
+      <p id="search-snapshot" class="search-snapshot"></p>
       <div id="search-results"></div>
     </section>
     <div class="layout">

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from advisor import snapshots
 from advisor.ingest import nvd, osv, raw
 from advisor.packages import PACKAGES, Package
 
@@ -272,3 +273,144 @@ def test_a_step_that_reads_the_store_does_not_create_one_when_it_is_missing(
         cli.main()
 
     assert not (tmp_path / "advisor.db").exists()
+
+
+@pytest.fixture
+def two_snapshots(cli, tmp_path, monkeypatch):
+    """A registry of two snapshots inside the test's folder, so --snapshot has something to name."""
+    (tmp_path / "data").mkdir()
+    (tmp_path / "docs").mkdir()
+    entry = {
+        "raw": "data/raw-new",
+        "manifest": "data/snap/manifest.json",
+        "store": "data/advisor-new.db",
+        "releases": "data/releases-new",
+        "corpus": "docs/demo/corpus-new.json",
+        "sample": "data/snap/sample",
+        "report": "docs/report-new.md",
+    }
+    registry = {"snapshots": [{"id": "newidnewid00", "date": "2026-12-19", **entry}]}
+    (tmp_path / "data" / "snapshots.json").write_text(json.dumps(registry), encoding="utf-8")
+    monkeypatch.setattr(cli, "SNAPSHOT_ROOT", tmp_path)
+    return tmp_path
+
+
+def run(cli, monkeypatch, *argv):
+    monkeypatch.setattr("sys.argv", ["advisor.ingest", *argv])
+    cli.main()
+
+
+def test_a_named_snapshot_is_fetched_into_its_own_folders(cli, two_snapshots, monkeypatch, capsys):
+    seen = {}
+    monkeypatch.setattr(cli.osv, "fetch_all", lambda d: seen.setdefault("osv", d) and {})
+    monkeypatch.setattr(cli.kev, "fetch", lambda d: seen.setdefault("kev", d) and {})
+    monkeypatch.setattr(cli.releases, "fetch_all", lambda d: seen.setdefault("releases", d) and {})
+    monkeypatch.setattr(cli.osv, "cve_ids", lambda d: seen.setdefault("ids_from", d) and [])
+    monkeypatch.setattr(cli.nvd, "fetch_cves", lambda ids, d, **o: seen.setdefault("nvd", d) and {})
+
+    for step in ("osv", "kev", "nvd", "releases"):
+        run(cli, monkeypatch, step, "--snapshot", "2026-12-19")
+
+    assert seen == {
+        "osv": two_snapshots / "data" / "raw-new" / "osv",
+        "kev": two_snapshots / "data" / "raw-new" / "kev",
+        "releases": two_snapshots / "data" / "releases-new",
+        "ids_from": two_snapshots / "data" / "raw-new" / "osv",
+        "nvd": two_snapshots / "data" / "raw-new" / "nvd",
+    }
+    capsys.readouterr()
+
+
+def test_a_named_snapshot_builds_and_names_its_own_store_and_manifest(
+    cli, two_snapshots, monkeypatch, capsys
+):
+    raw.write_record(two_snapshots / "data" / "raw-new" / "osv", "GHSA-4444-4444-4444", {"id": "x"})
+    built = {}
+    monkeypatch.setattr(cli.store, "build", lambda r, db: built.update(raw=r, db=db) or {})
+
+    run(cli, monkeypatch, "manifest", "--snapshot", "newidnewid00")
+    run(cli, monkeypatch, "build", "--snapshot", "newidnewid00")
+
+    written = json.loads(
+        (two_snapshots / "data" / "snap" / "manifest.json").read_text(encoding="utf-8")
+    )
+    assert written["sources"]["osv"]["records"] == 1
+    assert built == {
+        "raw": two_snapshots / "data" / "raw-new",
+        "db": two_snapshots / "data" / "advisor-new.db",
+    }
+    assert not (
+        two_snapshots / "data" / "manifest.json"
+    ).exists()  # the pinned manifest is not touched
+    capsys.readouterr()
+
+
+def test_a_named_snapshot_writes_its_sample_and_report_to_its_own_paths(
+    cli, two_snapshots, monkeypatch, capsys
+):
+    raw.write_record(two_snapshots / "data" / "raw-new" / "osv", "GHSA-4444-4444-4444", {"id": "x"})
+    sampled = {}
+    monkeypatch.setattr(
+        cli.sample,
+        "write_sample",
+        lambda r, db, out, snap, allow: (
+            sampled.update(raw=r, out=out, db=db, allow=allow, snap=snap) or {}
+        ),
+    )
+    monkeypatch.setattr(cli.store, "open_readonly", lambda path: sqlite3.connect(":memory:"))
+    monkeypatch.setattr(cli.report, "render", lambda db, snapshot: f"report for {snapshot}")
+
+    run(cli, monkeypatch, "sample", "--snapshot", "2026-12-19", "--allow-unmatched")
+    capsys.readouterr()
+    run(cli, monkeypatch, "report", "--snapshot", "2026-12-19")
+    printed = json.loads(capsys.readouterr().out)
+
+    assert sampled["out"] == two_snapshots / "data" / "snap" / "sample"
+    assert sampled["db"] == two_snapshots / "data" / "advisor-new.db"
+    assert sampled["allow"] is True
+    assert sampled["snap"] == raw.build_manifest(two_snapshots / "data" / "raw-new")["snapshot_id"]
+    assert (two_snapshots / "docs" / "report-new.md").read_text(encoding="utf-8") == (
+        f"report for {sampled['snap']}"
+    )
+    assert not (two_snapshots / "data-report.md").exists()
+    assert printed["written"] == "docs/report-new.md"  # never the local folder's full path
+
+
+def test_an_unknown_snapshot_name_stops_the_command_and_writes_nothing(
+    cli, two_snapshots, monkeypatch, capsys
+):
+    with pytest.raises(SystemExit) as stopped:
+        run(cli, monkeypatch, "build", "--snapshot", "2027-01-01")
+
+    assert stopped.value.code == 2
+    assert "No snapshot named" in capsys.readouterr().err
+    assert not (two_snapshots / "advisor.db").exists()
+
+
+def test_allow_unmatched_is_refused_with_any_step_but_sample(cli, monkeypatch, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        run(cli, monkeypatch, "build", "--allow-unmatched")
+
+    assert stopped.value.code == 2
+    assert "goes with the sample step" in capsys.readouterr().err
+
+
+def test_the_default_paths_are_the_pinned_snapshots_paths_in_the_registry():
+    from advisor.ingest import __main__ as module
+
+    pinned = snapshots.find(snapshots.PINNED)
+    default = module.where(None)
+
+    assert default.raw.resolve() == pinned.raw.resolve()
+    assert default.manifest.resolve() == pinned.manifest.resolve()
+    assert default.store.resolve() == pinned.store.resolve()
+    assert default.releases.resolve() == pinned.releases.resolve()
+    assert default.sample.resolve() == pinned.sample.resolve()
+    assert default.report.resolve() == pinned.report.resolve()
+
+
+def test_the_pinned_snapshots_sample_may_not_drop_a_case(cli, two_snapshots, monkeypatch, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        run(cli, monkeypatch, "sample", "--allow-unmatched")
+    assert stopped.value.code == 2
+    assert "has to meet every rule" in capsys.readouterr().err

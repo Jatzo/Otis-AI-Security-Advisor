@@ -56,6 +56,11 @@ h1 { margin: 0; }
 .search label { display: block; margin-bottom: 0.25rem; font-size: 0.85rem; font-weight: 600; }
 .search input { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--paper); color: var(--ink); font: inherit; }
 .search input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.search-data { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0 0 0.5rem; }
+.search-data label { margin: 0; }
+.search select { max-width: 100%; padding: 0.3rem 0.5rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--paper); color: var(--ink); font: inherit; }
+.search select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.search-snapshot { margin: 0 0 0.4rem; font-size: 0.8rem; opacity: 0.75; }
 .search-status { min-height: 1.5rem; margin: 0.4rem 0; font-size: 0.9rem; }
 .hits { display: grid; gap: 0.5rem; margin: 0.5rem 0 1rem; padding-left: 1.8rem; }
 .hits li { padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); overflow-wrap: anywhere; }

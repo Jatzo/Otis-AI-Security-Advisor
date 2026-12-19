@@ -1,6 +1,6 @@
 # Replay demo: saved answers on a static page
 
-This is a replay, published at https://jatzo.github.io/Otis-AI-Security-Advisor/demo/. No model is called and nothing you do on the page is sent anywhere. The page reads two of its own files, `data.json` and, when you search, `corpus.json`. It replaces the live demo I first planned, which needs money for the model and a server, and Otis is a portfolio project and not a product.
+This is a replay, published at https://jatzo.github.io/Otis-AI-Security-Advisor/demo/. No model is called and nothing you do on the page is sent anywhere. The page reads two kinds of its own file: `data.json`, and, when you search, the records file you pick (`corpus-2026-12-19.json` or `corpus.json`). It replaces the live demo I first planned, which needs money for the model and a server, and Otis is a portfolio project and not a product.
 
 ## Run it
 
@@ -15,6 +15,7 @@ To rebuild the data files, which needs the local store:
 ```powershell
 python scripts/build_replay.py        # data.json, the saved answers
 python scripts/build_search_index.py  # corpus.json and the search fixtures
+python scripts/build_search_index.py --snapshot 2026-12-19  # the same for the newer snapshot
 ```
 
 ## What it shows
@@ -32,10 +33,10 @@ Run 1 scores 31 of 40 for the model alone, 27 for the Phase 5 checker and 30 for
 
 ## The live search
 
-Above the question list is a search box. It runs in your browser over `corpus.json`, the 1,174 records (1,164 advisories and NVD records, and 10 KEV entries), and shows the 10 records the shipped retrieval would hand the model for that query, best first. It is the keyword search the real system uses (rung R1), ported to JavaScript and checked against the real SQLite index on 111 queries ([ADR 0017](adr/0017-search-the-corpus-in-the-browser.md), [the plan](live-search-plan.md)). It needs no backend and calls no model.
+Above the question list is a search box. It runs in your browser over the records of the snapshot you pick: the 19 December 2026 one by default (`corpus-2026-12-19.json`, 1,261 records), or the 1 November one (`corpus.json`, 1,174 records, 1,164 advisories and NVD records and 10 KEV entries). The saved answers below it were made on the 1 November records, so a saved question's own search button uses those, and every result list says which snapshot it is from. A shared `#search=` link holds the query only, so it opens on the latest records ([ADR 0020](adr/0020-name-each-data-snapshot-pin-the-evals-to-one-and-run-the-tool-on-the-newest.md)). The box shows the 10 records the shipped retrieval would hand the model for that query, best first. It is the keyword search the real system uses (rung R1), ported to JavaScript and checked against the real SQLite index on 111 queries ([ADR 0017](adr/0017-search-the-corpus-in-the-browser.md), [the plan](live-search-plan.md)). It needs no backend and calls no model.
 
 - A blank query shows nothing. A query over 500 characters, or with unreadable characters, shows the same message the full app gives. A query that names none of the 18 packages and no advisory or CVE ID is refused with a sentence, as the full app declines it before it retrieves anything.
-- Each dev question's answer view has a button that searches with that question. A query that equals a dev question's text marks the results that question needs, and lists any needed record outside the top 10. For the questions Otis should decline, the related records are marked "Related", because none of them answers the question.
+- Each dev question's answer view has a button that searches with that question. On the 1 November records, a query that equals a dev question's text marks the results that question needs, and lists any needed record outside the top 10. On the latest records nothing is marked, because the gold records belong to the saved answers' snapshot. For the questions Otis should decline, the related records are marked "Related", because none of them answers the question.
 - `#search=` followed by an encoded query opens a search. The last change to the address wins, so a question link and a search link do not mix. Clearing the box puts the open question's link back.
 - When a result scores 0.00 (an exact-ID query gives one real match and nine of these), the status line says that those records match only very common words, so their order is a tie-break.
 - For two dev questions, `vr-001` and `ab-005`, the live top 10 differs from the saved list by one record, because the published text has email addresses and example credentials replaced.
@@ -58,4 +59,4 @@ All text goes in with `textContent`, every class comes from a fixed table, and t
 
 `tests/test_search_page.py` loads a copy of the page over http in a real Chromium, drives it with a probe script (typing, links, the button, the refusals, a malformed address, a late answer) and puts hostile text through the corpus, the address and the box. `tests/test_search_parity.py` and `tests/js/` hold the ranking to the real index's answers.
 
-Files: `docs/demo/` (the page, `data.json`, `corpus.json` and `search-core.js`), `scripts/build_replay.py`, `scripts/build_search_index.py`, `tests/test_replay_demo.py`, `tests/test_search_page.py`, `tests/test_search_parity.py`, `tests/replay_harness.html`, `tests/search_probe.js`.
+Files: `docs/demo/` (the page, `data.json`, `corpus.json`, `corpus-2026-12-19.json` and `search-core.js`), `scripts/build_replay.py`, `scripts/build_search_index.py`, `tests/test_replay_demo.py`, `tests/test_search_page.py`, `tests/test_search_parity.py`, `tests/test_search_snapshots.py`, `tests/replay_harness.html`, `tests/search_probe.js`.

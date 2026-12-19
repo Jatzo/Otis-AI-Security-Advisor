@@ -14,8 +14,12 @@ const root = path.join(__dirname, "..", "..");
 const core = path.join(root, "docs", "demo", "search-core.js");
 const { createSearch, questionProblem } = require(core);
 const read = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts), "utf8"));
-const corpus = read("docs", "demo", "corpus.json");
-const golden = read("tests", "fixtures", "search-golden.json");
+// OTIS_SNAPSHOT names a date from data/snapshots.json: the files built for that snapshot are used.
+// Without it these are the pinned snapshot's files, which the saved replay answers belong to.
+const snapshot = process.env.OTIS_SNAPSHOT;
+const suffix = snapshot ? "-" + snapshot : "";
+const corpus = read("docs", "demo", `corpus${suffix}.json`);
+const golden = read("tests", "fixtures", `search-golden${suffix}.json`);
 const replay = read("docs", "demo", "data.json");
 const engine = createSearch(corpus);
 
@@ -123,7 +127,8 @@ test("the gate on a few plain cases", () => {
   assert.equal(engine.onTopic("what is ghsa-3gh2-xw74-jmcw"), true);
 });
 
-test("38 of the 40 dev questions show the saved top 10, and the other two are pinned", () => {
+// The saved top 10 lists were made on the pinned snapshot, so only its files can be held to them.
+test("38 of the 40 dev questions show the saved top 10, and the other two are pinned", { skip: Boolean(snapshot) }, () => {
   const seen = [];
   for (const query of golden.queries.filter((q) => q.id !== undefined)) {
     const saved = replay.questions.find((q) => q.id === query.id);

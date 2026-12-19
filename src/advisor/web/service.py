@@ -15,7 +15,7 @@ from pathlib import Path
 
 import anthropic
 
-from advisor import store
+from advisor import snapshots, store
 from advisor.generation import answer
 from advisor.generation.facts import Facts
 from advisor.retrieval.pipeline import Pipeline, Spec
@@ -26,7 +26,7 @@ from advisor.web.limits import DEFAULT, Limits
 SHOWN = 10  # the adopted rung's top 10, whole, as in every measured run
 R1 = Spec("R1", bm25="header")
 ROOT = Path(__file__).resolve().parents[3]
-STORE = ROOT / "data" / "advisor.db"
+STORE = ROOT / "data" / "advisor.db"  # the pinned snapshot's store, which the Lambda route ships
 
 
 class StartupError(RuntimeError):
@@ -91,6 +91,7 @@ def build_deps(
     clock: Callable[[], float] = time.time,
     limits: Limits = DEFAULT,
     trusted_hops: int = 0,
+    snapshot: str = "",
 ) -> Deps:
     path = Path(store)
     if not path.is_file():
@@ -109,15 +110,27 @@ def build_deps(
         clock=clock,
         limits=limits,
         trusted_hops=trusted_hops,
+        snapshot=snapshot,
     )
 
 
 def from_environment(
-    store: Path | str = STORE, limits: Limits = DEFAULT, trusted_hops: int = 0
+    store: Path | str | None = None, limits: Limits = DEFAULT, trusted_hops: int = 0
 ) -> Deps:
     """What a deployed demo would call. Nothing here serves one (ADR 0014), and the tests use it.
-    The key comes from the environment and is never printed."""
+    The key comes from the environment and is never printed.
+
+    With no store named it runs on the newest snapshot that has one built, or on the snapshot
+    ADVISOR_SNAPSHOT names, and each reply carries which. A name that cannot be used stops the
+    start."""
     key = answer.read_key()
     if not key:
         raise StartupError("No ANTHROPIC_API_KEY. Set it as a secret, then start again.")
-    return build_deps(store, make_client(key, limits), time.time, limits, trusted_hops)
+    label = ""
+    if store is None:
+        try:
+            chosen = snapshots.resolve()
+        except snapshots.SnapshotError as error:
+            raise StartupError(str(error)) from error
+        store, label = chosen.store, chosen.label()
+    return build_deps(store, make_client(key, limits), time.time, limits, trusted_hops, label)
