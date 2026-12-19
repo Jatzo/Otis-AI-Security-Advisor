@@ -20,6 +20,14 @@
     </div>
     <p class="lead">Otis answers questions about vulnerabilities in 18 open-source packages from public advisories. Pick a question to see what the model said, what the checker did with it, the records it was shown, and the gold answer the question is scored against.</p>
     <div id="summary" class="summary"></div>
+    <section id="search" class="search" aria-labelledby="search-title">
+      <h2 id="search-title">Search the records</h2>
+      <p class="search-note">This part is live. It runs in your browser over 1,174 saved units (1,164 advisories and NVD records, and 10 CISA KEV entries) from 18 packages, and sends nothing anywhere. It is the keyword search Otis uses to choose the 10 records its model is shown, one rung of the nine the project tried. The answers below it are saved. For two of the 40 dev questions (vr-001 and ab-005) the live top 10 differs from the saved one by a record, because the text here has email addresses and example passwords replaced.</p>
+      <label for="query">Type a question, a package with a version, or an advisory or CVE ID</label>
+      <input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="django 3.0.4, GHSA-3gh2-xw74-jmcw, requests proxy">
+      <p id="search-status" class="search-status" role="status"></p>
+      <div id="search-results"></div>
+    </section>
     <div class="layout">
       <nav aria-label="Dev questions">
         <ul id="list" class="questions"></ul>
@@ -29,9 +37,10 @@
     <p class="note">These are dev questions, the set the system was tuned on, so the figures are not a test result. The test results are in the write-up. Otis cannot tell whether a list is complete, and an answer that passes the checker can still be wrong. If Otis finds nothing, that is not a promise something is safe.</p>
   </main>
   <footer>
-    <p>Advisory text is from the <a href="https://github.com/github/advisory-database">GitHub Advisory Database</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with changes: records are cut to a short excerpt. This product uses data from the NVD API but is not endorsed or certified by the NVD. Known-exploited data is from <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA</a>.</p>
+    <p>Advisory text is from the <a href="https://github.com/github/advisory-database">GitHub Advisory Database</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, with changes: the replay shows each record cut to a short excerpt, and the search file holds each record's full text with email addresses and example passwords, keys and tokens replaced by a marker. This product uses data from the NVD API but is not endorsed or certified by the NVD. Known-exploited data is from <a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog">CISA</a>.</p>
     <p>The project is <a href="https://github.com/Jatzo/Otis-AI-Security-Advisor">on GitHub</a>. The red team report says what was attacked and what held.</p>
   </footer>
+  <script src="search-core.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

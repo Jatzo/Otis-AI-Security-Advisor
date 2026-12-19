@@ -129,6 +129,15 @@ def gold_text(question: dict, gold: dict) -> str:
     return "Records: " + ", ".join(expected["ids"]) + "."
 
 
+def evidence_units(gold: dict, units: dict) -> list[str]:
+    """The unit IDs the gold answer rests on, so the page can mark them. Only records the search
+    can show: a withdrawn advisory is not in the corpus, and a record outside the 18 packages
+    (out_of_scope) is not published."""
+    found = gold["evidence"]
+    wanted = (f"{source}:{bare}" for source in ("ghsa", "nvd", "kev") for bare in found[source])
+    return sorted(unit for unit in wanted if unit in units)
+
+
 def totals(rows: list[dict]) -> dict:
     return {"correct": sum(r["outcome"] == "correct" for r in rows), "of": len(rows)}
 
@@ -159,7 +168,7 @@ def build(db: sqlite3.Connection, files: dict, commits: dict) -> dict:
             "raw": {**outcome_of(score["scored_raw"][qid]), "view": view(line["text"])},
             "phase5": checked_entry(old[qid], line["text"], score["scored_old"][qid]),
             "phase6": checked_entry(new[qid], line["text"], score["scored_new"][qid]),
-            "shown": [u.unit_id for u in shown],
+            "shown": [u.unit_id for u in shown], "evidence": evidence_units(gold[qid], units),
             "cost_usd": line["cost_usd"], "latency_s": line["latency_s"],
         })  # fmt: skip
     return {

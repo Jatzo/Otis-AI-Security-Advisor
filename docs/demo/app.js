@@ -1,11 +1,21 @@
-// Shows the saved answers in data.json. Every piece of text goes in with textContent, every class
-// comes from the fixed tables below and never from the data, and the only links are built here
-// from an advisory or CVE ID, to two fixed addresses. Nothing is ever set as HTML.
+// Shows the saved answers in data.json, and the live search over corpus.json. Every piece of text
+// goes in with textContent, every class comes from the fixed tables below and never from the
+// data, and the only links are built here from an advisory or CVE ID, to two fixed addresses. A
+// record's own address field is never read. Nothing is ever set as HTML, and what a visitor types
+// is never put on the page as anything but text.
 (function () {
   "use strict";
 
   var ID = /^(GHSA(-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,})$/;
   var QUESTION_ID = /^[a-z]{2}-\d{3}$/;
+  var SHOWN = 10;
+  var EXCERPT = 240;
+  var SEARCH_HASH = "#search=";
+  var OFF_TOPIC = "This search covers 18 open-source packages and advisory or CVE IDs. " +
+    "Name one of them, for example django 3.0.4.";
+  var LOAD_FAILED = "The records could not be loaded. Serve this folder with " +
+    "python -m http.server and open it from there.";
+  var NO_SEARCH = "The search could not start on this page.";
   var BASES = {
     ghsa: "https://github.com/advisories/",
     cve: "https://nvd.nist.gov/vuln/detail/"
@@ -124,6 +134,89 @@
     return JSON.stringify([a.verdict, a.rule, a.view]) === JSON.stringify([b.verdict, b.rule, b.view]);
   }
 
+  // A unit ID is "ghsa:GHSA-...", "nvd:CVE-..." or "kev:CVE-...". The link is built from the part
+  // after the colon, and only if that part is an advisory or CVE ID.
+  function bareId(unit) {
+    if (typeof unit !== "string") return "";
+    var colon = unit.indexOf(":");
+    return colon === -1 ? unit : unit.slice(colon + 1);
+  }
+
+  function excerptOf(text) {
+    var flat = String(text === undefined || text === null ? "" : text).replace(/\s+/g, " ").trim();
+    if (flat.length <= EXCERPT) return flat;
+    var cut = flat.slice(0, EXCERPT).replace(/[\uD800-\uDBFF]$/, "");
+    var space = cut.lastIndexOf(" ");
+    return (space > EXCERPT / 2 ? cut.slice(0, space) : cut) + "...";
+  }
+
+  // Lists what a dev question needs that is not among the results, or says there is nothing to
+  // find (a question the system should decline).
+  function renderNeeded(parent, entries, needed, declines) {
+    if (!needed.length) {
+      parent.appendChild(element("p", "No record answers this question, so Otis should decline it.",
+        "needed-note"));
+      return;
+    }
+    if (declines) {
+      parent.appendChild(element("p", "These records are about the question, but none of them " +
+        "answers it, so Otis should decline it.", "needed-note"));
+      return;
+    }
+    var absent = needed.filter(function (unit) {
+      return !entries.some(function (entry) { return entry && entry.unit === unit; });
+    });
+    if (!absent.length) {
+      parent.appendChild(element("p", "Every record this question needs is in the top " + SHOWN + ".",
+        "needed-note"));
+      return;
+    }
+    parent.appendChild(element("p", "Needed, but not in the top " + SHOWN + ":", "needed-note"));
+    var list = element("ul", null, "missing");
+    absent.forEach(function (unit) {
+      var item = element("li");
+      item.appendChild(linkFor(bareId(unit)) || element("span", bareId(unit)));
+      list.appendChild(item);
+    });
+    parent.appendChild(list);
+  }
+
+  // entries: [{unit, source, header, excerpt, score}], best first. needed: the unit IDs a dev
+  // question rests on, or null for a query that is not one of the 40 dev questions. declines: the
+  // question is one Otis should decline, so those records are related to it and answer nothing.
+  function renderResults(parent, entries, needed, declines) {
+    parent.replaceChildren();
+    var found = Array.isArray(entries) ? entries : [];
+    var list = element("ol", null, "hits");
+    found.forEach(function (entry) {
+      if (!entry || typeof entry !== "object") return;
+      var card = recordItem(bareId(entry.unit), entry.source, entry.header, entry.excerpt);
+      if (Array.isArray(needed) && needed.indexOf(entry.unit) !== -1) {
+        card.top.appendChild(element("span", " "));
+        card.top.appendChild(declines ? badge("Related", "neutral") : badge("Needed", "right"));
+      }
+      if (typeof entry.score === "number" && isFinite(entry.score)) {
+        card.top.appendChild(element("span", " score " + entry.score.toFixed(2), "score"));
+      }
+      list.appendChild(card.item);
+    });
+    parent.appendChild(list);
+    if (Array.isArray(needed)) renderNeeded(parent, found, needed, declines);
+  }
+
+  // One record as a list item: the ID as a link when it is an advisory or CVE ID, the source from a
+  // fixed table, the header and the excerpt. `top` is the first line, so a list can add to it.
+  function recordItem(id, source, header, excerpt) {
+    var item = element("li");
+    var top = element("p", null, "record-top");
+    top.appendChild(linkFor(id) || element("span", id));
+    top.appendChild(element("span", " " + (own(SOURCES, source) || "Record"), "source"));
+    item.appendChild(top);
+    item.appendChild(element("p", header, "header"));
+    item.appendChild(element("p", excerpt, "excerpt"));
+    return { item: item, top: top };
+  }
+
   function renderRecords(parent, question, records) {
     var shown = Array.isArray(question.shown) ? question.shown : [];
     parent.appendChild(element("h3", "The " + shown.length + " records Otis was shown"));
@@ -131,24 +224,24 @@
     shown.forEach(function (unitId) {
       var entry = records && Object.prototype.hasOwnProperty.call(records, unitId) ? records[unitId] : null;
       if (!entry) return;
-      var item = element("li");
-      var top = element("p", null, "record-top");
-      top.appendChild(linkFor(entry.id) || element("span", entry.id));
-      top.appendChild(element("span", " " + (own(SOURCES, entry.source) || "Record"), "source"));
-      item.appendChild(top);
-      item.appendChild(element("p", entry.header, "header"));
-      item.appendChild(element("p", entry.excerpt, "excerpt"));
-      list.appendChild(item);
+      list.appendChild(recordItem(entry.id, entry.source, entry.header, entry.excerpt).item);
     });
     parent.appendChild(list);
   }
 
-  function renderQuestion(container, data, question) {
+  // onSearch is given only when the page can search. The button hands the question to it.
+  function renderQuestion(container, data, question, onSearch) {
     container.replaceChildren();
     if (!question || typeof question !== "object") return;
     var type = own(TYPES, question.type) || "Question";
     container.appendChild(element("p", question.id ? type + " · " + question.id : type, "kicker"));
     container.appendChild(element("h2", question.question));
+    if (typeof onSearch === "function") {
+      var tryIt = element("button", "Search the records with this question", "try");
+      tryIt.type = "button";
+      tryIt.addEventListener("click", function () { onSearch(question); });
+      container.appendChild(tryIt);
+    }
     if (!question.raw || !question.phase5 || !question.phase6) {
       container.appendChild(element("p", "This question has no saved replay data.", "same"));
       return;
@@ -237,13 +330,138 @@
     if (hidden) list.scrollTop = Math.max(0, top - list.clientHeight / 3);
   }
 
+  // The query in an address like #search=django%203.0.4, or null when there is none or it cannot
+  // be decoded (a stray % makes decodeURIComponent throw).
+  function queryFromHash() {
+    var hash = window.location.hash;
+    if (hash.indexOf(SEARCH_HASH) !== 0) return null;
+    try {
+      return decodeURIComponent(hash.slice(SEARCH_HASH.length));
+    } catch (error) {
+      return null;
+    }
+  }
+
+  // Writes the query into the address without adding a history entry. The address is only written
+  // for a query that passed the gate, so encodeURIComponent never sees a lone surrogate.
+  function writeHash(query) {
+    var hash = query === null ? "" : SEARCH_HASH + encodeURIComponent(query);
+    if (window.location.hash === hash) return;
+    try {
+      window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
+    } catch (error) {
+      // Safari refuses after about 100 address changes in 30 seconds. The search carries on, and
+      // the address is left as it was.
+    }
+  }
+
+  // The search box and the results. It does not wait for the saved answers: the corpus is fetched
+  // on the first query, or on load when the address holds one, and the dev questions are handed
+  // over later by setQuestions. A counter drops an answer that arrives after a newer query.
+  function setupSearch() {
+    var input = document.getElementById("query");
+    var status = document.getElementById("search-status");
+    var out = document.getElementById("search-results");
+    if (!input || !status || !out) return null;
+    var devQuestions = new Map();
+    var index = null;
+    var loading = null;
+    var ticket = 0;
+
+    function load() {
+      if (index) return Promise.resolve(index);
+      if (!loading) {
+        loading = fetch("corpus.json")
+          .then(function (response) { return response.json(); })
+          .then(function (corpus) {
+            var units = new Map();
+            corpus.units.forEach(function (unit) { units.set(unit.id, unit); });
+            index = { search: window.OtisSearch.createSearch(corpus), units: units, total: corpus.units.length };
+            return index;
+          })
+          .catch(function (error) {
+            loading = null;
+            throw error;
+          });
+      }
+      return loading;
+    }
+
+    function run(query) {
+      var mine = ++ticket;
+      out.replaceChildren();
+      if (!window.OtisSearch) {
+        status.textContent = NO_SEARCH;
+        return;
+      }
+      if (query === "") {
+        status.textContent = "";
+        writeHash(null);
+        return;
+      }
+      var problem = window.OtisSearch.questionProblem(query);
+      if (problem) {
+        status.textContent = problem;
+        writeHash(null);
+        return;
+      }
+      writeHash(query);
+      status.textContent = "Loading the records.";
+      load().then(function (found) {
+        if (mine !== ticket) return;
+        if (!found.search.onTopic(query)) {
+          status.textContent = OFF_TOPIC;
+          return;
+        }
+        var entries = found.search.search(query, SHOWN).map(function (pair) {
+          var unit = found.units.get(pair[0]);
+          return { unit: pair[0], source: unit.source, header: unit.header, excerpt: excerptOf(unit.body), score: pair[1] };
+        });
+        status.textContent = entries.length === 0 ? "No record matches these words."
+          : entries.length === 1 ? "1 record matches, best first."
+          : entries.length < SHOWN ? entries.length + " records match, best first."
+          : "The top " + SHOWN + " of " + found.total.toLocaleString("en-GB") + " records, best first.";
+        var dev = devQuestions.get(query.trim());
+        renderResults(out, entries, dev ? dev.evidence : null, dev ? dev.type === "abstain" : false);
+      }, function () {
+        if (mine === ticket) status.textContent = LOAD_FAILED;
+      });
+    }
+
+    function setQuestions(questions) {
+      devQuestions = new Map();
+      questions.forEach(function (q) {
+        if (typeof q.question === "string" && Array.isArray(q.evidence)) devQuestions.set(q.question, q);
+      });
+    }
+
+    input.addEventListener("input", function () { run(input.value); });
+    return { input: input, run: run, setQuestions: setQuestions };
+  }
+
   window.OtisReplay = {
     renderQuestion: renderQuestion, renderList: renderList, renderSummary: renderSummary,
-    renderSystems: renderSystems
+    renderSystems: renderSystems, renderResults: renderResults
   };
 
   var detail = document.getElementById("detail");
   if (!detail) return;
+  // The search is wired before the saved answers load, so it works if they cannot be loaded and
+  // nothing typed in the meantime is lost.
+  var searching = setupSearch();
+  var asked = queryFromHash();
+  if (searching && asked !== null) {
+    searching.input.value = asked;
+    searching.run(asked);
+  }
+  // A pasted link or the Back button changes the address without reloading: apply a search link.
+  window.addEventListener("hashchange", function () {
+    var typed = queryFromHash();
+    if (searching && typed !== null && typed !== searching.input.value) {
+      searching.input.value = typed;
+      searching.run(typed);
+    }
+  });
   fetch("data.json")
     .then(function (response) { return response.json(); })
     .then(function (data) {
@@ -255,11 +473,22 @@
         detail.replaceChildren(element("p", "The saved answers hold no questions."));
         return;
       }
-      function show(question, bringIntoView) {
+      if (searching) {
+        searching.setQuestions(data.questions);
+        // Marks for a dev question typed before the saved answers arrived.
+        if (searching.input.value !== "") searching.run(searching.input.value);
+      }
+      function searchWith(question) {
+        searching.input.value = question.question;
+        searching.run(question.question);
+        document.getElementById("search").scrollIntoView({ block: "start" });
+      }
+      // quiet: the address holds a search, so the question shown first must not overwrite it.
+      function show(question, bringIntoView, quiet) {
         current = question.id;
-        renderQuestion(detail, data, question);
+        renderQuestion(detail, data, question, searching ? searchWith : undefined);
         markSelected(buttons, question.id, bringIntoView);
-        if (QUESTION_ID.test(question.id)) window.location.hash = question.id;
+        if (!quiet && QUESTION_ID.test(question.id)) window.location.hash = question.id;
       }
       function questionFromHash() {
         var wanted = window.location.hash.slice(1);
@@ -271,9 +500,12 @@
         // On a phone the answer sits below the list, so bring it into view.
         if (window.matchMedia("(max-width: 44rem)").matches) detail.scrollIntoView({ block: "start" });
       });
-      show(questionFromHash() || data.questions[0], true);
-      // Back and Forward change the hash without reloading, so the page follows them.
+      // quiet is decided now, not at load: a query typed while the answers loaded owns the address.
+      show(questionFromHash() || data.questions[0], true, queryFromHash() !== null);
+      // The last change wins: a search address leaves the question alone, and the search handler
+      // above deals with it.
       window.addEventListener("hashchange", function () {
+        if (queryFromHash() !== null) return;
         var question = questionFromHash();
         if (question && question.id !== current) show(question, true);
       });

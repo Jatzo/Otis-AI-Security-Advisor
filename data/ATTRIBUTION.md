@@ -25,6 +25,12 @@ Licence: CC0 1.0 Universal, from CISA's licence file for the catalogue. No attri
 
 Changes made: in the sample, the catalogue is cut down to the entries for the sampled CVEs, and its `count` is set to match. The full catalogue is not committed.
 
+## The demo page (`docs/demo/`)
+
+The replay page publishes two files built from the snapshot. `data.json` holds each record the model was shown as a header and a short excerpt. `corpus.json` is the text the live search runs on: each record's ID, source, header and full body, with a link. The GitHub advisory text in both is CC BY 4.0 with the changes above, and NVD and CISA text carries the notices above.
+
+Changes made to the text: in both files, email addresses are replaced by `[email removed]`. In `corpus.json` only, example passwords, keys and tokens in advisory code are replaced by `[example value removed]` (the rules are in `scripts/build_search_index.py`). The page footer describes the search file in the same terms.
+
 ## Why these advisories are in the sample
 
 `chosen.json` lists the rule that picked each advisory. Each rule names a case the system has to handle.

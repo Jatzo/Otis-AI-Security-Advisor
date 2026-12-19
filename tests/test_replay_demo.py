@@ -28,10 +28,11 @@ from advisor.web.view import GITHUB, NVD, link_for, view
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "docs" / "demo"
 DATA = DEMO / "data.json"
+CORPUS = DEMO / "corpus.json"
 HARNESS = Path(__file__).parent / "replay_harness.html"
 RESULTS = ROOT / "eval" / "results"
 DATA_MAX_BYTES = 2 * 1024 * 1024
-# The live search ships the corpus text (about 1.8 MB), so the whole page may be larger than the
+# The live search ships the corpus text (about 1.9 MB), so the whole page may be larger than the
 # data file. docs/live-search-plan.md sets the cap at 5 MB.
 PAGE_MAX_BYTES = 5 * 1024 * 1024
 
@@ -93,8 +94,8 @@ def test_the_data_file_has_the_fixed_shape(data):
     assert set(data["meta"]["systems"]) == {"phase5-system-v1", "phase6-system-v1"}
     for question in data["questions"]:
         assert set(question) == {
-            "id", "type", "question", "gold", "raw", "phase5", "phase6", "shown", "cost_usd",
-            "latency_s",
+            "id", "type", "question", "gold", "raw", "phase5", "phase6", "shown", "evidence",
+            "cost_usd", "latency_s",
         }  # fmt: skip
         assert set(question["gold"]) == {"text", "derivation"}
         assert set(question["raw"]) == {"declined", "outcome", "view"}
@@ -104,6 +105,19 @@ def test_the_data_file_has_the_fixed_shape(data):
         check_checked(question["phase6"])
         assert isinstance(question["cost_usd"], float) and isinstance(question["latency_s"], float)
         assert len(question["shown"]) == 10 and set(question["shown"]) <= set(data["records"])
+
+
+def test_the_evidence_of_each_dev_question_is_corpus_unit_ids_and_never_an_out_of_scope_one(data):
+    gold = {g["id"]: g for g in read_lines(ROOT / "eval" / "gold.jsonl")}
+    corpus_ids = {u["id"] for u in json.loads(CORPUS.read_text(encoding="utf-8"))["units"]}
+    for question in data["questions"]:
+        found = gold[question["id"]]["evidence"]
+        named = {f"{source}:{bare}" for source in ("ghsa", "nvd", "kev") for bare in found[source]}
+        # A withdrawn advisory (ab-008) is named by the gold but is not in the corpus.
+        assert question["evidence"] == sorted(named & corpus_ids), question["id"]
+        assert not set(found["out_of_scope"]) & {u.split(":", 1)[1] for u in question["evidence"]}
+    assert any(not q["evidence"] for q in data["questions"])  # a question that should be declined
+    assert any(q["evidence"] for q in data["questions"])
 
 
 def test_every_record_link_is_one_the_answer_view_would_build(data):
@@ -167,13 +181,18 @@ def test_the_totals_and_the_checked_replies_match_the_saved_results(data):
 # --- the page --------------------------------------------------------------------------------
 
 
-def test_the_page_script_never_sets_html_or_reaches_for_the_network_except_its_own_data():
-    source = DEMO.joinpath("app.js").read_text(encoding="utf-8")
-    for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
-                   "new Function", "srcdoc", ".style", "setAttribute", "XMLHttpRequest",
-                   "WebSocket", "localStorage", "sendBeacon"):  # fmt: skip
-        assert banned not in source, banned
-    assert source.count("fetch(") == 1 and 'fetch("data.json")' in source
+def test_the_page_scripts_never_set_html_or_reach_for_the_network_except_their_own_files():
+    app = DEMO.joinpath("app.js").read_text(encoding="utf-8")
+    search = DEMO.joinpath("search-core.js").read_text(encoding="utf-8")
+    for source in (app, search):
+        for banned in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(",
+                       "new Function", "srcdoc", ".style", "setAttribute", "XMLHttpRequest",
+                       "WebSocket", "localStorage", "sendBeacon"):  # fmt: skip
+            assert banned not in source, banned
+    # The live search adds one fetch, for the corpus. Any other is a new way out of the page.
+    assert app.count("fetch(") == 2
+    assert 'fetch("data.json")' in app and 'fetch("corpus.json")' in app
+    assert "fetch(" not in search
 
 
 def test_the_page_has_no_inline_script_or_handler_and_loads_only_its_own_files():
@@ -341,7 +360,14 @@ def small_files() -> dict:
                 "answers_with": "verdict",
             },
         ],  # fmt: skip
-        "gold": [{"id": "vr-001", "gold": {"verdict": "yes"}, "derivation": "In the range."}],
+        "gold": [
+            {
+                "id": "vr-001",
+                "gold": {"verdict": "yes"},
+                "derivation": "In the range.",
+                "evidence": {"ghsa": [A], "kev": [], "nvd": [], "out_of_scope": ["CVE-2099-0001"]},
+            }
+        ],
         "raw": [raw],
         "checked_old": [old],
         "checked_new": [checked],
@@ -376,6 +402,8 @@ def test_the_build_makes_the_page_data_from_saved_lines_and_leaves_the_test_spli
         "phase6": {"correct": 1, "of": 1},
     }
     assert "Held back?" not in json.dumps(built)
+    assert question["evidence"] == [f"ghsa:{A}"]
+    assert "CVE-2099-0001" not in json.dumps(built)  # an out-of-scope ID is never published
 
 
 # --- no model, no key, no .env ---------------------------------------------------------------

@@ -12,6 +12,7 @@ Nothing here calls a model.
 
 import json
 import math
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -60,6 +61,27 @@ def run_node(name: str) -> None:
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT, check=False,
     )  # fmt: skip
     assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-1000:]
+
+
+def test_ci_sets_up_a_pinned_node_and_runs_the_page_tests_as_a_step_of_their_own():
+    """The Node tests also run inside pytest, so a missing Node fails them there. The workflow
+    still installs Node on purpose, from a pinned action, and runs the tests where a failure is
+    named as Node's."""
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    job = text[text.index("  test:") : text.index("  eval-frozen:")]
+    # A step that has been commented out is gone, so whole-line comments are not read.
+    job = "\n".join(line for line in job.splitlines() if not line.lstrip().startswith("#"))
+    setup = re.search(r"uses: actions/setup-node@([0-9a-f]{40}) # v\d+\.\d+\.\d+", job)
+    assert setup, "setup-node must be pinned to a full commit hash with its version beside it"
+    assert re.search(r'node-version: "\d+"', job)
+    step = job.index("run: node --test tests/js/*.test.js")
+    assert job.index("setup-node") < step, "Node must be set up before its tests run"
+    assert job.index("run: uv run pytest -q") < step, "pytest keeps its own output when Node fails"
+    # Actions skips the steps after a failed one. pytest runs these tests too, so without this the
+    # step would never run when they fail, and the step would report nothing.
+    assert re.search(
+        r"run: node --test tests/js/\*\.test\.js\n\s+if: \$\{\{ !cancelled\(\) \}\}", job
+    )
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in (ROOT / "tests" / "js").glob("*.test.js")))

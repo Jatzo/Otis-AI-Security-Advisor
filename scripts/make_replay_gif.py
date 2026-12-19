@@ -1,9 +1,11 @@
-"""Makes docs/img/replay-demo.gif: the real replay page, shown on three saved questions.
+"""Makes docs/img/replay-demo.gif: the real replay page, shown on three saved questions and then
+on its live search.
 
 The page in docs/demo/ is served on a local port and shot with headless Edge or Chrome at a height
-tall enough to hold the whole page. ffmpeg then moves a window over each shot and joins the scenes
-into a GIF. Nothing in the picture is drawn by this script: it is the page as it renders. No API
-call is made, and the page makes no request except for its own data file.
+tall enough to hold the part of the page each scene shows. ffmpeg then moves a window over each
+shot and joins the scenes into a GIF. Nothing in the picture is drawn by this script: it is the
+page as it renders. No API call is made, and the page makes no request except for its own files
+(the saved answers and the search corpus).
 
 Needs Edge or Chrome and ffmpeg on the path.
 
@@ -14,12 +16,14 @@ Usage:
 import argparse
 import functools
 import http.server
+import json
 import shutil
 import subprocess
 import sys
 import tempfile
 import threading
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "docs" / "demo"
@@ -29,14 +33,41 @@ WIDTH, VIEW, TALL = 1400, 800, 2900  # the window width, the part of the page sh
 # 12.5 frames a second is a whole 8 hundredths each, the unit a GIF counts in, so the scroll runs
 # evenly.
 FPS, OUT_WIDTH, COLOURS = 12.5, 760, 48
-CARDS, RECORDS = 330, 1000  # how far down the three result cards and the list of records start
-# A question the Phase 6 checker lets through, one it still refuses, and one the model declined.
-# Each scene is (question, waypoints), and a waypoint is (seconds, how far down the page).
+# How far down the page to scroll so the three result cards, the list of records, the search box
+# and the end of the search results sit in the window. The search section sits above the question
+# panel, so these were measured again when it was added (tests/test_replay_gif.py holds them to the
+# real page): the panel moved down by 364 px.
+CARDS, RECORDS = 694, 1364
+SEARCH, LIST_END = 380, 1250
+# A question the Phase 6 checker lets through, one it still refuses, one the model declined, and
+# then the live search for a dev question. A key is a question ID, or "search:" and the ID of the
+# dev question whose text is searched. Each scene is (key, waypoints), and a waypoint is (seconds,
+# how far down the page).
 SCENES = (
     ("dg-003", ((0, 0), (1.6, 0), (2.6, CARDS), (5.2, CARDS), (6.4, RECORDS), (7.4, RECORDS))),
     ("lk-001", ((0, CARDS), (3.2, CARDS))),
     ("ab-001", ((0, CARDS), (3.2, CARDS))),
+    (
+        "search:vr-005",
+        ((0, SEARCH), (3.4, SEARCH), (4.8, LIST_END), (6.4, LIST_END)),
+    ),
 )
+
+
+def fragment(key: str, saved: dict) -> str:
+    """The address fragment that opens a scene: a question ID, or a search for that question."""
+    kind, _, question_id = key.rpartition(":")
+    if not kind:
+        return key
+    text = next((q["question"] for q in saved["questions"] if q["id"] == question_id), None)
+    if text is None:
+        raise SystemExit(f"Scene {key!r} names {question_id}, which is not in data.json.")
+    return "search=" + quote(text, safe="")
+
+
+def picture_name(index: int) -> str:
+    """A file name for a scene's shot. A key may hold a colon, which a Windows file name cannot."""
+    return f"scene-{index}.png"
 
 
 def browser() -> str:
@@ -61,17 +92,17 @@ def serve() -> http.server.ThreadingHTTPServer:
     return server
 
 
-def shoot(exe: str, work: Path, port: int, question: str) -> Path:
-    target = work / f"{question}.png"
+def shoot(exe: str, work: Path, port: int, index: int, address: str) -> Path:
+    target = work / picture_name(index)
     command = [exe, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-               f"--user-data-dir={work / ('p-' + question)}", f"--window-size={WIDTH},{TALL}",
+               f"--user-data-dir={work / f'profile-{index}'}", f"--window-size={WIDTH},{TALL}",
                "--virtual-time-budget=5000", f"--screenshot={target}",
-               f"http://127.0.0.1:{port}/#{question}"]  # fmt: skip
+               f"http://127.0.0.1:{port}/#{address}"]  # fmt: skip
     subprocess.run(  # noqa: S603 - a fixed browser path and a local address we built
         command, capture_output=True, text=True, timeout=120, check=False
     )
     if not target.exists():
-        raise SystemExit(f"The browser made no picture for {question}.")
+        raise SystemExit(f"The browser made no picture for scene {index} ({address[:40]}).")
     return target
 
 
@@ -94,14 +125,15 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     ).parse_args()  # --help prints this script's docstring and exits, and nothing else runs
     exe = browser()
+    saved = json.loads((DEMO / "data.json").read_text(encoding="utf-8"))
     server = serve()
     port = server.server_address[1]
     try:
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder)
             inputs, graph, ends = [], [], []
-            for index, (question, waypoints) in enumerate(SCENES):
-                shot = shoot(exe, work, port, question)
+            for index, (key, waypoints) in enumerate(SCENES):
+                shot = shoot(exe, work, port, index, fragment(key, saved))
                 seconds = waypoints[-1][0]
                 inputs += [
                     "-loop",

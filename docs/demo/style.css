@@ -50,6 +50,22 @@ h1 { margin: 0; }
 .stat .figure { display: block; font-size: 1.6rem; font-weight: 600; }
 .stat .label { font-size: 0.85rem; opacity: 0.75; }
 
+.search { margin: 0 0 1.5rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-top: 0.25rem solid var(--pink); border-radius: 0.5rem; background: #fff; }
+.search h2 { margin: 0 0 0.25rem; font-size: 1.25rem; }
+.search-note { max-width: 46rem; margin: 0 0 0.75rem; font-size: 0.9rem; opacity: 0.85; }
+.search label { display: block; margin-bottom: 0.25rem; font-size: 0.85rem; font-weight: 600; }
+.search input { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--line); border-radius: 0.4rem; background: var(--paper); color: var(--ink); font: inherit; }
+.search input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.search-status { min-height: 1.5rem; margin: 0.4rem 0; font-size: 0.9rem; }
+.hits { display: grid; gap: 0.5rem; margin: 0.5rem 0 1rem; padding-left: 1.8rem; }
+.hits li { padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); overflow-wrap: anywhere; }
+.hits p { margin: 0.15rem 0; }
+.score { font-size: 0.8rem; opacity: 0.7; }
+.needed-note { margin: 0.5rem 0 0.25rem; font-size: 0.9rem; font-weight: 600; }
+.missing { list-style: none; margin: 0 0 1rem; padding: 0; font-size: 0.9rem; }
+.try { margin: 0 0 0.75rem; padding: 0.4rem 0.8rem; border: 1px solid var(--blue); border-radius: 0.4rem; background: #fff; color: var(--ink); font: inherit; font-size: 0.85rem; cursor: pointer; }
+.try:hover, .try:focus-visible { background: rgba(142, 193, 238, 0.28); outline: 2px solid var(--blue); outline-offset: 1px; }
+
 .layout { display: grid; grid-template-columns: minmax(14rem, 20rem) 1fr; gap: 1.5rem; align-items: start; }
 
 .questions { position: relative; list-style: none; margin: 0; padding: 0; max-height: 75vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 0.5rem; background: #fff; }

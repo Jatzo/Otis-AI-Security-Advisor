@@ -19,7 +19,8 @@
       if (spec.what === "list") window.OtisReplay.renderList(box, data, function () {});
       else if (spec.what === "summary") window.OtisReplay.renderSummary(box, data.meta);
       else if (spec.what === "systems") window.OtisReplay.renderSystems(box, data.meta);
-      else window.OtisReplay.renderQuestion(box, data, question);
+      else if (spec.what === "results") window.OtisReplay.renderResults(box, spec.results, spec.needed, spec.declines);
+      else window.OtisReplay.renderQuestion(box, data, question, spec.withSearch ? function () {} : undefined);
     });
     setTimeout(function () {
       document.documentElement.setAttribute("data-pwned", String(window.__pwned));

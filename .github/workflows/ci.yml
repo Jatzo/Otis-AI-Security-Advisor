@@ -16,10 +16,18 @@ jobs:
       - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
         with:
           python-version: "3.12"
+      # The page's own code is tested in Node, so Node is set up here and not left to the runner.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest -q
+      # These also run inside pytest. Actions skips the steps after a failed one, so this step runs
+      # even when pytest failed, and Node reports its own failure beside pytest's.
+      - run: node --test tests/js/*.test.js
+        if: ${{ !cancelled() }}
       - run: uv run python scripts/check_claims.py
 
   eval-frozen:

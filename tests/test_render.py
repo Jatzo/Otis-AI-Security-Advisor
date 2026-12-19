@@ -82,11 +82,17 @@ def need_browser() -> str:
 
 
 def dump(page: Path, fragment: str, profile: Path) -> str:
+    return dump_url(page.resolve().as_uri() + ("#" + fragment if fragment else ""), profile)
+
+
+def dump_url(url: str, profile: Path, size: tuple[int, int] | None = None) -> str:
+    """The page's DOM after it has run, for a file or a local http address. With a size the window
+    is that many pixels wide and tall and has no scrollbars, as in the GIF script's screenshots."""
     browser = need_browser()
-    url = page.resolve().as_uri() + ("#" + fragment if fragment else "")
+    shape = ["--hide-scrollbars", f"--window-size={size[0]},{size[1]}"] if size else []
     command = [
-        browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
-        f"--user-data-dir={profile}", "--virtual-time-budget=4000", "--dump-dom", url,
+        browser, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", *shape,
+        f"--user-data-dir={profile}", "--virtual-time-budget=5000", "--dump-dom", url,
     ]  # fmt: skip
     done = subprocess.run(  # noqa: S603 - a fixed browser path and a file URL we built
         command,
