@@ -36,7 +36,8 @@ Above the question list is a search box. It runs in your browser over `corpus.js
 
 - A blank query shows nothing. A query over 500 characters, or with unreadable characters, shows the same message the full app gives. A query that names none of the 18 packages and no advisory or CVE ID is refused with a sentence, as the full app declines it before it retrieves anything.
 - Each dev question's answer view has a button that searches with that question. A query that equals a dev question's text marks the results that question needs, and lists any needed record outside the top 10. For the questions Otis should decline, the related records are marked "Related", because none of them answers the question.
-- `#search=` followed by an encoded query opens a search. The last change to the address wins, so a question link and a search link do not mix.
+- `#search=` followed by an encoded query opens a search. The last change to the address wins, so a question link and a search link do not mix. Clearing the box puts the open question's link back.
+- When a result scores 0.00 (an exact-ID query gives one real match and nine of these), the status line says that those records match only very common words, so their order is a tie-break.
 - For two dev questions, `vr-001` and `ab-005`, the live top 10 differs from the saved list by one record, because the published text has email addresses and example credentials replaced.
 
 ## What it does not show

@@ -38,6 +38,11 @@ DECLINE_NOTE = (
     "These records are about the question, but none of them answers it, so Otis should decline it."
 )
 TOO_LONG = "Keep the question under 500 characters."
+RENDER_FAILED = "The results could not be shown."
+ZERO_NOTE = (
+    "Records scored 0.00 match only words found in most records, so their order is a tie-break "
+    "and not relevance."
+)
 NOTHING_TYPED = "Type a question about an advisory or a package."
 
 RESULT_TAGS = {"ol", "li", "p", "a", "span", "ul"}
@@ -202,11 +207,9 @@ def test_a_search_link_a_typed_query_and_the_buttons_behave_like_the_real_search
     assert len(load["needed"]) == len(vr5["evidence"]) == 1 and load["missing"] == []
 
     # An empty box shows nothing and clears the address.
-    assert (named["step 0"]["ids"], named["step 0"]["status"], named["step 0"]["hash"]) == (
-        [],
-        "",
-        "",
-    )
+    assert (named["step 0"]["ids"], named["step 0"]["status"]) == ([], "")
+    first_question = data["questions"][0]["id"]
+    assert named["step 0"]["hash"] == "#" + first_question  # the question shown, not nothing
     # Typing searches, and the address follows it.
     assert (
         len(named["step 1"]["ids"]) == 10 and named["step 1"]["hash"] == "#search=requests%20proxy"
@@ -227,7 +230,7 @@ def test_a_search_link_a_typed_query_and_the_buttons_behave_like_the_real_search
     # Off topic, too long and blank queries are refused with the messages the page promises.
     assert (named["step 7"]["status"], named["step 7"]["ids"]) == (OFF_TOPIC, [])
     assert (named["step 8"]["status"], named["step 8"]["ids"]) == (TOO_LONG, [])
-    assert named["step 8"]["hash"] == ""
+    assert named["step 8"]["hash"] == "#lk-003"  # the question open at the time
     assert (named["step 9"]["status"], named["step 9"]["ids"]) == (NOTHING_TYPED, [])
     # A question Otis should decline has a related record, which is not "needed" for an answer.
     declined = named["step 10"]
@@ -278,8 +281,45 @@ def test_an_excerpt_is_never_cut_in_the_middle_of_a_character(tmp_path):
 
 def test_the_probe_counts_a_failure_inside_a_promise_callback_and_not_only_script_errors(tmp_path):
     """Every errors == 0 in this file means something only if a rejected promise would count."""
-    notes = session(tmp_path, "", [], early=[{"breakSearch": True}, {"set": "django 3.0.4"}])
+    notes = session(tmp_path, "", [], early=[{"rejectUnhandled": True}])
     assert notes[0]["errors"] >= 1
+
+
+def test_a_failure_while_building_the_results_is_said_so_and_does_not_leave_loading_on_screen(
+    tmp_path,
+):
+    notes = session(tmp_path, "", [], early=[{"breakSearch": True}, {"set": "django 3.0.4"}])
+    assert notes[0]["status"] == RENDER_FAILED
+    assert notes[0]["ids"] == [] and notes[0]["errors"] == 0
+
+
+def test_a_failure_after_the_hits_are_drawn_takes_them_off_the_page(tmp_path, data):
+    needs_a_list = question(data, "mh-004")["question"]
+    plan = [{"breakRender": True}, {"set": needs_a_list}]
+    notes = session(tmp_path, "", plan)
+    assert notes[-1]["status"] == RENDER_FAILED
+    assert notes[-1]["ids"] == [] and notes[-1]["errors"] == 0
+
+
+def test_an_id_query_says_why_most_of_its_results_score_zero_and_an_ordinary_one_does_not(
+    tmp_path,
+):
+    by_id = session(tmp_path / "id", "search=GHSA-3gh2-xw74-jmcw", [])[0]
+    assert by_id["status"].startswith("The top 10 of") and ZERO_NOTE in by_id["status"]
+    ordinary = session(tmp_path / "words", "search=django%203.0.4", [])[0]
+    assert ZERO_NOTE not in ordinary["status"]
+
+
+def test_clearing_the_box_puts_the_open_question_back_in_the_address(tmp_path):
+    plan = [{"set": "django 3.0.4"}, {"set": ""}, {"set": "django 3.0.4"}, {"set": "x" * 501}]
+    notes = session(tmp_path, "lk-003", plan)
+    assert [n["hash"] for n in notes[2::2]] == ["#lk-003", "#lk-003"]
+    assert "lk-003" in notes[2]["kicker"] and "lk-003" in notes[4]["kicker"]
+
+
+def test_a_page_with_no_question_yet_clears_the_address_when_the_box_is_cleared(tmp_path):
+    notes = session(tmp_path, "", [], saved_file=False, early=[{"set": "django"}, {"set": ""}])
+    assert notes[0]["hash"] == ""
 
 
 def test_a_refused_address_write_does_not_stop_the_search(tmp_path):

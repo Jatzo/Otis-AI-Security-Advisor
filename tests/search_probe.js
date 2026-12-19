@@ -79,14 +79,28 @@
       window.location.hash = item.hash;
     } else if (item.click !== undefined) {
       document.querySelector(item.click).click();
+    } else if (item.rejectUnhandled) {
+      Promise.reject(new Error("nobody catches this"));
     } else if (item.breakSearch) {
-      // A search that throws while the page builds results: its callback rejects, and that is
-      // something a visitor would not see, so the probe has to count it.
+      // A search that throws while the page builds results: the page catches it and says so.
       window.OtisSearch.createSearch = function () {
         return {
           onTopic: function () { return true; },
           search: function () { throw new Error("a broken search"); }
         };
+      };
+    } else if (item.breakRender) {
+      // A failure after the list of hits is already on the page: the next thing added throws.
+      var add = Element.prototype.appendChild;
+      var armed = false;
+      Element.prototype.appendChild = function (node) {
+        if (armed) {
+          armed = false;
+          throw new Error("a broken render");
+        }
+        var added = add.call(this, node);
+        if (this.id === "search-results" && node.className === "hits") armed = true;
+        return added;
       };
     } else if (item.breakHistory) {
       // A browser may refuse many address writes in a short time (Safari throws after about 100).

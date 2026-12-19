@@ -16,6 +16,10 @@
   var LOAD_FAILED = "The records could not be loaded. Serve this folder with " +
     "python -m http.server and open it from there.";
   var NO_SEARCH = "The search could not start on this page.";
+  var RENDER_FAILED = "The results could not be shown.";
+  var PRINTS_AS_ZERO = 0.005; // a score below this shows as 0.00, to the two places the page prints
+  var ZERO_NOTE = " Records scored 0.00 match only words found in most records, so their order is " +
+    "a tie-break and not relevance.";
   var BASES = {
     ghsa: "https://github.com/advisories/",
     cve: "https://nvd.nist.gov/vuln/detail/"
@@ -343,9 +347,12 @@
   }
 
   // Writes the query into the address without adding a history entry. The address is only written
-  // for a query that passed the gate, so encodeURIComponent never sees a lone surrogate.
-  function writeHash(query) {
-    var hash = query === null ? "" : SEARCH_HASH + encodeURIComponent(query);
+  // for a query that passed the gate, so encodeURIComponent never sees a lone surrogate. With no
+  // query the address goes back to the question on show, if there is one.
+  function writeHash(query, question) {
+    var hash = "";
+    if (query !== null) hash = SEARCH_HASH + encodeURIComponent(query);
+    else if (question) hash = "#" + question;
     if (window.location.hash === hash) return;
     try {
       window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
@@ -367,6 +374,7 @@
     var index = null;
     var loading = null;
     var ticket = 0;
+    var shown = null;
 
     function load() {
       if (index) return Promise.resolve(index);
@@ -396,13 +404,13 @@
       }
       if (query === "") {
         status.textContent = "";
-        writeHash(null);
+        writeHash(null, shown);
         return;
       }
       var problem = window.OtisSearch.questionProblem(query);
       if (problem) {
         status.textContent = problem;
-        writeHash(null);
+        writeHash(null, shown);
         return;
       }
       writeHash(query);
@@ -421,11 +429,23 @@
           : entries.length === 1 ? "1 record matches, best first."
           : entries.length < SHOWN ? entries.length + " records match, best first."
           : "The top " + SHOWN + " of " + found.total.toLocaleString("en-GB") + " records, best first.";
+        if (entries.some(function (entry) { return entry.score < PRINTS_AS_ZERO; })) {
+          status.textContent += ZERO_NOTE;
+        }
         var dev = devQuestions.get(query.trim());
         renderResults(out, entries, dev ? dev.evidence : null, dev ? dev.type === "abstain" : false);
       }, function () {
         if (mine === ticket) status.textContent = LOAD_FAILED;
+      }).catch(function () {
+        // The corpus loaded, but something went wrong building the results.
+        if (mine !== ticket) return;
+        out.replaceChildren();
+        status.textContent = RENDER_FAILED;
       });
+    }
+
+    function setShown(questionId) {
+      shown = questionId;
     }
 
     function setQuestions(questions) {
@@ -436,7 +456,7 @@
     }
 
     input.addEventListener("input", function () { run(input.value); });
-    return { input: input, run: run, setQuestions: setQuestions };
+    return { input: input, run: run, setQuestions: setQuestions, setShown: setShown };
   }
 
   window.OtisReplay = {
@@ -486,6 +506,7 @@
       // quiet: the address holds a search, so the question shown first must not overwrite it.
       function show(question, bringIntoView, quiet) {
         current = question.id;
+        if (searching) searching.setShown(question.id);
         renderQuestion(detail, data, question, searching ? searchWith : undefined);
         markSelected(buttons, question.id, bringIntoView);
         if (!quiet && QUESTION_ID.test(question.id)) window.location.hash = question.id;
