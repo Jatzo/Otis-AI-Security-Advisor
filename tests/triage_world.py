@@ -17,6 +17,27 @@ INFO = SnapshotInfo(id="abc123abc123", date="2026-12-19")
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
+V3_CRITICAL = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"  # 9.8
+V3_HIGH = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N"  # 7.5
+V4_ONLY = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"  # 10.0
+
+
+def nvd_record(cve: str, vector: str | None = None, v4: str | None = None) -> dict:
+    metrics: dict = {}
+    if vector:
+        metrics["cvssMetricV31"] = [{"type": "Primary", "cvssData": {"vectorString": vector}}]
+    if v4:
+        metrics["cvssMetricV40"] = [{"type": "Primary", "cvssData": {"vectorString": v4}}]
+    return {
+        "id": cve,
+        "published": "2026-01-01T00:00:00.000",
+        "vulnStatus": "Analyzed",
+        "descriptions": [{"lang": "en", "value": f"NVD describes {cve}."}],
+        "metrics": metrics,
+        "configurations": [],
+    }
+
+
 def events(introduced: str | None, fixed: str | None = None, last: str | None = None) -> list[dict]:
     found: list[dict] = [{"introduced": introduced if introduced is not None else "0"}]
     if fixed is not None:
@@ -38,6 +59,7 @@ def advisory(
     *entries: dict,
     cves: tuple[str, ...] = (),
     vector: str | None = None,
+    v4: str | None = None,
     label: str | None = "HIGH",
     published: str = "2026-01-10T00:00:00Z",
 ) -> dict:
@@ -48,7 +70,10 @@ def advisory(
         "details": "",
         "published": published,
         "database_specific": {"severity": label},
-        "severity": [{"type": "CVSS_V3", "score": vector}] if vector else [],
+        "severity": [
+            *([{"type": "CVSS_V3", "score": vector}] if vector else []),
+            *([{"type": "CVSS_V4", "score": v4}] if v4 else []),
+        ],
         "affected": list(entries),
     }
 

@@ -1,0 +1,230 @@
+"""The decision table. Every rule has a test, the order is tested, and a stored decision can be
+rebuilt from its own inputs and give the same answer whenever it is replayed."""
+
+from datetime import UTC, datetime
+
+import pytest
+from triage_world import (
+    INFO,
+    NOW,
+    V3_CRITICAL,
+    V3_HIGH,
+    advisory,
+    affected_entry,
+    build,
+    events,
+    nvd_record,
+    quality_of,
+)
+
+from advisor.triage.data import SnapshotInfo, TriageData
+from advisor.triage.decide import RULES, TABLE_VERSION, apply_table, decide
+from advisor.triage.project import parse
+
+BASE = {
+    "package": "django",
+    "advisory_id": "GHSA-mmmm-mmmm-mmmm",
+    "pin": "3.0.4",
+    "exposure": "internal",
+    "importance": "normal",
+    "critical": "false",
+    "exploitation": "none",
+    "published": "2026-12-19T00:00:00Z",
+    "as_of": "2026-12-19T12:00:00+00:00",
+    "kev_fetched_at": "2026-12-19T09:00:00Z",
+    "act_hours": "24",
+    "attend_days": "7",
+    "track_star_days": "30",
+    "track_days": "90",
+    "v4_only": "false",
+}
+
+
+def table(**changes):
+    return apply_table({**BASE, **changes})
+
+
+@pytest.mark.parametrize(
+    ("changes", "rule", "decision"),
+    [
+        ({"exposure": "open", "critical": "true"}, "R1", "Act"),
+        ({"exposure": "open", "critical": "true", "exploitation": "active"}, "R1", "Act"),
+        ({"exploitation": "active"}, "R2", "Attend"),
+        ({"exposure": "open", "exploitation": "unknown"}, "R2", "Attend"),
+        ({"exposure": "open"}, "R3", "Track*"),
+        ({"critical": "true"}, "R3", "Track*"),
+        ({"importance": "high"}, "R3", "Track*"),
+        ({}, "R4", "Track"),
+        ({"exploitation": "unknown"}, "R4", "Track"),
+    ],
+)
+def test_each_rule_fires_for_its_own_case_and_names_itself(changes, rule, decision):
+    found = table(**changes)
+
+    assert (found.rule, found.decision) == (rule, decision)
+
+
+def test_the_rules_are_in_order_so_a_critical_open_exploited_flaw_is_act_and_not_attend():
+    assert [r.rule for r in RULES] == ["R1", "R2", "R3", "R4"]
+    assert table(exposure="open", critical="true", exploitation="active").rule == "R1"
+
+
+def test_unknown_exploitation_never_lowers_a_decision_below_what_none_would_give():
+    order = ["Act", "Attend", "Track*", "Track"]
+    for changes in ({}, {"exposure": "open"}, {"importance": "high"}, {"critical": "true"}):
+        unknown = table(exploitation="unknown", **changes).decision
+        none = table(exploitation="none", **changes).decision
+        assert order.index(unknown) <= order.index(none), changes
+
+
+def test_the_due_time_is_the_window_after_the_advisory_was_published():
+    act = table(exposure="open", critical="true")
+    attend = table(exploitation="active")
+
+    assert act.due == datetime(2026, 12, 20, 0, 0, tzinfo=UTC)
+    assert attend.due == datetime(2026, 12, 26, 0, 0, tzinfo=UTC)
+    assert act.clock_from == "advisory_published"
+
+
+def test_a_decision_past_its_due_time_is_overdue_and_one_inside_it_is_not():
+    late = table(published="2026-01-01T00:00:00Z", exploitation="active")
+    in_time = table(exploitation="active")
+
+    assert late.overdue and not in_time.overdue
+
+
+def test_with_no_published_date_the_clock_starts_when_the_finding_is_first_seen():
+    found = table(published="", exposure="open", critical="true")
+
+    assert found.clock_from == "first_seen"
+    assert found.due == datetime(2026, 12, 20, 12, 0, tzinfo=UTC)
+
+
+def test_the_windows_come_from_the_inputs_so_a_project_can_change_them():
+    found = table(exploitation="active", attend_days="3")
+
+    assert found.due == datetime(2026, 12, 22, 0, 0, tzinfo=UTC)
+
+
+def test_a_critical_flaw_on_an_internal_system_is_noted_and_not_given_24_hours():
+    found = table(critical="true")
+
+    assert found.rule == "R3" and any("internal" in n for n in found.notes)
+
+
+def test_a_v4_only_finding_and_unknown_exploitation_are_noted():
+    found = table(v4_only="true", exploitation="unknown")
+
+    assert any("v4" in n for n in found.notes) and any("unknown" in n for n in found.notes)
+
+
+@pytest.mark.parametrize(
+    ("changes", "stale"),
+    [
+        # "none" from an old list could hide a CVE listed since, so it is flagged
+        ({"kev_fetched_at": "2026-12-16T00:00:00Z"}, True),
+        ({"kev_fetched_at": ""}, True),
+        ({"exposure": "open", "kev_fetched_at": "2026-12-16T00:00:00Z"}, True),
+        ({"kev_fetched_at": "2026-12-19T09:00:00Z"}, False),
+        # a list fetched after the run's clock does not fit the clock, which is also flagged
+        ({"kev_fetched_at": "2026-12-20T09:00:00Z"}, True),
+        # Act never reads KEV, and an active finding is already at the top of what KEV can say
+        ({"exposure": "open", "critical": "true", "kev_fetched_at": "2026-12-16T00:00:00Z"}, False),
+        ({"exploitation": "active", "kev_fetched_at": "2026-12-16T00:00:00Z"}, False),
+        # unknown exploitation is already said, and a banner covers an empty table
+        ({"exploitation": "unknown", "kev_fetched_at": "2026-12-16T00:00:00Z"}, False),
+    ],
+)
+def test_a_finding_is_stale_when_an_old_kev_list_could_be_hiding_a_newly_listed_cve(changes, stale):
+    assert table(**changes).stale_inputs is stale
+
+
+def test_the_stale_flag_depends_on_the_stored_clock_so_a_replay_later_gives_the_same_flag():
+    stored = table(kev_fetched_at="2026-12-19T09:00:00Z")
+
+    replayed = apply_table(stored.inputs)
+
+    assert replayed == stored and not replayed.stale_inputs
+
+
+def test_the_decision_carries_a_table_version_and_an_empty_rationale_for_a_later_step():
+    found = table()
+
+    assert found.table_version == TABLE_VERSION and len(TABLE_VERSION) == 12
+    assert found.rationale == ""
+
+
+def make_data(record, nvd=(), kev=(), fetched=None):
+    db = build([record], nvd=list(nvd), kev=list(kev))
+    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {"kev": "2026-12-19T09:00:00Z"})
+    return TriageData(db, info, NOW, unreadable=quality_of(db))
+
+
+def test_a_decision_gathered_from_a_store_can_be_replayed_from_its_stored_inputs():
+    entry = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
+    record = advisory("GHSA-mmmm-mmmm-mmmm", entry, cves=("CVE-2026-0001",), vector=V3_CRITICAL)
+    kev = [
+        {"cve": "CVE-2026-0001", "dateAdded": "2026-12-10", "vendorProject": "v", "product": "p"}
+    ]
+    project = parse('exposure = "open"\nimportance = "high"\n')
+
+    found = decide(make_data(record, kev=kev), project, "django", "3.0.4", "GHSA-mmmm-mmmm-mmmm")
+
+    assert (found.rule, found.decision) == ("R1", "Act")
+    assert found.inputs["exploitation"] == "active" and found.inputs["kev_cves"] == "CVE-2026-0001"
+    assert found.inputs["score"] == "9.8" and found.inputs["basis"] == "github"
+    assert apply_table(found.inputs) == found
+
+
+def test_a_package_override_in_the_project_file_changes_the_decision():
+    entry = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
+    record = advisory("GHSA-mmmm-mmmm-mmmm", entry, cves=("CVE-2026-0002",), vector=V3_HIGH)
+    other_on_kev = [{"cve": "CVE-2026-0001", "dateAdded": "2026-12-10", "vendorProject": "v"}]
+    project = parse(
+        'exposure = "internal"\nimportance = "normal"\n[packages.django]\nexposure = "open"\n'
+    )
+
+    found = decide(make_data(record, kev=other_on_kev), project, "django", "3.0.4", record["id"])
+
+    assert found.inputs["exposure"] == "open" and found.rule == "R3"
+    assert found.inputs["exploitation"] == "none"
+
+
+def test_a_cve_nvd_has_scored_critical_makes_an_open_system_act():
+    entry = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
+    record = advisory("GHSA-mmmm-mmmm-mmmm", entry, cves=("CVE-2026-0001",), vector=V3_HIGH)
+    nvd = [nvd_record("CVE-2026-0001", V3_CRITICAL)]
+    project = parse('exposure = "open"\nimportance = "normal"\n')
+
+    found = decide(make_data(record, nvd=nvd), project, "django", "3.0.4", "GHSA-mmmm-mmmm-mmmm")
+
+    assert found.rule == "R1" and found.inputs["basis"] == "nvd:CVE-2026-0001"
+
+
+def test_a_missing_v3_score_is_noted_so_a_quiet_not_critical_is_never_silent():
+    assert any("no CVSS v3 score" in n for n in table(score="").notes)
+    assert not any("no CVSS v3 score" in n for n in table(score="7.5").notes)
+    assert not any("no CVSS v3 score" in n for n in table(score="", v4_only="true").notes)
+
+
+def test_a_due_time_is_always_in_utc_whatever_offset_the_clock_had():
+    found = table(published="", as_of="2026-12-19T12:00:00+05:00", exposure="open", critical="true")
+
+    assert found.due == datetime(2026, 12, 20, 7, 0, tzinfo=UTC)
+    assert found.due.utcoffset().total_seconds() == 0
+
+
+def test_the_first_seen_clock_is_said_in_a_note():
+    assert any("first seen" in n for n in table(published="").notes)
+
+
+def test_the_table_version_changes_when_the_thresholds_it_depends_on_change(monkeypatch):
+    from advisor.triage import decide as module
+
+    assert module.table_version(critical=9.0, kev_limit=48) != module.table_version(
+        critical=8.0, kev_limit=48
+    )
+    assert module.table_version(critical=9.0, kev_limit=48) != module.table_version(
+        critical=9.0, kev_limit=24
+    )
+    assert module.table_version(critical=9.0, kev_limit=48) == TABLE_VERSION

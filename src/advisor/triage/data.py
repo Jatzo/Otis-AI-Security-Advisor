@@ -6,7 +6,8 @@ table holds partial rows for packages outside the 18.
 """
 
 import sqlite3
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from advisor.triage.quality import Quality
@@ -19,6 +20,16 @@ class SnapshotInfo:
 
     id: str
     date: str
+    # When each source was fetched, from the snapshot's manifest: kev, nvd and osv.
+    fetched: Mapping[str, str] = field(default_factory=dict)
+    newest: bool = True  # False when the registry holds a newer snapshot
+
+
+@dataclass(frozen=True)
+class KevEntry:
+    cve: str
+    date_added: str | None
+    catalogue: str
 
 
 @dataclass(frozen=True)
@@ -90,3 +101,14 @@ class TriageData:
             )
             for record_id, found in grouped.items()
         ]
+
+    def kev_entry(self, cve: str) -> KevEntry | None:
+        row = self.db.execute(
+            "SELECT cve_id, date_added, catalogue FROM kev WHERE cve_id = ?", (cve,)
+        ).fetchone()
+        return KevEntry(*row) if row else None
+
+    def kev_catalogue(self) -> str | None:
+        """The catalogue version the KEV table holds, or None when the table is empty."""
+        row = self.db.execute("SELECT catalogue FROM kev LIMIT 1").fetchone()
+        return row[0] if row else None
