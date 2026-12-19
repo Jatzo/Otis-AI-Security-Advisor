@@ -1,0 +1,79 @@
+"""A small in-memory store for the triage tests, built with the real schema and the real loaders.
+
+`advisory()` writes an OSV-shaped GitHub advisory with whatever ranges a test needs. Nothing here
+reads data/ or the network, so the tests run in CI where the real store is absent.
+"""
+
+import sqlite3
+from collections.abc import Sequence
+from datetime import UTC, datetime
+
+from advisor import store
+from advisor.packages import PACKAGES
+from advisor.triage.data import SnapshotInfo
+from advisor.triage.quality import Quality
+
+INFO = SnapshotInfo(id="abc123abc123", date="2026-12-19")
+NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
+
+
+def events(introduced: str | None, fixed: str | None = None, last: str | None = None) -> list[dict]:
+    found: list[dict] = [{"introduced": introduced if introduced is not None else "0"}]
+    if fixed is not None:
+        found.append({"fixed": fixed})
+    if last is not None:
+        found.append({"last_affected": last})
+    return found
+
+
+def affected_entry(ecosystem: str, package: str, *ranges: tuple[str, list[dict]]) -> dict:
+    return {
+        "package": {"ecosystem": ecosystem, "name": package},
+        "ranges": [{"type": kind, "events": evs} for kind, evs in ranges],
+    }
+
+
+def advisory(
+    record_id: str,
+    *entries: dict,
+    cves: tuple[str, ...] = (),
+    vector: str | None = None,
+    label: str | None = "HIGH",
+    published: str = "2026-01-10T00:00:00Z",
+) -> dict:
+    return {
+        "id": record_id,
+        "aliases": list(cves),
+        "summary": f"A flaw ({record_id})",
+        "details": "",
+        "published": published,
+        "database_specific": {"severity": label},
+        "severity": [{"type": "CVSS_V3", "score": vector}] if vector else [],
+        "affected": list(entries),
+    }
+
+
+def build(
+    advisories: list[dict], nvd: Sequence[dict] = (), kev: Sequence[dict] = ()
+) -> sqlite3.Connection:
+    """A store holding these advisories, NVD records and KEV entries, loaded the way ingest does."""
+    db = sqlite3.connect(":memory:")
+    db.executescript(store.SCHEMA)
+    db.executemany("INSERT INTO corpus_packages VALUES (?,?)", PACKAGES)
+    for record in advisories:
+        store.load_ghsa(db, record, "0" * 64)
+    for record in nvd:
+        store.load_nvd(db, record, "0" * 64)
+    if kev:
+        store.load_kev(
+            db,
+            {"catalogVersion": "test", "vulnerabilities": [{"cveID": c["cve"], **c} for c in kev]},
+        )
+    db.commit()
+    return db
+
+
+def quality_of(db: sqlite3.Connection, counts: dict | None = None) -> Quality:
+    """The data-quality result for this store: the counts given, over the advisories it holds."""
+    shas = dict(db.execute("SELECT record_id, raw_sha256 FROM records WHERE source = 'ghsa'"))
+    return Quality(INFO.id, counts or {}, shas)

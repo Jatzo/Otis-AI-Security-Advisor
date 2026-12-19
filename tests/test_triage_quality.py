@@ -1,0 +1,192 @@
+"""The count of advisories the store holds no ranges for, which the store itself cannot show."""
+
+import pytest
+
+from advisor import snapshots
+from advisor.ingest import raw
+from advisor.triage.quality import quality_for, unreadable_counts
+
+
+def osv(record_id, package, ecosystem="PyPI", ranges=None, versions=None):
+    entry = {"package": {"ecosystem": ecosystem, "name": package}}
+    if ranges is not None:
+        entry["ranges"] = ranges
+    if versions is not None:
+        entry["versions"] = versions
+    return {"id": record_id, "affected": [entry]}
+
+
+def ecosystem_range(*events):
+    return {"type": "ECOSYSTEM", "events": list(events)}
+
+
+def write(folder, *records):
+    for record in records:
+        raw.write_record(folder, record["id"], record)
+    return folder
+
+
+def test_an_advisory_with_a_readable_range_is_not_counted(tmp_path):
+    folder = write(
+        tmp_path,
+        osv(
+            "GHSA-mmmm-mmmm-mmmm",
+            "django",
+            ranges=[ecosystem_range({"introduced": "3.0"}, {"fixed": "3.0.5"})],
+        ),
+    )
+
+    assert unreadable_counts(folder) == {}
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        osv(
+            "GHSA-ffff-ffff-ffff",
+            "django",
+            ranges=[{"type": "GIT", "events": [{"introduced": "abc"}]}],
+        ),
+        osv("GHSA-gggg-gggg-gggg", "django", versions=["3.0.1", "3.0.2"]),
+        osv("GHSA-hhhh-hhhh-hhhh", "django", ranges=[ecosystem_range()]),
+        osv("GHSA-jjjj-jjjj-jjjj", "django"),
+    ],
+    ids=["git only", "versions only", "empty events", "nothing at all"],
+)
+def test_an_advisory_that_names_a_corpus_package_but_gives_no_range_is_counted(tmp_path, record):
+    folder = write(tmp_path, record)
+
+    assert unreadable_counts(folder) == {("PyPI", "django"): 1}
+
+
+def test_a_package_outside_the_corpus_is_ignored_and_each_advisory_counts_once_per_package(
+    tmp_path,
+):
+    folder = write(
+        tmp_path,
+        osv("GHSA-mmmm-mmmm-mmmm", "somethingelse", versions=["1.0"]),
+        osv(
+            "GHSA-ffff-ffff-ffff", "lodash", ecosystem="npm", ranges=[{"type": "GIT", "events": []}]
+        ),
+        {
+            "id": "GHSA-gggg-gggg-gggg",
+            "affected": [
+                {"package": {"ecosystem": "PyPI", "name": "flask"}, "versions": ["1"]},
+                {"package": {"ecosystem": "PyPI", "name": "flask"}, "versions": ["2"]},
+            ],
+        },
+    )
+
+    assert unreadable_counts(folder) == {("npm", "lodash"): 1, ("PyPI", "flask"): 1}
+
+
+COMMITTED = [s for s in snapshots.load() if (s.sample / "osv").is_dir()]
+
+
+@pytest.mark.parametrize("snap", COMMITTED, ids=lambda s: s.date)
+def test_the_committed_samples_have_no_advisory_the_store_would_lose(snap):
+    assert unreadable_counts(snap.sample / "osv") == {}
+
+
+def test_a_second_entry_with_no_range_is_not_hidden_by_a_sibling_that_has_one(tmp_path):
+    record = {
+        "id": "GHSA-mmmm-mmmm-mmmm",
+        "affected": [
+            {
+                "package": {"ecosystem": "PyPI", "name": "django"},
+                "ranges": [ecosystem_range({"introduced": "3.0"}, {"fixed": "3.0.5"})],
+            },
+            {"package": {"ecosystem": "PyPI", "name": "django"}, "versions": ["2.0.1"]},
+        ],
+    }
+
+    assert unreadable_counts(write(tmp_path, record)) == {("PyPI", "django"): 1}
+
+
+def test_a_listed_version_that_the_ranges_do_not_cover_is_counted_as_unreadable(tmp_path):
+    entry = {
+        "package": {"ecosystem": "PyPI", "name": "requests"},
+        "ranges": [ecosystem_range({"introduced": "0"}, {"fixed": "1.2.0"})],
+        "versions": ["1.0", "1.2.3"],  # OSV says 1.2.3 is affected, the ranges say it is fixed
+    }
+
+    found = unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]}))
+
+    assert found == {("PyPI", "requests"): 1}
+
+
+def test_listed_versions_the_ranges_do_cover_cost_nothing(tmp_path):
+    entry = {
+        "package": {"ecosystem": "PyPI", "name": "requests"},
+        "ranges": [ecosystem_range({"introduced": "0"}, {"fixed": "1.2.0"})],
+        "versions": ["1.0", "1.1.9"],
+    }
+
+    assert (
+        unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]})) == {}
+    )
+
+
+def test_a_listed_version_that_does_not_parse_is_counted_as_unreadable(tmp_path):
+    entry = {
+        "package": {"ecosystem": "PyPI", "name": "requests"},
+        "ranges": [ecosystem_range({"introduced": "0"}, {"fixed": "1.2.0"})],
+        "versions": ["not a version"],
+    }
+
+    found = unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]}))
+
+    assert found == {("PyPI", "requests"): 1}
+
+
+def test_a_folder_with_no_advisories_is_an_error_and_not_a_clean_count(tmp_path):
+    with pytest.raises(ValueError, match="no advisories"):
+        unreadable_counts(tmp_path / "missing")
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(ValueError, match="no advisories"):
+        unreadable_counts(tmp_path / "empty")
+
+
+def test_the_quality_check_reports_how_many_advisories_it_read(tmp_path):
+    folder = write(
+        tmp_path,
+        osv(
+            "GHSA-mmmm-mmmm-mmmm",
+            "django",
+            ranges=[ecosystem_range({"introduced": "0"}, {"fixed": "3"})],
+        ),
+        osv("GHSA-ffff-ffff-ffff", "django", versions=["1"]),
+    )
+
+    found = quality_for("abc123abc123", folder)
+
+    assert found.snapshot_id == "abc123abc123"
+    assert dict(found.counts) == {("PyPI", "django"): 1}
+    assert set(found.shas) == {"GHSA-mmmm-mmmm-mmmm", "GHSA-ffff-ffff-ffff"}
+    assert all(len(sha) == 64 for sha in found.shas.values())
+
+
+def test_a_folder_of_other_records_is_an_error_too(tmp_path):
+    (tmp_path / "kev").mkdir()
+    raw.write_record(tmp_path / "kev", "known_exploited_vulnerabilities", {"vulnerabilities": []})
+
+    with pytest.raises(ValueError, match="no advisories"):
+        unreadable_counts(tmp_path / "kev")
+
+
+def test_a_null_versions_list_or_a_range_with_no_type_is_counted_and_does_not_crash(tmp_path):
+    folder = write(
+        tmp_path,
+        {
+            "id": "GHSA-mmmm-mmmm-mmmm",
+            "affected": [{"package": {"ecosystem": "PyPI", "name": "django"}, "versions": None}],
+        },
+        {
+            "id": "GHSA-ffff-ffff-ffff",
+            "affected": [
+                {"package": {"ecosystem": "PyPI", "name": "flask"}, "ranges": [{"events": []}]}
+            ],
+        },
+    )
+
+    assert unreadable_counts(folder) == {("PyPI", "django"): 1, ("PyPI", "flask"): 1}
