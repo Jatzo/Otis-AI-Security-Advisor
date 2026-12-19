@@ -147,3 +147,20 @@ def test_a_manifest_with_a_bad_fetch_time_is_exit_2_and_one_plain_line(
 
     assert run(files) == 2
     assert "manifest" in capsys.readouterr().err
+
+
+def test_a_character_the_console_cannot_encode_is_replaced_and_never_a_traceback(
+    files, capsys, monkeypatch
+):
+    import io
+
+    (files / "requirements.txt").write_text(
+        "django==3.0.4\n--index-url https://ex\u2192mple.org\n", "utf-8"
+    )
+    console = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr("sys.stdout", console)
+
+    assert run(files) == 0
+
+    console.flush()
+    assert b"ex?mple.org" in console.buffer.getvalue()

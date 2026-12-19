@@ -68,6 +68,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--as-of", help="the run's clock, with a time zone; default now")
     run.add_argument("--json", action="store_true", help="print the report as JSON")
     args = parser.parse_args(argv)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")  # a requirements line can hold any character
     try:
         report = run_triage(args.requirements, args.project, args.snapshot, parse_clock(args.as_of))
     except (
