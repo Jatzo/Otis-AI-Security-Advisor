@@ -128,6 +128,7 @@ def write_sample(
     again."""
     with closing(store.open_readonly(db_path)) as db:
         chosen = choose(db, allow_unmatched)
+    unmatched = sorted(set(RULES) - set(chosen))
     advisory_ids = sorted({checked(record_id) for record_id in chosen.values()})
     staging = sample_root.with_name(sample_root.name + ".new")
     shutil.rmtree(staging, ignore_errors=True)
@@ -150,7 +151,7 @@ def write_sample(
         catalogue["count"] = len(catalogue["vulnerabilities"])
         raw.write_record(staging / "kev", CATALOGUE_ID, catalogue)
         summary: dict = {"snapshot_id": snapshot_id, "chosen_by": chosen}
-        if unmatched := sorted(set(RULES) - set(chosen)):
+        if unmatched:
             summary["unmatched"] = unmatched  # a case this snapshot no longer has, said openly
         text = json.dumps(summary, indent=1, sort_keys=True) + raw.LF
         (staging / "chosen.json").write_text(text, encoding="utf-8", newline=raw.LF)
@@ -160,4 +161,7 @@ def write_sample(
     if sample_root.exists():
         shutil.rmtree(sample_root)
     staging.rename(sample_root)
-    return {"advisories": len(advisory_ids), "nvd_records": len(cve_ids), "rules": len(chosen)}
+    result = {"advisories": len(advisory_ids), "nvd_records": len(cve_ids), "rules": len(chosen)}
+    if unmatched:
+        result["unmatched"] = unmatched
+    return result

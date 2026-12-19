@@ -98,7 +98,7 @@ def test_the_corpus_has_the_units_the_snapshot_holds_and_no_email_or_example_cre
 
 
 def test_the_corpus_was_made_from_this_snapshot_and_not_another(snap):
-    pinned = json.loads(Path(snapshots.load()[0].corpus).read_text(encoding="utf-8"))
+    pinned = json.loads(snapshots.find(PINNED).corpus.read_text(encoding="utf-8"))
     new_ids = {u["id"] for u in corpus(snap)["units"]}
     old_ids = {u["id"] for u in pinned["units"]}
 

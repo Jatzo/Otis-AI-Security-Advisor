@@ -18,9 +18,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = Path("data") / "snapshots.json"
 ENV = "ADVISOR_SNAPSHOT"
-PINNED = (
-    "2026-11-01"  # the snapshot the frozen evals, the saved answers and the ingest defaults use
-)
+# The snapshot the frozen evals, the saved answers and the ingest defaults use.
+PINNED = "2026-11-01"
 FIELDS = ("raw", "manifest", "store", "releases", "corpus", "sample", "report")
 # Each path must sit strictly inside the folder its kind of file belongs in. A sample folder is
 # deleted and rebuilt, so an entry must never point one at eval/, docs/ or the repository itself.

@@ -191,4 +191,4 @@ def test_an_allowed_gap_is_written_down_in_the_sample_and_is_otherwise_an_error(
 
     written = json.loads((snapshot / "out" / "chosen.json").read_text(encoding="utf-8"))
     assert written["unmatched"] == ["an advisory nobody wrote"]
-    assert result["rules"] == 1
+    assert result["rules"] == 1 and result["unmatched"] == ["an advisory nobody wrote"]

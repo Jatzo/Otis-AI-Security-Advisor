@@ -145,10 +145,11 @@ def main() -> int:
     exe = browser()
     saved = json.loads((DEMO / "data.json").read_text(encoding="utf-8"))
     site = tempfile.TemporaryDirectory()
-    prepare_site(Path(site.name))
-    server = serve(Path(site.name))
-    port = server.server_address[1]
+    server = None
     try:
+        prepare_site(Path(site.name))
+        server = serve(Path(site.name))
+        port = server.server_address[1]
         with tempfile.TemporaryDirectory() as folder:
             work = Path(folder)
             inputs, graph, ends = [], [], []
@@ -182,7 +183,8 @@ def main() -> int:
             if done.returncode != 0:
                 raise SystemExit("ffmpeg failed:\n" + done.stderr)
     finally:
-        server.shutdown()
+        if server:
+            server.shutdown()
         site.cleanup()
     print(f"Wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB).")
     return 0
