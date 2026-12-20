@@ -9,9 +9,12 @@ only the 24 hours and says "days" for the rest.
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from packaging.utils import canonicalize_name
 
+Exposure = Literal["open", "internal"]
+Importance = Literal["high", "normal"]
 EXPOSURES = ("open", "internal")
 IMPORTANCES = ("high", "normal")
 WINDOW_NAMES = ("act_hours", "attend_days", "track_star_days", "track_days")
@@ -33,14 +36,13 @@ class Windows:
 
 @dataclass(frozen=True)
 class Project:
-    exposure: str
-    importance: str
+    exposure: Exposure
+    importance: Importance
     windows: Windows = field(default_factory=Windows)
     packages: dict[str, dict[str, str]] = field(default_factory=dict)
-    source: str = ""  # the text read, so a run can store exactly what it was judged against
     name: str | None = None  # what the log calls this project
 
-    def for_package(self, name: str) -> tuple[str, str]:
+    def for_package(self, name: str) -> tuple[Exposure, Importance]:
         """(exposure, importance) for a package, with its own override where the file has one."""
         own = self.packages.get(str(canonicalize_name(name)), {})
         return own.get("exposure", self.exposure), own.get("importance", self.importance)
@@ -50,7 +52,11 @@ def load(path: Path | str) -> Project:
     path = Path(path)
     if not path.is_file():
         raise ProjectError(f"There is no file at {path}.")
-    return parse(path.read_text(encoding="utf-8-sig"))
+    try:
+        text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ProjectError(f"The project file is not UTF-8 text: {error}") from error
+    return parse(text)
 
 
 def parse(text: str) -> Project:
@@ -66,7 +72,7 @@ def parse(text: str) -> Project:
     unknown = set(data) - {"exposure", "importance"}
     if unknown:
         raise ProjectError(f"The project file has an unknown key: {', '.join(sorted(unknown))}.")
-    return Project(exposure, importance, windows, packages, text, name)
+    return Project(exposure, importance, windows, packages, name)
 
 
 def read_name(value: object) -> str | None:
@@ -121,5 +127,8 @@ def read_packages(table: dict) -> dict[str, dict[str, str]]:
             chosen["exposure"] = value
         if (value := choice(own, "importance", IMPORTANCES)) is not None:
             chosen["importance"] = value
-        found[str(canonicalize_name(name))] = chosen
+        key = str(canonicalize_name(name))
+        if key in found:
+            raise ProjectError(f"[packages.{name}] repeats another package table for {key}.")
+        found[key] = chosen
     return found

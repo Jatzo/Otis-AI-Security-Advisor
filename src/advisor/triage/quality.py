@@ -20,6 +20,7 @@ from pathlib import Path
 from advisor import store, versions
 from advisor.ingest import raw
 from advisor.packages import PACKAGES
+from advisor.triage.errors import DataError
 
 
 @dataclass(frozen=True)
@@ -45,21 +46,19 @@ def advisory_paths(folder: Path) -> list[Path]:
     return [p for p in paths if p.stem.startswith("GHSA-")]
 
 
-def unreadable_counts(osv_folder: Path) -> dict[tuple[str, str], int]:
+def counts_over(paths: list[Path], folder: Path) -> dict[tuple[str, str], int]:
     """(ecosystem, package) to the number of advisories for it the store cannot be trusted on.
     A folder with no advisories is an error: it would otherwise read as "nothing is unreadable"."""
-    return counts_over(advisory_paths(osv_folder), osv_folder)
-
-
-def counts_over(paths: list[Path], folder: Path) -> dict[tuple[str, str], int]:
     if not paths:
-        raise ValueError(f"There are no advisories in {folder}, so nothing was checked.")
+        raise DataError(f"There are no advisories in {folder}, so nothing was checked.")
     corpus = {(p.ecosystem, p.name) for p in PACKAGES}
     found: Counter[tuple[str, str]] = Counter()
     for path in paths:
         lost = set()
         for entry in raw.read_record(path).get("affected", []):
-            package = entry.get("package") or {}
+            package = entry.get("package") if isinstance(entry, dict) else None
+            if not isinstance(package, dict):
+                continue  # an entry that names no package cannot name a corpus package
             key = (package.get("ecosystem"), package.get("name"))
             if key in corpus and not fully_kept(key[0], entry):
                 lost.add(key)

@@ -282,8 +282,6 @@ def test_an_absurdly_long_pin_is_cannot_tell_and_does_not_stop_the_run():
 
 
 def test_counts_made_for_one_snapshot_are_refused_for_another():
-    from advisor.triage.quality import Quality
-
     other = Quality(snapshot_id="999999999999", counts={}, shas={})
 
     with pytest.raises(ValueError, match="another snapshot"):

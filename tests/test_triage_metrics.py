@@ -16,12 +16,12 @@ def at(days: float) -> str:
     return (DAY0 + timedelta(days=days)).isoformat()
 
 
-def ev(kind, advisory, days, project="shop", package="django", **detail):
+def ev(event_name, advisory, days, project="shop", package="django", **detail):
     return Event(
         SCHEMA_VERSION,
-        event_id(project, package, advisory, kind, at(days)),
+        event_id(project, package, advisory, event_name, at(days)),
         at(days),
-        kind,
+        event_name,
         project,
         package,
         "3.0.4",
@@ -160,7 +160,13 @@ def test_the_json_form_has_a_schema_version_and_the_open_count():
     assert data["findings"] == 2
     assert data["open"] == 1
     assert data["levels"] == [
-        {"level": "lockfile", "n": 1, "median_days": 2.0, "small_sample": True}
+        {
+            "level": "lockfile",
+            "n": 1,
+            "median_days": 2.0,
+            "small_sample": True,
+            "from_reopening": 0,
+        }
     ]
 
 
@@ -195,3 +201,53 @@ def test_an_empty_project_name_filters_to_nothing_and_never_means_every_project(
     log = closed("GHSA-a", 0, 2, project="shop")
 
     assert compute(log, project="").findings == 0
+
+
+def test_a_project_name_the_log_does_not_hold_says_so_and_does_not_claim_the_log_is_empty():
+    text = render_text(compute(closed("GHSA-a", 0, 2, project="shop"), project="shpo"))
+
+    assert "No findings for project 'shpo'" in text
+    assert "2 events" in text
+
+
+def test_a_log_whose_only_verified_findings_cannot_be_timed_does_not_say_none_were_verified():
+    text = render_text(compute([verified("GHSA-a", 5)]))
+
+    assert "No verified finding can be timed" in text
+    assert "has been verified yet" not in text
+
+
+def test_the_findings_opened_for_a_dependency_that_could_not_be_judged_are_counted_apart():
+    log = [opened("GHSA-a", 0), opened("", None, kind="cannot_tell")]
+
+    found = compute(log)
+    text = render_text(found)
+
+    assert (found.findings, found.cannot_tell) == (2, 1)
+    assert "(1 of them cannot tell)" in text
+
+
+def test_a_finding_timed_from_a_reopening_is_counted_and_said_so():
+    log = [*closed("GHSA-a", 0, 5), ev("reopened", "GHSA-a", 20), verified("GHSA-a", 30)]
+
+    (level,) = compute(log).levels
+
+    assert level.from_reopening == 1
+    assert "1 timed from a reopening" in render_text(compute(log))
+
+
+def test_a_finding_opened_as_cannot_tell_is_not_counted_so_once_it_is_decided():
+    log = [
+        opened("GHSA-a", 0, kind="cannot_tell"),
+        ev(
+            "decided",
+            "GHSA-a",
+            1,
+            inputs={"published": at(0)},
+            rule="R3",
+            decision="Track*",
+            table_version="x",
+        ),
+    ]
+
+    assert compute(log).cannot_tell == 0

@@ -4,7 +4,11 @@ import pytest
 
 from advisor import snapshots
 from advisor.ingest import raw
-from advisor.triage.quality import quality_for, unreadable_counts
+from advisor.triage.quality import advisory_paths, counts_over, quality_for
+
+
+def unreadable_counts(folder):
+    return counts_over(advisory_paths(folder), folder)
 
 
 def osv(record_id, package, ecosystem="PyPI", ranges=None, versions=None):
@@ -190,3 +194,9 @@ def test_a_null_versions_list_or_a_range_with_no_type_is_counted_and_does_not_cr
     )
 
     assert unreadable_counts(folder) == {("PyPI", "django"): 1, ("PyPI", "flask"): 1}
+
+
+def test_an_entry_that_names_no_package_is_skipped_and_never_stops_the_count(tmp_path):
+    record = {"id": "GHSA-ffff-ffff-ffff", "affected": ["not an entry", {"package": "django"}]}
+
+    assert unreadable_counts(write(tmp_path, record)) == {}

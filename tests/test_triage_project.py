@@ -82,12 +82,6 @@ def test_a_file_is_read_from_disk_and_a_missing_one_is_an_error(tmp_path):
         load(tmp_path / "missing.toml")
 
 
-def test_the_project_keeps_the_text_it_was_read_from_so_a_run_can_store_it():
-    text = 'exposure = "open"\nimportance = "normal"\n'
-
-    assert parse(text).source == text
-
-
 def test_a_file_with_a_byte_order_mark_is_read(tmp_path):
     path = tmp_path / "project.toml"
     path.write_bytes(b"\xef\xbb\xbf" + b'exposure = "open"\nimportance = "normal"\n')
@@ -104,3 +98,21 @@ def test_a_project_can_be_given_a_name_and_has_none_by_default():
 def test_a_project_name_that_is_empty_long_or_not_text_is_refused(name):
     with pytest.raises(ProjectError, match="name"):
         parse(f'name = {name}\nexposure = "open"\nimportance = "high"\n')
+
+
+def test_two_package_tables_for_one_package_are_refused_and_not_merged_quietly():
+    text = (
+        'exposure = "open"\nimportance = "high"\n'
+        '[packages.PyYAML]\nexposure = "open"\n[packages.pyyaml]\nexposure = "internal"\n'
+    )
+
+    with pytest.raises(ProjectError, match="repeats"):
+        parse(text)
+
+
+def test_a_project_file_that_is_not_utf_8_is_refused_in_one_line(tmp_path):
+    path = tmp_path / "project.toml"
+    path.write_bytes('exposure = "open"\nimportance = "high"\n'.encode("utf-16"))
+
+    with pytest.raises(ProjectError, match="UTF-8"):
+        load(path)

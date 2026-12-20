@@ -10,10 +10,14 @@ from datetime import UTC, datetime
 
 from advisor import store
 from advisor.packages import PACKAGES
+from advisor.triage import requirements
 from advisor.triage.data import SnapshotInfo, TriageData
+from advisor.triage.events import new_events
+from advisor.triage.findings import triage
+from advisor.triage.project import parse
 from advisor.triage.quality import Quality
 
-INFO = SnapshotInfo(id="abc123abc123", date="2026-12-19")
+INFO = SnapshotInfo(id="abc123abc123", date="2026-12-19", newest=True)
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)
 
 
@@ -106,11 +110,45 @@ def quality_of(db: sqlite3.Connection, counts: dict | None = None) -> Quality:
 
 def data_of(
     records: list[dict],
+    nvd: Sequence[dict] = (),
     kev: Sequence[dict] = (),
     fetched: dict | None = None,
     as_of: datetime = NOW,
+    newest: bool = True,
 ) -> TriageData:
-    """Triage data over a store holding these advisories, with the quality check run over it."""
-    db = build(records, kev=kev)
-    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {"kev": "2026-12-19T09:00:00Z"})
+    """Triage data over a store holding these records, with the quality check run over it.
+    `fetched` None means a KEV list fetched three hours before NOW, and {} means no fetch times."""
+    db = build(records, nvd=nvd, kev=kev)
+    times = {"kev": "2026-12-19T09:00:00Z"} if fetched is None else fetched
+    info = SnapshotInfo(INFO.id, INFO.date, newest=newest, fetched=times)
     return TriageData(db, info, as_of, unreadable=quality_of(db))
+
+
+OPEN_PROJECT = parse('exposure = "open"\nimportance = "normal"\n')
+INTERNAL_PROJECT = parse('exposure = "internal"\nimportance = "normal"\n')
+STAMP = NOW.isoformat()
+
+
+def log_world(as_of: datetime = NOW) -> TriageData:
+    """Two packages, three advisories: two for django (one critical) and one for flask."""
+    django = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
+    flask = affected_entry("PyPI", "flask", ("ECOSYSTEM", events("1.0", "1.5")))
+    records = [
+        advisory("GHSA-aaaa-aaaa-aaaa", django, vector=V3_HIGH),
+        advisory("GHSA-bbbb-bbbb-bbbb", django, vector=V3_CRITICAL),
+        advisory("GHSA-cccc-cccc-cccc", flask, vector=V3_HIGH),
+    ]
+    return data_of(records, as_of=as_of)
+
+
+def log_run(
+    history: list,
+    text: str = "django==3.0.4\nflask==1.2\n",
+    project=OPEN_PROJECT,
+    data: TriageData | None = None,
+    name: str = "shop",
+) -> list:
+    """The events a run over this requirements text adds to this history."""
+    data = data or log_world()
+    outcome = triage(requirements.parse(text), project, data)
+    return new_events(history, name, outcome, data)

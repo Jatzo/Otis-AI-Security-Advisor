@@ -8,10 +8,13 @@ answer.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
+from typing import Literal
 
+from advisor.triage.clock import parse_utc
 from advisor.triage.data import TriageData
 
+Exploitation = Literal["active", "unknown", "none"]
 KEV_LIMIT_HOURS = 48  # a draft: the Act window is 24 hours, so a list older than two days is stale
 
 
@@ -20,19 +23,15 @@ class Freshness:
     snapshot_id: str
     snapshot_date: str
     kev_catalogue: str | None
-    kev_age_hours: float | None
     ages_hours: Mapping[str, float]
     banners: tuple[str, ...]
 
 
 def age_hours(fetched_at: str, as_of: datetime) -> float:
-    fetched = datetime.fromisoformat(fetched_at.replace("Z", "+00:00"))
-    if fetched.tzinfo is None:
-        fetched = fetched.replace(tzinfo=UTC)
-    return (as_of - fetched).total_seconds() / 3600
+    return (as_of - parse_utc(fetched_at)).total_seconds() / 3600
 
 
-def exploitation(data: TriageData, cves: list[str]) -> tuple[str, list[str]]:
+def exploitation(data: TriageData, cves: list[str]) -> tuple[Exploitation, list[str]]:
     """("active", the CVEs on KEV), ("none", []) or ("unknown", [])."""
     if data.kev_catalogue() is None or not cves:
         return "unknown", []
@@ -42,7 +41,11 @@ def exploitation(data: TriageData, cves: list[str]) -> tuple[str, list[str]]:
 
 def freshness(data: TriageData) -> Freshness:
     info = data.snapshot
-    ages = {s: age_hours(t, data.as_of) for s, t in info.fetched.items() if t}
+    ages = {
+        source: age_hours(fetched, data.as_of)
+        for source, fetched in info.fetched.items()
+        if fetched
+    }
     kev_age = ages.get("kev")
     catalogue = data.kev_catalogue()
     banners = []
@@ -51,7 +54,10 @@ def freshness(data: TriageData) -> Freshness:
     if not info.newest:
         banners.append(f"Snapshot {info.date} is not the newest one in the registry.")
     if kev_age is None:
-        banners.append("The KEV fetch time is not known, so its age cannot be checked.")
+        banners.append(
+            "The KEV fetch time is not known, so its age cannot be checked. "
+            "Findings rated Track* or Track on a KEV answer of none are marked stale."
+        )
     elif kev_age < 0:
         banners.append(
             "The KEV list was fetched after the run's clock, so the clock and the snapshot "
@@ -62,4 +68,4 @@ def freshness(data: TriageData) -> Freshness:
             f"The KEV list is {kev_age:.0f} hours old, older than {KEV_LIMIT_HOURS}. "
             "Findings rated Track* or Track on a KEV answer of none are marked stale."
         )
-    return Freshness(info.id, info.date, catalogue, kev_age, ages, tuple(banners))
+    return Freshness(info.id, info.date, catalogue, ages, tuple(banners))

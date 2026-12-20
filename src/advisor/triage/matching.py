@@ -18,13 +18,10 @@ from packaging.version import Version
 from advisor import versions
 from advisor.generation.facts import ECOSYSTEM_OF, canonical_package
 from advisor.packages import PACKAGES
-from advisor.triage.data import AdvisoryRanges, Span, TriageData
+from advisor.triage.data import AdvisoryRanges, TriageData
 
 Status = Literal["affected", "not_affected", "cannot_tell", "not_covered"]
 ECOSYSTEM = "PyPI"  # a requirements file is a PyPI file
-# UnparseableVersion and InvalidVersion are both ValueErrors, and so is the error Python raises for
-# a number with thousands of digits. Anything that is not a readable version is one of these.
-BAD_VERSION = ValueError
 
 
 @dataclass(frozen=True)
@@ -39,7 +36,7 @@ class AdvisoryResult:
     advisory_id: str
     status: Literal["affected", "not_affected", "cannot_tell"]
     reason: str
-    span: Span | None = None  # the range that covers the pin, when affected
+    span: versions.Span | None = None  # the range that covers the pin, when affected
 
 
 @dataclass(frozen=True)
@@ -64,7 +61,7 @@ def match(name: str, pin: str, data: TriageData, policy: Policy | None = None) -
         return PackageResult(name, corpus, "not_covered", reason)
     try:
         parsed = Version(pin)
-    except BAD_VERSION:
+    except ValueError:  # InvalidVersion, and the error Python raises for thousands of digits
         return PackageResult(name, corpus, "cannot_tell", "the pin is not a version")
     advisories = data.advisories_for(ECOSYSTEM, corpus)
     if not advisories:
@@ -129,7 +126,7 @@ def judge(advisory: AdvisoryRanges, pin: str, parsed: Version, policy: Policy) -
         release = parsed.base_version
         try:
             as_release = versions.is_affected(ECOSYSTEM, kind, release, advisory.spans)
-        except BAD_VERSION:
+        except ValueError:
             return unsure("the release part of the pin does not parse")
         if as_release != verdict:
             return unsure(
@@ -146,7 +143,7 @@ def parses(compare, text: str) -> bool:
     to make the comparator parse it, and an unreadable version raises."""
     try:
         compare(text, text)
-    except BAD_VERSION:
+    except ValueError:
         return False
     return True
 
@@ -155,7 +152,7 @@ def plain_release(version: Version) -> bool:
     return not (version.is_prerelease or version.is_postrelease or version.local or version.epoch)
 
 
-def bounds(spans: tuple[Span, ...]) -> list[str]:
+def bounds(spans: tuple[versions.Span, ...]) -> list[str]:
     """Every bound that has to be read: introduced (unless it is the start of time), fixed and
     last_affected."""
     found: list[str] = []

@@ -5,19 +5,16 @@ from datetime import UTC, datetime
 
 import pytest
 from triage_world import (
-    INFO,
-    NOW,
     V3_CRITICAL,
     V3_HIGH,
     advisory,
     affected_entry,
-    build,
+    data_of,
     events,
     nvd_record,
-    quality_of,
 )
 
-from advisor.triage.data import SnapshotInfo, TriageData
+from advisor.triage import decide as module
 from advisor.triage.decide import RULES, TABLE_VERSION, apply_table, decide
 from advisor.triage.project import parse
 
@@ -37,6 +34,7 @@ BASE = {
     "track_star_days": "30",
     "track_days": "90",
     "v4_only": "false",
+    "score": "",
 }
 
 
@@ -155,9 +153,7 @@ def test_the_decision_carries_a_table_version_and_an_empty_rationale_for_a_later
 
 
 def make_data(record, nvd=(), kev=(), fetched=None):
-    db = build([record], nvd=list(nvd), kev=list(kev))
-    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {"kev": "2026-12-19T09:00:00Z"})
-    return TriageData(db, info, NOW, unreadable=quality_of(db))
+    return data_of([record], nvd=list(nvd), kev=list(kev), fetched=fetched)
 
 
 def test_a_decision_gathered_from_a_store_can_be_replayed_from_its_stored_inputs():
@@ -218,9 +214,7 @@ def test_the_first_seen_clock_is_said_in_a_note():
     assert any("first seen" in n for n in table(published="").notes)
 
 
-def test_the_table_version_changes_when_the_thresholds_it_depends_on_change(monkeypatch):
-    from advisor.triage import decide as module
-
+def test_the_table_version_changes_when_the_thresholds_it_depends_on_change():
     assert module.table_version(critical=9.0, kev_limit=48) != module.table_version(
         critical=8.0, kev_limit=48
     )
@@ -228,3 +222,20 @@ def test_the_table_version_changes_when_the_thresholds_it_depends_on_change(monk
         critical=9.0, kev_limit=24
     )
     assert module.table_version(critical=9.0, kev_limit=48) == TABLE_VERSION
+
+
+def test_the_table_version_also_changes_when_code_that_gathers_an_input_changes(monkeypatch):
+    before = module.table_version(module.CRITICAL, module.KEV_LIMIT_HOURS)
+
+    def another_helper():
+        return "a changed input"
+
+    monkeypatch.setattr(module, "DECISION_PATH", (*module.DECISION_PATH, another_helper))
+
+    assert module.table_version(module.CRITICAL, module.KEV_LIMIT_HOURS) != before
+
+
+def test_the_table_version_covers_the_code_that_reads_the_published_date_and_the_decision_itself():
+    names = {getattr(f, "__qualname__", "") for f in module.DECISION_PATH}
+
+    assert {"decide", "TriageData.published", "TriageData.kev_entry"} <= names

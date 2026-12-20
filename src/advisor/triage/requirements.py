@@ -109,7 +109,7 @@ def parse(text: str) -> Requirements:
             notes.append(Note(number, line, "option"))
         else:
             dependencies.append(read_requirement(number, line))
-    readable = [d for d in dependencies if d.name is not None]
+    readable = [dependency for dependency in dependencies if dependency.name is not None]
     if not readable:
         raise RequirementsError(
             f"The file has no dependencies to check ({len(notes)} option lines and "
@@ -157,6 +157,6 @@ def conflicts(dependencies: list[Dependency]) -> tuple[str, ...]:
     found = []
     for (name, _), group in sorted(seen.items(), key=lambda item: (item[0][0], item[0][1] or "")):
         if len(group) > 1:
-            where = ", ".join(f"line {d.line} ({d.pin or d.reason})" for d in group)
+            where = ", ".join(f"line {dep.line} ({dep.pin or dep.reason})" for dep in group)
             found.append(f"{name} appears more than once: {where}")
     return tuple(found)

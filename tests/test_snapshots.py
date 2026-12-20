@@ -210,3 +210,38 @@ def test_the_real_registry_is_valid_and_its_oldest_entry_is_the_pinned_one():
     pinned = found[0]
     assert pinned.id == json.loads(pinned.manifest.read_text(encoding="utf-8"))["snapshot_id"]
     assert pinned.store.name == "advisor.db"
+
+
+@pytest.mark.parametrize("field", ["id", "date", "raw", "store", "report"])
+def test_an_entry_with_a_blank_field_is_refused_and_a_space_does_not_count_as_text(tmp_path, field):
+    registry(tmp_path, {**OLD, field: "   "})
+
+    with pytest.raises(snapshots.SnapshotError, match=field):
+        snapshots.load(tmp_path)
+
+
+@pytest.mark.parametrize("date", ["2026-13-01", "2026-02-30", "26-11-01", "2026-1-1", "yesterday"])
+def test_a_date_that_is_not_a_real_calendar_day_is_refused_because_order_depends_on_it(
+    tmp_path, date
+):
+    registry(tmp_path, {**OLD, "date": date})
+
+    with pytest.raises(snapshots.SnapshotError, match="date"):
+        snapshots.load(tmp_path)
+
+
+def test_an_id_with_a_space_in_it_is_refused(tmp_path):
+    registry(tmp_path, {**OLD, "id": "aaaa aaaa"})
+
+    with pytest.raises(snapshots.SnapshotError, match="id"):
+        snapshots.load(tmp_path)
+
+
+def test_a_build_folder_one_snapshot_makes_may_not_be_another_snapshots_path(tmp_path):
+    # A store is built in "<store>.new" and a sample in "<sample>.new", then renamed into place.
+    registry(tmp_path, OLD, {**NEW, "raw": OLD["store"] + ".new"})
+    with pytest.raises(snapshots.SnapshotError, match="same path"):
+        snapshots.load(tmp_path)
+    registry(tmp_path, OLD, {**NEW, "manifest": OLD["sample"] + ".new"})
+    with pytest.raises(snapshots.SnapshotError, match="same path"):
+        snapshots.load(tmp_path)

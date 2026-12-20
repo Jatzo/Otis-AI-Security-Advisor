@@ -1,32 +1,33 @@
-"""The log: what triage found and decided, kept as append-only JSON lines.
+"""The log file: append-only JSON lines, one event to a line.
 
-One line is one event. A finding is a (package, advisory) pair, so the event id is a hash of the
-project, the package, the advisory id, the event type and the time. Two advisories with no CVE never
-share an id, a package with two advisories gives two findings, and two decisions about one finding
-get two ids when the run clock differs. Under a pinned `--as-of` a second decision on the same clock
-shares the first one's id. Events are `opened`, `decided`, `verified` and `reopened`. A finding
-opens once, a decision is written again only when it changes, and a verified finding that turns up
-affected again is reopened. The file is only ever appended to. Only `verify` (step 3) writes
-`verified`, so until it exists the reading side of that event is exercised by tests alone.
+This module is the format: reading, checking, locking and appending. What a run adds to the log is
+decided in `events.py`.
 
-`ts` is a UTC time with its offset, which is the field a Splunk source would use for time.
+A finding is a (package, advisory) pair, so the event id is a hash of the project, the package, the
+advisory id, the event type and the time, and for a decision also of the decision itself. Two
+advisories with no CVE never share an id, a package with two advisories gives two findings, and two
+decisions about one finding get two ids, so a consumer that drops repeated ids loses no history.
+Events are `opened`, `decided`, `verified` and `reopened`. Only `verify` (step 3) writes `verified`,
+so until it exists the reading side of that event is exercised by tests alone.
+
+Events are applied in the order they stand in the file, and that order is the contract. `ts` is a
+UTC time with its offset, which is the field a Splunk source would use for time.
 """
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+import sys
+import time
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from packaging.utils import canonicalize_name
 
-from advisor.triage.data import TriageData
-from advisor.triage.decide import parse_time
-from advisor.triage.findings import Finding, Outcome
-from advisor.triage.freshness import freshness
-from advisor.triage.severity import cves_of
+from advisor.triage.clock import parse_aware, parse_utc
 
 SCHEMA_VERSION = 1
 EVENTS = ("opened", "decided", "verified", "reopened")
@@ -41,13 +42,23 @@ FIELDS = (
     "cves",
     "detail",
 )
-# Inputs that change from run to run without changing the decision they feed.
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
-VOLATILE_INPUTS = ("as_of", "kev_fetched_at", "snapshot_id")
+LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
+LOCK_TRIES = 30
+
+
+class FindingKey(NamedTuple):
+    project: str
+    package: str  # in its canonical form
+    advisory_id: str
 
 
 class LogError(ValueError):
     """A line of the log cannot be read, or the log cannot be written."""
+
+
+def finding_key(project: str, package: str, advisory_id: str) -> FindingKey:
+    return FindingKey(project, str(canonicalize_name(package)), advisory_id)
 
 
 @dataclass(frozen=True)
@@ -78,25 +89,45 @@ class Event:
         }
 
     @property
-    def key(self) -> tuple[str, str, str]:
-        return (self.project, str(canonicalize_name(self.package)), self.advisory_id)
+    def key(self) -> FindingKey:
+        return finding_key(self.project, self.package, self.advisory_id)
 
 
-def event_id(project: str, package: str, advisory_id: str, event: str, ts: str) -> str:
-    text = "\x1f".join((project, str(canonicalize_name(package)), advisory_id, event, ts))
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+def event_id(
+    project: str, package: str, advisory_id: str, event: str, ts: str, discriminator: str = ""
+) -> str:
+    parts = (project, str(canonicalize_name(package)), advisory_id, event, ts, discriminator)
+    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()[:16]
 
 
 def read(path: Path | str) -> list[Event]:
-    """Every event in the file, in file order. A file that is not there yet is an empty log."""
+    """Every event in the file, in file order. A file that is not there yet is an empty log.
+
+    A last line with no newline that cannot be read is a write that was cut short, and is skipped.
+    """
     path = Path(path)
     if not path.exists():
         return []
-    found = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if line.strip():
-            found.append(parse_line(line, f"{path} line {number}"))
+    lines = path.read_text(encoding="utf-8").split("\n")
+    torn = lines.pop()  # the text after the last newline: empty when the file ends in one
+    found = [
+        parse_line(line, f"{path} line {number}")
+        for number, line in enumerate(lines, 1)
+        if line.strip()
+    ]
+    if torn.strip() and not cut_short(torn):
+        found.append(parse_line(torn, f"{path} line {len(lines) + 1}"))
     return found
+
+
+def cut_short(text: str) -> bool:
+    """Whether an unterminated last line is half a write. Only text that is not yet JSON is: a
+    whole line that is wrong in its content is damage, and is refused, never dropped."""
+    try:
+        json.loads(text)
+    except ValueError:
+        return True
+    return False
 
 
 def parse_line(line: str, where: str) -> Event:
@@ -121,10 +152,10 @@ def parse_line(line: str, where: str) -> Event:
     stamp = parse_stamp(data["ts"], where)
     if not isinstance(data["detail"], dict) or not isinstance(data["cves"], list):
         raise LogError(f"{where} has a detail that is not an object or cves that is not a list.")
-    check_fields(data, where)
     for name in ("event_id", "project", "package", "advisory_id"):
         if not isinstance(data[name], str):
             raise LogError(f"{where} has a {name} that is not text.")
+    check_fields(data, where)
     return Event(
         version,
         data["event_id"],
@@ -142,10 +173,12 @@ def parse_line(line: str, where: str) -> Event:
 def check_fields(data: dict, where: str) -> None:
     """The fields read later, checked once here, so a damaged line is named and not a crash."""
     detail = data["detail"]
-    if data["event"] == "decided" and (
-        any(k not in detail for k in DECIDED_KEYS) or not isinstance(detail["inputs"], dict)
-    ):
-        raise LogError(f"{where} is a decided event without {', '.join(DECIDED_KEYS)}.")
+    if data["event"] == "decided":
+        if any(k not in detail for k in DECIDED_KEYS) or not isinstance(detail["inputs"], dict):
+            raise LogError(f"{where} is a decided event without {', '.join(DECIDED_KEYS)}.")
+        published = detail["inputs"].get("published")
+        if published:
+            parse_text_time(published, f"{where} inputs.published")
     if data["event"] == "opened" and detail.get("disclosed_at") is not None:
         parse_stamp(detail["disclosed_at"], f"{where} disclosed_at")
     if not all(isinstance(c, str) for c in data["cves"]):
@@ -154,159 +187,90 @@ def check_fields(data: dict, where: str) -> None:
         raise LogError(f"{where} has a version that is not text.")
 
 
-def parse_stamp(text: object, where: str) -> datetime:
+def parse_text_time(value: Any, where: str) -> datetime:
+    """A stored time that may have no zone, read as UTC, or a LogError that names the place."""
+    if not isinstance(value, str):
+        raise LogError(f"{where} is not a time: {value!r}.")
     try:
-        stamp = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+        return parse_utc(value)
     except ValueError as error:
-        raise LogError(f"{where} has a time that cannot be read: {text!r}.") from error
-    if stamp.tzinfo is None:
-        raise LogError(f"{where} has a time with no time zone: {text!r}.")
-    return stamp
+        raise LogError(f"{where} is not a time: {value!r}.") from error
+
+
+def parse_stamp(value: Any, where: str) -> datetime:
+    """A stored time that must carry its zone, or a LogError that names the place."""
+    if not isinstance(value, str):
+        raise LogError(f"{where} is not a time: {value!r}.")
+    try:
+        return parse_aware(value, where)
+    except ValueError as error:
+        raise LogError(str(error)) from error
+
+
+@contextmanager
+def locked(path: Path | str) -> Iterator[None]:
+    """Hold an exclusive lock on the log, so two runs cannot read it and then both add to it."""
+    with Path(path).open("a+b") as handle:
+        take(handle)
+        try:
+            yield
+        finally:
+            release(handle)
+
+
+def take(handle) -> None:
+    if sys.platform == "win32":
+        import msvcrt
+
+        handle.seek(LOCK_OFFSET)
+        for attempt in range(LOCK_TRIES):
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                if attempt == LOCK_TRIES - 1:
+                    raise LogError("The log is in use by another run.") from None
+                time.sleep(0.1)
+    else:
+        import fcntl
+
+        fcntl.flock(handle, fcntl.LOCK_EX)
+
+
+def release(handle) -> None:
+    if sys.platform == "win32":
+        import msvcrt
+
+        handle.seek(LOCK_OFFSET)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
 
 
 def append(path: Path | str, events: Sequence[Event]) -> None:
-    """Add the events to the end of the file, creating it if it is not there."""
+    """Add the events to the end of the file, creating it if it is not there. A last line that was
+    cut short is dropped first, and a last line that is whole but has no newline gets one."""
     path = Path(path)
     if not events:
         return
-    lead = ""
-    if path.exists() and path.stat().st_size:
-        with path.open("rb") as handle:
-            handle.seek(-1, 2)
-            lead = "" if handle.read(1) == b"\n" else "\n"
+    if path.exists():
+        repair_tail(path)
     lines = "".join(json.dumps(e.to_json(), sort_keys=True) + "\n" for e in events)
     with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(lead + lines)
+        handle.write(lines)
 
 
-def states(history: Sequence[Event], project: str) -> dict[tuple[str, str, str], str]:
-    """open or verified for each finding of the project, from the last event that says which."""
-    found: dict[tuple[str, str, str], str] = {}
-    for e in history:
-        if e.project == project and e.event in ("opened", "reopened"):
-            found[e.key] = "open"
-        elif e.project == project and e.event == "verified":
-            found[e.key] = "verified"
-    return found
-
-
-def last_decisions(history: Sequence[Event], project: str) -> dict[tuple[str, str, str], tuple]:
-    return {
-        e.key: stable(e.detail) for e in history if e.project == project and e.event == "decided"
-    }
-
-
-def stable(detail: Mapping[str, Any]) -> tuple:
-    """What makes a decision the same decision: the rule, the table and the inputs that feed it."""
-    inputs = {k: v for k, v in detail["inputs"].items() if k not in VOLATILE_INPUTS}
-    return (detail["rule"], detail["decision"], detail["table_version"], sorted(inputs.items()))
-
-
-def new_events(
-    history: Sequence[Event], project: str, outcome: Outcome, data: TriageData
-) -> list[Event]:
-    """The events this run adds to the log. A repeat of a run adds none."""
-    stamp = data.as_of.astimezone(UTC).isoformat()
-    state = states(history, project)
-    decided = last_decisions(history, project)
-    ages = dict(freshness(data).ages_hours)
-    added: list[Event] = []
-    seen: set[tuple[str, str, str]] = set()
-    for finding in outcome.findings:
-        key = (project, str(canonicalize_name(finding.package)), finding.advisory_id)
-        if key in seen:
-            continue
-        seen.add(key)
-        cves = tuple(cves_of(data, finding.advisory_id))
-        if key not in state:
-            added.append(opened_for_finding(project, finding, stamp, cves))
-        elif state[key] == "verified":
-            added.append(
-                make(project, "reopened", stamp, finding, cves, {"reason": "affected again"})
-            )
-        detail = decided_detail(finding, data, ages)
-        if decided.get(key) != stable(detail):
-            added.append(make(project, "decided", stamp, finding, cves, detail))
-    for entry in outcome.cannot_tell:
-        if entry.name is None:
-            continue
-        package = str(canonicalize_name(entry.name))
-        key = (project, package, entry.advisory_id or "")
-        if key in state or key in seen:
-            continue
-        seen.add(key)
-        detail = {
-            "kind": "cannot_tell",
-            "reason": entry.reason,
-            "disclosed_at": None,
-            "patch_available_at": None,
-            "first_seen_at": stamp,
-        }
-        added.append(
-            Event(
-                SCHEMA_VERSION,
-                event_id(project, package, entry.advisory_id or "", "opened", stamp),
-                stamp,
-                "opened",
-                project,
-                package,
-                entry.pin,
-                entry.advisory_id or "",
-                (),
-                detail,
-            )
-        )
-    return added
-
-
-def make(
-    project: str, kind: str, stamp: str, finding: Finding, cves: tuple[str, ...], detail: dict
-) -> Event:
-    package = str(canonicalize_name(finding.package))
-    return Event(
-        SCHEMA_VERSION,
-        event_id(project, package, finding.advisory_id, kind, stamp),
-        stamp,
-        kind,
-        project,
-        package,
-        finding.pin,
-        finding.advisory_id,
-        cves,
-        detail,
-    )
-
-
-def opened_for_finding(project: str, finding: Finding, stamp: str, cves: tuple[str, ...]) -> Event:
-    detail = {
-        "kind": "finding",
-        "reason": "affected",
-        "disclosed_at": disclosed_at(finding),
-        "patch_available_at": None,
-        "first_seen_at": stamp,
-    }
-    return make(project, "opened", stamp, finding, cves, detail)
-
-
-def disclosed_at(finding: Finding) -> str | None:
-    """The advisory's published time with its offset, so the log can always be read back."""
-    published = finding.decision.inputs.get("published")
-    return parse_time(published).isoformat() if published else None
-
-
-def decided_detail(finding: Finding, data: TriageData, ages: Mapping[str, float]) -> dict:
-    d = finding.decision
-    return {
-        "rule": d.rule,
-        "decision": d.decision,
-        "due": d.due.isoformat(),
-        "overdue": d.overdue,
-        "clock_from": d.clock_from,
-        "stale_inputs": d.stale_inputs,
-        "notes": list(d.notes),
-        "inputs": dict(d.inputs),
-        "table_version": d.table_version,
-        "snapshot_id": data.snapshot.id,
-        "source_ages_hours": dict(ages),
-        "rationale": d.rationale,
-    }
+def repair_tail(path: Path) -> None:
+    data = path.read_bytes()
+    if not data or data.endswith(b"\n"):
+        return
+    cut = data.rfind(b"\n") + 1
+    try:
+        tail = data[cut:].decode("utf-8")
+    except UnicodeDecodeError:
+        tail = ""
+    if cut_short(tail):
+        with path.open("r+b") as handle:  # a write that was cut short: drop the fragment
+            handle.truncate(cut)
+        return
+    parse_line(tail, "the last line")
+    with path.open("ab") as handle:
+        handle.write(b"\n")

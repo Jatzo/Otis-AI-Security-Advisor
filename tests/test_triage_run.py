@@ -10,14 +10,16 @@ from triage_world import (
     V3_HIGH,
     advisory,
     affected_entry,
-    build,
+    data_of,
     events,
+    log_world,
     quality_of,
 )
 
+from advisor import store
 from advisor.triage import requirements
 from advisor.triage.data import SnapshotInfo, TriageData
-from advisor.triage.findings import triage
+from advisor.triage.findings import EXPLOITATION_ORDER, ORDER, triage
 from advisor.triage.project import parse
 from advisor.triage.report import SCHEMA_VERSION, build_report, render_text
 
@@ -35,9 +37,7 @@ def make_data(**fetched):
         advisory("GHSA-gggg-gggg-gggg", requests, cves=("CVE-2026-0003",), vector=V3_HIGH),
         advisory("GHSA-jjjj-jjjj-jjjj", jinja, vector=V3_HIGH),
     ]
-    db = build(records, kev=KEV)
-    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {"kev": "2026-12-19T09:00:00Z"})
-    return TriageData(db, info, NOW, unreadable=quality_of(db))
+    return data_of(records, kev=KEV, fetched=fetched or None)
 
 
 TEXT = (
@@ -52,6 +52,13 @@ TEXT = (
     "-r base.txt\n"
 )
 OPEN = parse('exposure = "open"\nimportance = "normal"\n')
+
+
+GROUPED = "django==3.0.4\nflask==1.2\n"
+
+
+def report_of(found, data, text=TEXT):
+    return build_report(found, data, OPEN, requirements.parse(text))
 
 
 def outcome(project=OPEN, text=TEXT, data=None):
@@ -96,8 +103,6 @@ def test_the_sections_say_why():
 def test_an_unread_advisory_for_an_affected_package_is_listed_as_cannot_tell_beside_the_finding():
     unreadable = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0.x", "3.1")))
     data = make_data()
-    from advisor import store
-
     store.load_ghsa(data.db, advisory("GHSA-hhhh-hhhh-hhhh", unreadable), "0" * 64)
     data = TriageData(data.db, data.snapshot, NOW, unreadable=quality_of(data.db))
 
@@ -111,7 +116,7 @@ def test_an_unread_advisory_for_an_affected_package_is_listed_as_cannot_tell_bes
 
 def test_the_report_has_the_banner_the_sections_and_a_schema_version():
     data = make_data()
-    report = build_report(outcome(data=data), data, OPEN)
+    report = report_of(outcome(data=data), data)
 
     as_json = report.to_json()
     assert as_json["schema_version"] == SCHEMA_VERSION
@@ -131,7 +136,7 @@ def test_the_report_has_the_banner_the_sections_and_a_schema_version():
 def test_the_text_report_says_the_data_is_direct_pins_only_and_what_not_affected_means():
     data = make_data()
 
-    text = render_text(build_report(outcome(data=data), data, OPEN))
+    text = render_text(report_of(outcome(data=data), data))
 
     assert "Direct pins only" in text and "2026-12-19" in text
     assert "does not mean the version is safe" in text
@@ -140,9 +145,9 @@ def test_the_text_report_says_the_data_is_direct_pins_only_and_what_not_affected
 
 def test_a_banner_line_is_carried_into_the_report():
     data = make_data()
-    data.snapshot = SnapshotInfo(INFO.id, INFO.date, fetched={}, newest=False)
+    data.snapshot = SnapshotInfo(INFO.id, INFO.date, newest=False, fetched={})
 
-    report = build_report(outcome(data=data), data, OPEN)
+    report = report_of(outcome(data=data), data)
 
     assert any("not the newest" in b for b in report.to_json()["banner"]["warnings"])
 
@@ -197,7 +202,7 @@ def test_a_kev_listed_finding_ranks_ahead_of_an_unexploited_one_in_the_same_tier
 def test_a_line_that_cannot_be_read_is_shown_as_its_own_text_and_never_as_none():
     found = outcome(text="django==3.0.4\naiohttp==latest\n")
 
-    shown = render_text(build_report(found, make_data(), OPEN))
+    shown = render_text(report_of(found, make_data(), "django==3.0.4\naiohttp==latest\n"))
     entry = next(e for e in found.cannot_tell if e.name is None)
 
     assert "None" not in shown
@@ -205,24 +210,11 @@ def test_a_line_that_cannot_be_read_is_shown_as_its_own_text_and_never_as_none()
     assert entry.raw == "aiohttp==latest"
 
 
-def grouped_data():
-    django = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
-    flask = affected_entry("PyPI", "flask", ("ECOSYSTEM", events("1.0", "1.5")))
-    records = [
-        advisory("GHSA-aaaa-aaaa-aaaa", django, vector=V3_HIGH),
-        advisory("GHSA-bbbb-bbbb-bbbb", django, vector=V3_CRITICAL),
-        advisory("GHSA-cccc-cccc-cccc", flask, vector=V3_HIGH),
-    ]
-    db = build(records, kev=KEV)
-    info = SnapshotInfo(INFO.id, INFO.date, fetched={"kev": "2026-12-19T09:00:00Z"})
-    return TriageData(db, info, NOW, unreadable=quality_of(db))
-
-
 def test_the_text_report_groups_findings_by_package_and_keeps_the_rank_numbers():
-    data = grouped_data()
-    found = outcome(text="django==3.0.4\nflask==1.2\n", data=data)
+    data = log_world()
+    found = outcome(text=GROUPED, data=data)
 
-    text = render_text(build_report(found, data, OPEN))
+    text = render_text(report_of(found, data, GROUPED))
     lines = text.splitlines()
 
     heads = [line for line in lines if line.startswith(("django", "flask"))]
@@ -237,20 +229,25 @@ def test_the_text_report_groups_findings_by_package_and_keeps_the_rank_numbers()
     }
     stored = {
         r["advisory_id"]: str(r["rank"])
-        for r in build_report(found, data, OPEN).to_json()["findings"]
+        for r in report_of(found, data, GROUPED).to_json()["findings"]
     }
     assert shown == stored
     assert text.count("GHSA-aaaa-aaaa-aaaa") == 1
 
 
 def test_the_json_report_stays_one_row_per_advisory():
-    data = grouped_data()
-    found = outcome(text="django==3.0.4\nflask==1.2\n", data=data)
+    data = log_world()
+    found = outcome(text=GROUPED, data=data)
 
-    rows = build_report(found, data, OPEN).to_json()["findings"]
+    rows = report_of(found, data, GROUPED).to_json()["findings"]
 
     assert [r["advisory_id"] for r in rows] == [
         "GHSA-bbbb-bbbb-bbbb",
         "GHSA-aaaa-aaaa-aaaa",
         "GHSA-cccc-cccc-cccc",
     ]
+
+
+def test_the_findings_come_in_the_order_the_decision_table_lists_its_rules():
+    assert list(ORDER) == ["Act", "Attend", "Track*", "Track"]
+    assert list(EXPLOITATION_ORDER) == ["active", "unknown", "none"]

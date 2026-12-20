@@ -11,8 +11,10 @@ argument or in ADVISOR_SNAPSHOT, is used as it is or refused: it never falls bac
 import json
 import logging
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import date as calendar_date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -78,6 +80,12 @@ def _refuse_shared_paths(found: list[Snapshot]) -> None:
     """No path may be another path, or sit inside it, in any snapshot: a command run for one
     snapshot could then overwrite or delete another's files."""
     used = [(s.id, name, getattr(s, name).resolve()) for s in found for name in FIELDS]
+    # A store and a sample are built in a folder beside them, named with ".new", and renamed into
+    # place, so that name is as much a path of the snapshot as the final one.
+    for s in found:
+        for name in ("store", "sample"):
+            built = getattr(s, name).resolve()
+            used.append((s.id, f"{name} build folder", built.with_name(built.name + ".new")))
     for i, (first_id, first_name, first) in enumerate(used):
         for second_id, second_name, second in used[i + 1 :]:
             if first == second or first.is_relative_to(second) or second.is_relative_to(first):
@@ -89,8 +97,20 @@ def _refuse_shared_paths(found: list[Snapshot]) -> None:
 
 def _parse(entry: dict, root: Path) -> Snapshot:
     for name in ("id", "date", *FIELDS):
-        if not isinstance(entry.get(name), str) or not entry[name]:
-            raise SnapshotError(f"A snapshot entry is missing {name!r}: {entry}")
+        if not isinstance(entry.get(name), str) or not entry[name].strip():
+            raise SnapshotError(f"A snapshot entry is missing or blank in {name!r}: {entry}")
+    if re.search(r"\s", entry["id"]):
+        raise SnapshotError(f"The id of a snapshot cannot hold a space: {entry['id']!r}.")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", entry["date"]):
+        raise SnapshotError(
+            f"The date of snapshot {entry['id']} is not YYYY-MM-DD: {entry['date']!r}."
+        )
+    try:
+        calendar_date.fromisoformat(entry["date"])
+    except ValueError as error:
+        raise SnapshotError(
+            f"The date of snapshot {entry['id']} is not a real day: {entry['date']!r}."
+        ) from error
     paths = {}
     for name in FIELDS:
         full = (root / entry[name]).resolve()

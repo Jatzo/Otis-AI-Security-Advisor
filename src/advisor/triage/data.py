@@ -10,6 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from advisor.triage.errors import DataError
 from advisor.triage.quality import Quality
 from advisor.versions import Span
 
@@ -20,9 +21,9 @@ class SnapshotInfo:
 
     id: str
     date: str
+    newest: bool  # False when the registry holds a newer snapshot
     # When each source was fetched, from the snapshot's manifest: kev, nvd and osv.
     fetched: Mapping[str, str] = field(default_factory=dict)
-    newest: bool = True  # False when the registry holds a newer snapshot
 
 
 @dataclass(frozen=True)
@@ -53,14 +54,14 @@ class TriageData:
         unreadable: Quality | None = None,
     ) -> None:
         if as_of.tzinfo is None:
-            raise ValueError("as_of needs a time zone, or it cannot be compared with record dates.")
+            raise DataError("as_of needs a time zone, or it cannot be compared with record dates.")
         self.db = db
         self.snapshot = snapshot
         self.as_of = as_of
         # How many advisories, per corpus package, the store cannot be trusted on. None means the
         # check was not run, and then nothing may be called "not affected".
         if unreadable is not None and unreadable.snapshot_id != snapshot.id:
-            raise ValueError(
+            raise DataError(
                 f"The unreadable counts are for snapshot {unreadable.snapshot_id}, "
                 f"not {snapshot.id}: they come from another snapshot's files."
             )
@@ -74,14 +75,11 @@ class TriageData:
                 if held.get(i) != unreadable.shas.get(i)
             }
             if differing:
-                raise ValueError(
+                raise DataError(
                     f"The unreadable counts were not made from this store's files: "
                     f"{len(differing)} advisories differ in content or presence."
                 )
         self.unreadable = unreadable
-
-    def corpus_packages(self) -> set[tuple[str, str]]:
-        return set(self.db.execute("SELECT ecosystem, package FROM corpus_packages").fetchall())
 
     def advisories_for(self, ecosystem: str, package: str) -> list[AdvisoryRanges]:
         rows = self.db.execute(
@@ -97,10 +95,36 @@ class TriageData:
             AdvisoryRanges(
                 advisory_id=record_id,
                 range_types=frozenset(kind for kind, *_ in found),
-                spans=tuple((i, f, la) for _, i, f, la in found),
+                spans=tuple(
+                    (introduced, fixed, last_affected)
+                    for _, introduced, fixed, last_affected in found
+                ),
             )
             for record_id, found in grouped.items()
         ]
+
+    def cves(self, advisory_id: str) -> list[str]:
+        """The CVE ids an advisory names as aliases, in order."""
+        rows = self.db.execute(
+            "SELECT alias FROM aliases WHERE record_id = ? AND alias LIKE 'CVE-%' ORDER BY alias",
+            (advisory_id,),
+        )
+        return [alias for (alias,) in rows]
+
+    def published(self, advisory_id: str) -> str | None:
+        """The date GitHub gives for an advisory, as stored, or None."""
+        row = self.db.execute(
+            "SELECT published FROM records WHERE record_id = ? AND source = 'ghsa'", (advisory_id,)
+        ).fetchone()
+        return row[0] if row else None
+
+    def scores(self, source: str, record_id: str) -> tuple[float | None, str | None]:
+        """(CVSS v3 base score, CVSS v4 vector) of one record, with None where it has none."""
+        row = self.db.execute(
+            "SELECT cvss3_score, cvss4_vector FROM records WHERE record_id = ? AND source = ?",
+            (record_id, source),
+        ).fetchone()
+        return row or (None, None)
 
     def kev_entry(self, cve: str) -> KevEntry | None:
         row = self.db.execute(

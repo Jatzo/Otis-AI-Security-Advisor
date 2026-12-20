@@ -2,11 +2,16 @@
 a report that says which snapshot it used."""
 
 import json
+import sqlite3
 
 import pytest
+from triage_world import log_world
 
 from advisor import snapshots
+from advisor.triage import __main__ as module
 from advisor.triage.__main__ import main
+from advisor.triage.errors import DataError
+from advisor.triage.log import SCHEMA_VERSION, Event, append
 
 PROJECT = 'exposure = "open"\nimportance = "high"\n'
 
@@ -18,6 +23,34 @@ def files(tmp_path):
     )
     (tmp_path / "project.toml").write_text(PROJECT, encoding="utf-8")
     return tmp_path
+
+
+@pytest.fixture
+def tiny(files, monkeypatch):
+    """A small snapshot of its own in tmp_path, so these tests need none of the real data."""
+    folder = files / "snap"
+    folder.mkdir()
+    target = sqlite3.connect(folder / "advisor.db")
+    log_world().db.backup(target)
+    target.close()
+    (folder / "manifest.json").write_text(
+        json.dumps({"sources": {"kev": {"fetched_at": "2026-12-19T09:00:00Z"}}}), encoding="utf-8"
+    )
+    here = folder / "x"
+    snap = snapshots.Snapshot(
+        "abc123abc123",
+        "2026-12-19",
+        folder / "raw",
+        folder / "manifest.json",
+        folder / "advisor.db",
+        here,
+        here,
+        here,
+        here,
+    )
+    monkeypatch.setattr(snapshots, "resolve", lambda name=None: snap)
+    monkeypatch.setattr(snapshots, "load", lambda *a, **k: [snap])
+    return snap
 
 
 def run(files, *extra, requirements="requirements.txt", project="project.toml"):
@@ -96,28 +129,15 @@ def test_the_text_form_prints_the_banner_first(files, capsys):
     assert first.startswith(f"Snapshot {snapshots.PINNED}")
 
 
-def test_a_missing_manifest_is_exit_2_and_one_plain_line(files, capsys, monkeypatch):
-    from advisor.triage import __main__ as module
-
-    real = snapshots.resolve(snapshots.PINNED) if have_pinned_data() else None
-    if real is None:
-        pytest.skip("the pinned snapshot's store is not here")
-    broken = real.__class__(**{**vars(real), "manifest": files / "no-manifest.json"})
-    monkeypatch.setattr(module.snapshots, "resolve", lambda name=None: broken)
+def test_a_missing_manifest_is_exit_2_and_one_plain_line(files, capsys, tiny):
+    tiny.manifest.unlink()
 
     assert run(files) == 2
     assert "manifest" in capsys.readouterr().err
 
 
-def test_a_manifest_with_the_wrong_shape_is_exit_2_and_one_plain_line(files, capsys, monkeypatch):
-    from advisor.triage import __main__ as module
-
-    real = snapshots.resolve(snapshots.PINNED) if have_pinned_data() else None
-    if real is None:
-        pytest.skip("the pinned snapshot's store is not here")
-    (files / "manifest.json").write_text('{"sources": []}', encoding="utf-8")
-    odd = real.__class__(**{**vars(real), "manifest": files / "manifest.json"})
-    monkeypatch.setattr(module.snapshots, "resolve", lambda name=None: odd)
+def test_a_manifest_with_the_wrong_shape_is_exit_2_and_one_plain_line(files, capsys, tiny):
+    tiny.manifest.write_text('{"sources": []}', encoding="utf-8")
 
     assert run(files) == 2
     assert "manifest" in capsys.readouterr().err
@@ -132,25 +152,18 @@ def test_a_project_file_that_cannot_be_opened_is_exit_2_and_one_plain_line(files
 
 @pytest.mark.parametrize("fetched", ["20261219", '"2026-12-19 T09"', "[1]"])
 def test_a_manifest_with_a_bad_fetch_time_is_exit_2_and_one_plain_line(
-    files, capsys, monkeypatch, fetched
+    files, capsys, tiny, fetched
 ):
-    from advisor.triage import __main__ as module
-
-    real = snapshots.resolve(snapshots.PINNED) if have_pinned_data() else None
-    if real is None:
-        pytest.skip("the pinned snapshot's store is not here")
-    (files / "manifest.json").write_text(
+    tiny.manifest.write_text(
         '{"sources": {"kev": {"fetched_at": ' + fetched + "}}}", encoding="utf-8"
     )
-    odd = real.__class__(**{**vars(real), "manifest": files / "manifest.json"})
-    monkeypatch.setattr(module.snapshots, "resolve", lambda name=None: odd)
 
     assert run(files) == 2
     assert "manifest" in capsys.readouterr().err
 
 
 def test_a_character_the_console_cannot_encode_is_replaced_and_never_a_traceback(
-    files, capsys, monkeypatch
+    files, tiny, monkeypatch
 ):
     import io
 
@@ -178,7 +191,7 @@ def test_a_run_with_a_log_needs_a_named_project_and_writes_nothing_without_one(f
     assert not log.exists()
 
 
-def test_a_run_with_a_log_appends_events_and_a_repeat_run_adds_none(files, capsys):
+def test_a_run_with_a_log_appends_events_and_a_repeat_run_adds_none(files, capsys, tiny):
     (files / "project.toml").write_text(NAMED, encoding="utf-8")
     log = files / "triage.jsonl"
 
@@ -191,7 +204,7 @@ def test_a_run_with_a_log_appends_events_and_a_repeat_run_adds_none(files, capsy
     assert "events added" in capsys.readouterr().err
 
 
-def test_a_log_that_cannot_be_read_is_exit_2_and_one_plain_line(files, capsys):
+def test_a_log_that_cannot_be_read_is_exit_2_and_one_plain_line(files, capsys, tiny):
     (files / "project.toml").write_text(NAMED, encoding="utf-8")
     (files / "triage.jsonl").write_text("{not json\n", encoding="utf-8")
 
@@ -204,8 +217,6 @@ def report(*argv):
 
 
 def test_the_report_command_shows_the_median_and_the_open_count(files, capsys):
-    from advisor.triage.log import SCHEMA_VERSION, Event, append
-
     def event(kind, ts, **detail):
         return Event(
             SCHEMA_VERSION, kind + "1", ts, kind, "shop", "django", "3.0.4", "GHSA-a", (), detail
@@ -244,7 +255,100 @@ def test_the_report_command_on_a_log_that_is_not_there_is_exit_2_and_not_an_empt
 
 
 def test_the_log_line_reads_in_the_singular_for_one_event(files, capsys):
-    from advisor.triage import __main__ as module
-
     assert module.events_added(1, "t.jsonl") == "Log: 1 event added to t.jsonl."
     assert module.events_added(0, "t.jsonl") == "Log: 0 events added to t.jsonl."
+
+
+def test_a_snapshot_that_is_not_the_newest_says_so_in_the_report(files, capsys, tiny, monkeypatch):
+    newer = snapshots.Snapshot(**{**vars(tiny), "id": "def456def456", "date": "2026-12-20"})
+    monkeypatch.setattr(snapshots, "load", lambda *a, **k: [tiny, newer])
+
+    assert run(files, "--json") == 0
+
+    warnings = json.loads(capsys.readouterr().out)["banner"]["warnings"]
+    assert any("not the newest" in w for w in warnings)
+
+
+def test_a_run_with_no_raw_advisory_files_says_so_once_in_the_banner_and_exits_0(
+    files, capsys, tiny
+):
+    assert run(files, "--json") == 0
+
+    captured = capsys.readouterr()
+    warnings = json.loads(captured.out)["banner"]["warnings"]
+    assert any("was not run" in w for w in warnings)
+    assert captured.err == ""
+
+
+def test_an_as_of_that_is_not_a_time_names_the_option_and_exits_2(files, capsys, tiny):
+    assert run(files, "--as-of", "yesterday") == 2
+    assert "--as-of" in capsys.readouterr().err
+
+
+def test_an_as_of_with_a_z_suffix_is_read_as_utc(files, capsys, tiny):
+    assert run(files, "--as-of", "2026-12-19T12:00:00Z", "--json") == 0
+
+    assert json.loads(capsys.readouterr().out)["banner"]["as_of"] == "2026-12-19T12:00:00+00:00"
+
+
+def test_an_empty_snapshot_option_is_refused_and_not_read_as_the_default(files, capsys, tiny):
+    assert run(files, "--snapshot", " ") == 2
+    assert "--snapshot" in capsys.readouterr().err
+
+
+def test_a_closed_pipe_ends_the_run_quietly_with_exit_1(files, tiny, monkeypatch):
+    class Closed:
+        def write(self, text):
+            raise BrokenPipeError
+
+        def flush(self):
+            raise BrokenPipeError
+
+        def fileno(self):
+            return 1
+
+    monkeypatch.setattr("sys.stdout", Closed())
+    monkeypatch.setattr("os.dup2", lambda *a: None)
+
+    assert run(files) == 1
+
+
+def test_an_error_nobody_planned_for_is_one_line_that_names_its_kind(
+    files, capsys, tiny, monkeypatch
+):
+    def broken(*args, **kwargs):
+        raise TypeError("an odd record")
+
+    monkeypatch.setattr("advisor.triage.__main__.run_triage", broken)
+
+    assert run(files) == 2
+    assert capsys.readouterr().err == "TypeError: an odd record\n"
+
+
+def test_a_run_that_fails_while_building_its_report_leaves_the_log_untouched(
+    files, capsys, tiny, monkeypatch
+):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    log = files / "triage.jsonl"
+
+    def broken(*args, **kwargs):
+        raise ValueError("the report cannot be built")
+
+    monkeypatch.setattr("advisor.triage.run.build_report", broken)
+
+    assert run(files, "--log", str(log)) == 2
+    assert not log.exists()
+
+
+def test_a_store_that_does_not_match_its_raw_files_is_one_plain_line_without_a_class_name(
+    files, capsys, tiny, monkeypatch
+):
+    def out_of_step(*args, **kwargs):
+        raise DataError("The unreadable counts were not made from this store's files.")
+
+    monkeypatch.setattr("advisor.triage.__main__.run_triage", out_of_step)
+
+    assert run(files) == 2
+    assert (
+        capsys.readouterr().err == "The unreadable counts were not made from this store's files.\n"
+    )

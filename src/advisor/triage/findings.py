@@ -6,15 +6,17 @@ the caveat on what that means), and those the corpus does not cover.
 """
 
 from dataclasses import dataclass
+from typing import get_args
 
 from advisor.triage.data import TriageData
-from advisor.triage.decide import Decision, decide
+from advisor.triage.decide import RULES, Decision, decide
+from advisor.triage.freshness import Exploitation
 from advisor.triage.matching import PackageResult, match
 from advisor.triage.project import Project
 from advisor.triage.requirements import Dependency, Requirements
 
-ORDER = {"Act": 0, "Attend": 1, "Track*": 2, "Track": 3}
-EXPLOITATION = {"active": 0, "unknown": 1, "none": 2}
+ORDER = {rule.decision: position for position, rule in enumerate(RULES)}
+EXPLOITATION_ORDER = {state: position for position, state in enumerate(get_args(Exploitation))}
 
 
 @dataclass(frozen=True)
@@ -48,22 +50,19 @@ class Outcome:
 
 
 def triage(found: Requirements, project: Project, data: TriageData) -> Outcome:
-    findings: list[Finding] = []
-    cannot_tell: list[Entry] = []
-    not_affected: list[Entry] = []
-    not_covered: list[Entry] = []
-    for dep in found.dependencies:
-        if dep.name is None or dep.pin is None:
-            cannot_tell.append(unpinned(dep))
-            continue
-        result = match(dep.name, dep.pin, data)
-        place(dep, result, project, data, findings, cannot_tell, not_affected, not_covered)
+    parts = [place_dependency(dep, project, data) for dep in found.dependencies]
     return Outcome(
-        tuple(sorted(findings, key=rank)),
-        tuple(cannot_tell),
-        tuple(not_affected),
-        tuple(not_covered),
+        tuple(sorted((f for part in parts for f in part.findings), key=rank)),
+        tuple(e for part in parts for e in part.cannot_tell),
+        tuple(e for part in parts for e in part.not_affected),
+        tuple(e for part in parts for e in part.not_covered),
     )
+
+
+def place_dependency(dep: Dependency, project: Project, data: TriageData) -> Outcome:
+    if dep.name is None or dep.pin is None:
+        return Outcome((), (unpinned(dep),), (), ())
+    return place(dep, match(dep.name, dep.pin, data), project, data)
 
 
 def unpinned(dep: Dependency) -> Entry:
@@ -71,45 +70,46 @@ def unpinned(dep: Dependency) -> Entry:
     return Entry(dep.line, dep.name, dep.pin, reason, raw=dep.raw)
 
 
-def place(
-    dep, result: PackageResult, project, data, findings, cannot_tell, not_affected, not_covered
-):
+def place(dep: Dependency, result: PackageResult, project: Project, data: TriageData) -> Outcome:
+    """Where one dependency lands. It lands somewhere: nothing is dropped."""
     entry = Entry(dep.line, dep.name, dep.pin, result.reason)
     if result.status == "not_covered":
-        not_covered.append(entry)
-        return
+        return Outcome((), (), (), (entry,))
     if result.status == "not_affected":
-        not_affected.append(entry)
-        return
-    for advisory in result.advisories:
-        if advisory.status == "affected":
-            decision = decide(data, project, result.corpus_package, dep.pin, advisory.advisory_id)
-            fixed = advisory.span[1] if advisory.span else None
-            finding = Finding(
-                dep.line, result.corpus_package, dep.pin, advisory.advisory_id, fixed, decision
-            )
-            findings.append(finding)
-    unread = [
-        Entry(dep.line, dep.name, dep.pin, a.reason, a.advisory_id)
-        for a in result.advisories
-        if a.status == "cannot_tell"
-    ]
-    cannot_tell.extend(unread)
+        return Outcome((), (), (entry,), ())
+    findings = tuple(
+        Finding(
+            dep.line,
+            result.corpus_package,
+            dep.pin,
+            advisory.advisory_id,
+            advisory.span[1] if advisory.span else None,
+            decide(data, project, result.corpus_package, dep.pin, advisory.advisory_id),
+        )
+        for advisory in result.advisories
+        if advisory.status == "affected"
+    )
+    unread = tuple(
+        Entry(dep.line, dep.name, dep.pin, advisory.reason, advisory.advisory_id)
+        for advisory in result.advisories
+        if advisory.status == "cannot_tell"
+    )
     if result.status == "cannot_tell" and not unread:
         # Nothing was unreadable advisory by advisory, so the reason sits on the package: there
         # are no advisories for it, the data-quality check was not run, or it found a gap.
-        cannot_tell.append(entry)
+        unread = (entry,)
+    return Outcome(findings, unread, (), ())
 
 
-def rank(finding: Finding):
+def rank(finding: Finding) -> tuple:
     """Act before Attend before Track*. Within a tier: exploited, then unknown, then not exploited,
     then overdue first, then the earliest due time."""
-    d = finding.decision
+    decision = finding.decision
     return (
-        ORDER[d.decision],
-        EXPLOITATION[d.inputs["exploitation"]],
-        not d.overdue,
-        d.due,
+        ORDER[decision.decision],
+        EXPLOITATION_ORDER[decision.inputs["exploitation"]],
+        not decision.overdue,
+        decision.due,
         finding.package,
         finding.advisory_id,
     )

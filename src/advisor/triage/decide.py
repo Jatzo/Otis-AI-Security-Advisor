@@ -12,18 +12,21 @@ import hashlib
 import inspect
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from typing import NamedTuple
+from datetime import datetime, timedelta
+from typing import Literal, NamedTuple
 
+from advisor.triage.clock import parse_utc
 from advisor.triage.data import TriageData
-from advisor.triage.freshness import KEV_LIMIT_HOURS, age_hours, exploitation
-from advisor.triage.project import Project
-from advisor.triage.severity import CRITICAL, cves_of, severity_for
+from advisor.triage.freshness import KEV_LIMIT_HOURS, Exploitation, age_hours, exploitation
+from advisor.triage.project import Exposure, Importance, Project
+from advisor.triage.severity import CRITICAL, severity_for
+
+Name = Literal["Act", "Attend", "Track*", "Track"]
 
 
 class Rule(NamedTuple):
     rule: str
-    decision: str
+    decision: Name
     when: str
     window: str  # the project window that gives the due time
     unit: str  # hours or days
@@ -42,13 +45,15 @@ RULES = (
 BY_ID = {r.rule: r for r in RULES}
 
 
-def rule_for(exposure: str, importance: str, critical: bool, exploitation_: str) -> str:
-    open_ = exposure == "open"
-    if open_ and critical:
+def rule_for(
+    exposure: Exposure, importance: Importance, critical: bool, exploitation_state: Exploitation
+) -> str:
+    is_open = exposure == "open"
+    if is_open and critical:
         return "R1"
-    if exploitation_ == "active" or (exploitation_ == "unknown" and open_):
+    if exploitation_state == "active" or (exploitation_state == "unknown" and is_open):
         return "R2"
-    if open_ or critical or importance == "high":
+    if is_open or critical or importance == "high":
         return "R3"
     return "R4"
 
@@ -56,11 +61,10 @@ def rule_for(exposure: str, importance: str, critical: bool, exploitation_: str)
 @dataclass(frozen=True)
 class Decision:
     rule: str
-    decision: str
+    decision: Name
     due: datetime
     overdue: bool
     clock_from: str  # advisory_published, or first_seen when the advisory has no date
-    clock_start: datetime
     stale_inputs: bool
     notes: tuple[str, ...]
     inputs: Mapping[str, str]  # every raw value the table read, as strings
@@ -68,18 +72,13 @@ class Decision:
     rationale: str = ""  # kept empty for the later step where a model explains a ranking
 
 
-def parse_time(text: str) -> datetime:
-    parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
-    return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).astimezone(UTC)
-
-
 def apply_table(inputs: Mapping[str, str]) -> Decision:
     critical = inputs["critical"] == "true"
-    expl = inputs["exploitation"]
-    rule = BY_ID[rule_for(inputs["exposure"], inputs["importance"], critical, expl)]
-    as_of = parse_time(inputs["as_of"])
-    if inputs.get("published"):
-        start, clock_from = parse_time(inputs["published"]), "advisory_published"
+    exploitation_state = inputs["exploitation"]
+    rule = BY_ID[rule_for(inputs["exposure"], inputs["importance"], critical, exploitation_state)]
+    as_of = parse_utc(inputs["as_of"])
+    if inputs["published"]:
+        start, clock_from = parse_utc(inputs["published"]), "advisory_published"
     else:
         start, clock_from = as_of, "first_seen"
     amount = int(inputs[rule.window])
@@ -87,20 +86,20 @@ def apply_table(inputs: Mapping[str, str]) -> Decision:
     notes = []
     if critical and inputs["exposure"] == "internal":
         notes.append("critical on an internal system: the 24 hour rule is for open exposure")
-    if inputs.get("v4_only") == "true":
+    if inputs["v4_only"] == "true":
         notes.append("CVSS v4 only: not treated as critical by this table")
-    if expl == "unknown":
+    if exploitation_state == "unknown":
         notes.append("exploitation unknown: no CVE to look up, or the KEV table is empty")
     if clock_from == "first_seen":
         notes.append("no published date: the clock starts when the finding is first seen")
-    if inputs.get("score", "") == "" and inputs.get("v4_only") != "true":
+    if inputs["score"] == "" and inputs["v4_only"] != "true":
         notes.append("no CVSS v3 score found: not treated as critical")
     # A stale KEV list matters where it said "none": a CVE listed since could raise the decision.
     # Act never reads KEV, and a finding KEV already lists, or has no CVE to look up, has nothing
     # more for a fresher list to add.
     stale = False
-    if expl == "none" and rule.rule in ("R3", "R4"):
-        fetched = inputs.get("kev_fetched_at", "")
+    if exploitation_state == "none" and rule.rule in ("R3", "R4"):
+        fetched = inputs["kev_fetched_at"]
         age = age_hours(fetched, as_of) if fetched else None
         stale = age is None or age < 0 or age > KEV_LIMIT_HOURS
     return Decision(
@@ -109,7 +108,6 @@ def apply_table(inputs: Mapping[str, str]) -> Decision:
         due=due,
         overdue=as_of > due,
         clock_from=clock_from,
-        clock_start=start,
         stale_inputs=stale,
         notes=tuple(notes),
         inputs=dict(inputs),
@@ -118,20 +116,21 @@ def apply_table(inputs: Mapping[str, str]) -> Decision:
 
 
 def table_version(critical: float, kev_limit: float) -> str:
-    """A short hash of everything that makes a decision: the rule text, the code that picks a rule
-    and works out the due time and the stale flag, and the two thresholds. A change to any of them
-    changes the version stamped on every later decision."""
-    try:
-        code = inspect.getsource(rule_for) + inspect.getsource(apply_table)
-    except OSError:  # source not available, for example in a frozen build
-        code = "source unavailable"
+    """A short hash of everything that makes a decision: the rule text, the code that picks a rule,
+    works out the due time and the stale flag, and gathers the inputs, and the two thresholds. A
+    change to any of them changes the version stamped on every later decision."""
+    code = "".join(source_of(f) for f in DECISION_PATH)
     text = (
         "\n".join("|".join(r) for r in RULES) + code + f"critical={critical};kev_limit={kev_limit}"
     )
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
-TABLE_VERSION = table_version(CRITICAL, KEV_LIMIT_HOURS)
+def source_of(function) -> str:
+    try:
+        return inspect.getsource(function)
+    except OSError:  # source not available, for example in a frozen build
+        return function.__qualname__ + " source unavailable"
 
 
 def decide(
@@ -139,11 +138,7 @@ def decide(
 ) -> Decision:
     exposure, importance = project.for_package(package)
     found = severity_for(data, advisory_id)
-    cves = cves_of(data, advisory_id)
-    expl, listed = exploitation(data, cves)
-    published = data.db.execute(
-        "SELECT published FROM records WHERE record_id = ? AND source = 'ghsa'", (advisory_id,)
-    ).fetchone()
+    exploitation_state, listed = exploitation(data, data.cves(advisory_id))
     windows = project.windows
     return apply_table(
         {
@@ -158,9 +153,9 @@ def decide(
             "github_v3": "" if found.github_v3 is None else str(found.github_v3),
             "nvd_v3": ";".join(f"{cve}={s}" for cve, s in sorted(found.nvd_v3.items())),
             "v4_only": "true" if found.v4_only else "false",
-            "exploitation": expl,
+            "exploitation": exploitation_state,
             "kev_cves": ",".join(listed),
-            "published": (published[0] or "") if published else "",
+            "published": data.published(advisory_id) or "",
             "as_of": data.as_of.isoformat(),
             "kev_fetched_at": data.snapshot.fetched.get("kev", ""),
             "act_hours": str(windows.act_hours),
@@ -170,3 +165,23 @@ def decide(
             "snapshot_id": data.snapshot.id,
         }
     )
+
+
+# Everything that makes a decision: the table, how a time is read, how exploitation and severity
+# are worked out, and where each input comes from. It is listed after `decide` so it can name it.
+DECISION_PATH = (
+    rule_for,
+    apply_table,
+    decide,
+    parse_utc,
+    age_hours,
+    exploitation,
+    severity_for,
+    TriageData.cves,
+    TriageData.scores,
+    TriageData.published,
+    TriageData.kev_entry,
+    TriageData.kev_catalogue,
+    Project.for_package,
+)
+TABLE_VERSION = table_version(CRITICAL, KEV_LIMIT_HOURS)

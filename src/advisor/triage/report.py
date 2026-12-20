@@ -5,7 +5,7 @@ The JSON form is plain data with a schema version, so it can be filed or loaded 
 The text form is the same content for a person.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 from advisor.triage.data import TriageData
@@ -34,7 +34,7 @@ class Report:
         return {
             "schema_version": SCHEMA_VERSION,
             "banner": self.banner,
-            "findings": [finding_json(n, f) for n, f in enumerate(self.outcome.findings, 1)],
+            "findings": [finding_json(r, f) for r, f in enumerate(self.outcome.findings, 1)],
             "cannot_tell": [entry_json(e) for e in self.outcome.cannot_tell],
             "not_affected": [
                 {**entry_json(e), "caveat": NOT_AFFECTED_MEANING} for e in self.outcome.not_affected
@@ -46,7 +46,7 @@ class Report:
 
 
 def build_report(
-    outcome: Outcome, data: TriageData, project: Project, found: Requirements | None = None
+    outcome: Outcome, data: TriageData, project: Project, found: Requirements
 ) -> Report:
     fresh = freshness(data)
     warnings = list(fresh.banners)
@@ -71,17 +71,15 @@ def build_report(
         "project": {
             "exposure": project.exposure,
             "importance": project.importance,
-            "windows": vars(project.windows),
+            "windows": asdict(project.windows),
         },
     }
-    notes = (
-        tuple({"line": n.line, "raw": n.raw, "kind": n.kind} for n in found.notes) if found else ()
-    )
-    return Report(banner, outcome, notes, found.conflicts if found else ())
+    notes = tuple({"line": n.line, "raw": n.raw, "kind": n.kind} for n in found.notes)
+    return Report(banner, outcome, notes, found.conflicts)
 
 
 def finding_json(rank: int, finding: Finding) -> dict[str, Any]:
-    d = finding.decision
+    decision = finding.decision
     return {
         "rank": rank,
         "line": finding.line,
@@ -89,16 +87,16 @@ def finding_json(rank: int, finding: Finding) -> dict[str, Any]:
         "pin": finding.pin,
         "advisory_id": finding.advisory_id,
         "fixed_in": finding.fixed_in,
-        "decision": d.decision,
-        "rule": d.rule,
-        "due": d.due.isoformat(),
-        "overdue": d.overdue,
-        "clock_from": d.clock_from,
-        "stale_inputs": d.stale_inputs,
-        "notes": list(d.notes),
-        "table_version": d.table_version,
-        "rationale": d.rationale,
-        "inputs": dict(d.inputs),
+        "decision": decision.decision,
+        "rule": decision.rule,
+        "due": decision.due.isoformat(),
+        "overdue": decision.overdue,
+        "clock_from": decision.clock_from,
+        "stale_inputs": decision.stale_inputs,
+        "notes": list(decision.notes),
+        "table_version": decision.table_version,
+        "rationale": decision.rationale,
+        "inputs": dict(decision.inputs),
     }
 
 
@@ -114,35 +112,36 @@ def entry_json(entry: Entry) -> dict[str, Any]:
 
 
 def render_text(report: Report) -> str:
-    b = report.banner
+    banner = report.banner
     lines = [
-        f"Snapshot {b['snapshot']['date']} ({b['snapshot']['id']}), "
-        f"KEV catalogue {b['kev_catalogue']}",
-        f"As of {b['as_of']}. {b['direct_pins_only']}",
+        f"Snapshot {banner['snapshot']['date']} ({banner['snapshot']['id']}), "
+        f"KEV catalogue {banner['kev_catalogue']}",
+        f"As of {banner['as_of']}. {banner['direct_pins_only']}",
     ]
-    lines += [f"WARNING: {w}" for w in b["warnings"]]
+    lines += [f"WARNING: {warning}" for warning in banner["warnings"]]
     out = report.outcome
     lines += ["", f"Findings ({len(out.findings)}), most urgent package first"]
     groups: dict[tuple[int, str, str], list[tuple[int, Finding]]] = {}
-    for n, f in enumerate(out.findings, 1):
-        groups.setdefault((f.line, f.package, f.pin), []).append((n, f))
+    for rank, finding in enumerate(out.findings, 1):
+        groups.setdefault((finding.line, finding.package, finding.pin), []).append((rank, finding))
     for (line, package, pin), members in groups.items():
+        # The findings arrive ranked, so the first of a package is its worst.
         worst = members[0][1].decision
         count = f"{len(members)} finding{'' if len(members) == 1 else 's'}"
         lines.append(
             f"{package} {pin} (line {line}): {count}, worst {worst.decision} ({worst.rule})"
         )
-        for n, f in members:
-            d = f.decision
-            flags = (" OVERDUE" if d.overdue else "") + (
-                " (stale inputs)" if d.stale_inputs else ""
+        for rank, finding in members:
+            decision = finding.decision
+            flags = (" OVERDUE" if decision.overdue else "") + (
+                " (stale inputs)" if decision.stale_inputs else ""
             )
-            fix = f", fixed in {f.fixed_in}" if f.fixed_in else ", no fixed version"
+            fix = f", fixed in {finding.fixed_in}" if finding.fixed_in else ", no fixed version"
             lines.append(
-                f"  {n}. {d.decision} ({d.rule}) {f.advisory_id}{fix}; "
-                f"due {d.due:%Y-%m-%d %H:%M}Z{flags}"
+                f"  {rank}. {decision.decision} ({decision.rule}) {finding.advisory_id}{fix}; "
+                f"due {decision.due:%Y-%m-%d %H:%M}Z{flags}"
             )
-            lines += [f"       note: {note}" for note in d.notes]
+            lines += [f"       note: {note}" for note in decision.notes]
     for title, entries in (
         ("Cannot tell", out.cannot_tell),
         ("Not affected", out.not_affected),
@@ -154,7 +153,7 @@ def render_text(report: Report) -> str:
             lines.append(f"  {NOT_AFFECTED_MEANING}")
     if report.not_followed:
         lines += ["", "Options and files not followed"]
-        lines += [f"  line {n['line']}: {n['raw']} ({n['kind']})" for n in report.not_followed]
+        lines += [f"  line {o['line']}: {o['raw']} ({o['kind']})" for o in report.not_followed]
     if report.conflicts:
         lines += ["", "Conflicts"] + [f"  {c}" for c in report.conflicts]
     return "\n".join(lines) + "\n"

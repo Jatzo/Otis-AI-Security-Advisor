@@ -4,29 +4,24 @@ drops an advisory whose CVE NVD does not hold."""
 
 import pytest
 from triage_world import (
-    INFO,
-    NOW,
     V3_CRITICAL,
     V3_HIGH,
     V4_ONLY,
     advisory,
     affected_entry,
-    build,
+    data_of,
     events,
     nvd_record,
-    quality_of,
 )
 
-from advisor.triage.data import TriageData
-from advisor.triage.severity import CRITICAL, cves_of, severity_for
+from advisor.triage.severity import CRITICAL, severity_for
 
 ENTRY = affected_entry("PyPI", "django", ("ECOSYSTEM", events("1", "2")))
 GHSA = "GHSA-mmmm-mmmm-mmmm"
 
 
 def data(record, nvd=()):
-    db = build([record], nvd=list(nvd))
-    return TriageData(db, INFO, NOW, unreadable=quality_of(db))
+    return data_of([record], nvd=list(nvd))
 
 
 def test_a_github_score_of_9_8_is_critical_even_when_nvd_does_not_hold_the_cve():
@@ -63,7 +58,7 @@ def test_several_cves_on_one_advisory_take_the_most_severe_and_say_which():
     found = severity_for(data(record, nvds), GHSA)
 
     assert found.critical and found.basis == "nvd:CVE-2026-0002"
-    assert sorted(cves_of(data(record, nvds), GHSA)) == ["CVE-2026-0001", "CVE-2026-0002"]
+    assert sorted(data(record, nvds).cves(GHSA)) == ["CVE-2026-0001", "CVE-2026-0002"]
 
 
 def test_a_score_below_the_threshold_is_not_critical():

@@ -46,7 +46,7 @@ def triage_data(root: Path, snap, tmp_path) -> TriageData:
     store.build(root, path)
     db = sqlite3.connect(path)
     unreadable = quality_for(snap.id, root / "osv")
-    return TriageData(db, SnapshotInfo(snap.id, snap.date), NOW, unreadable=unreadable)
+    return TriageData(db, SnapshotInfo(snap.id, snap.date, newest=True), NOW, unreadable=unreadable)
 
 
 @pytest.mark.parametrize("snap", SNAPSHOTS, ids=lambda s: s.date)

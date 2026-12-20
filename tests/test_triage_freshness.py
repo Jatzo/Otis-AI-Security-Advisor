@@ -4,9 +4,8 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from triage_world import INFO, NOW, advisory, affected_entry, build, events, quality_of
+from triage_world import NOW, advisory, affected_entry, data_of, events
 
-from advisor.triage.data import SnapshotInfo, TriageData
 from advisor.triage.freshness import KEV_LIMIT_HOURS, age_hours, exploitation, freshness
 
 ONE_KEV = [
@@ -15,17 +14,16 @@ ONE_KEV = [
 
 
 def data(kev=(), fetched=None, newest=True, as_of=NOW):
-    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {}, newest=newest)
-    db = build(
-        [
-            advisory(
-                "GHSA-mmmm-mmmm-mmmm",
-                affected_entry("PyPI", "django", ("ECOSYSTEM", events("1", "2"))),
-            )
-        ],
-        kev=kev,
+    django = advisory(
+        "GHSA-mmmm-mmmm-mmmm", affected_entry("PyPI", "django", ("ECOSYSTEM", events("1", "2")))
     )
-    return TriageData(db, info, as_of, unreadable=quality_of(db))
+    return data_of(
+        [django],
+        kev=kev,
+        fetched={} if fetched is None else fetched,
+        newest=newest,
+        as_of=as_of,
+    )
 
 
 def test_a_cve_on_kev_has_its_added_date_and_one_that_is_not_has_none():
@@ -58,7 +56,7 @@ def test_age_is_worked_out_from_a_stored_fetch_time_and_a_stored_clock():
 def test_a_fresh_snapshot_has_no_banner():
     found = freshness(data(kev=ONE_KEV, fetched={"kev": "2026-12-19T09:00:00Z"}))
 
-    assert found.banners == () and found.kev_age_hours == 3.0
+    assert found.banners == () and found.ages_hours["kev"] == 3.0
     assert found.kev_catalogue == "test"
 
 
@@ -79,14 +77,14 @@ def test_a_kev_list_past_the_limit_raises_a_banner_and_the_age_is_stored():
 
     found = freshness(data(kev=ONE_KEV, fetched={"kev": old}))
 
-    assert found.kev_age_hours == KEV_LIMIT_HOURS + 1
+    assert found.ages_hours["kev"] == KEV_LIMIT_HOURS + 1
     assert any("older than" in b for b in found.banners)
 
 
 def test_an_unknown_kev_fetch_time_raises_a_banner_and_gives_no_age():
     found = freshness(data(kev=ONE_KEV, fetched={}))
 
-    assert found.kev_age_hours is None
+    assert "kev" not in found.ages_hours
     assert any("fetch time" in b for b in found.banners)
 
 
@@ -100,7 +98,7 @@ def test_every_sources_age_is_reported_when_its_fetch_time_is_known(source):
 def test_a_snapshot_fetched_after_the_run_clock_raises_a_banner():
     found = freshness(data(kev=ONE_KEV, fetched={"kev": "2026-12-20T09:00:00Z"}))
 
-    assert found.kev_age_hours < 0
+    assert found.ages_hours["kev"] < 0
     assert any("after the run's clock" in b for b in found.banners)
 
 
@@ -113,3 +111,9 @@ def test_the_old_kev_banner_names_only_what_is_really_flagged():
 
     assert "Act" not in banner
     assert "Track" in banner
+
+
+def test_an_unknown_kev_fetch_time_says_which_findings_are_marked_stale():
+    banner = next(b for b in freshness(data(kev=ONE_KEV, fetched={})).banners if "fetch time" in b)
+
+    assert "Track*" in banner and "stale" in banner
