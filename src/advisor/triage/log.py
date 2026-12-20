@@ -7,8 +7,7 @@ A finding is a (package, advisory) pair, so the event id is a hash of the projec
 advisory id, the event type and the time, and for a decision also of the decision itself. Two
 advisories with no CVE never share an id, a package with two advisories gives two findings, and two
 decisions about one finding get two ids, so a consumer that drops repeated ids loses no history.
-Events are `opened`, `decided`, `verified` and `reopened`. Only `verify` (step 3) writes `verified`,
-so until it exists the reading side of that event is exercised by tests alone.
+Events are `opened`, `decided`, `verified` and `reopened`.
 
 Events are applied in the order they stand in the file, and that order is the contract. `ts` is a
 UTC time with its offset, which is the field a Splunk source would use for time.
@@ -105,7 +104,8 @@ def event_id(
 def read(path: Path | str) -> list[Event]:
     """Every event in the file, in file order. A file that is not there yet is an empty log.
 
-    A last line with no newline that cannot be read is a write that was cut short, and is skipped.
+    A last line with no newline is skipped when it stops where a write would stop: at the very end
+    of the text, or inside a string that was never closed. Any other damage is a LogError.
     """
     path = Path(path)
     if not path.exists():
@@ -153,9 +153,14 @@ def cut_short(text: str) -> bool:
     return False
 
 
+def reject_constant(name: str) -> None:
+    """JSON has no NaN or Infinity. Python writes and reads them, and jq and Splunk do not."""
+    raise ValueError(f"{name} is not a JSON value")
+
+
 def parse_line(line: str, where: str) -> Event:
     try:
-        data = json.loads(line)
+        data = json.loads(line, parse_constant=reject_constant)
     except (ValueError, RecursionError) as error:
         raise LogError(f"{where} is not JSON: {error}") from error
     if not isinstance(data, dict):
@@ -242,7 +247,10 @@ def locked(path: Path | str) -> Iterator[None]:
         try:
             yield
         finally:
-            release(handle)
+            try:
+                release(handle)
+            except OSError:
+                pass  # the lock goes with the handle, and this must not hide an error in flight
 
 
 def take(handle) -> None:
@@ -276,20 +284,38 @@ def release(handle) -> None:
 
 def append(path: Path | str, events: Sequence[Event]) -> None:
     """Add the events to the end of the file, creating it if it is not there. A last line that was
-    cut short is dropped first, and a last line that is whole but has no newline gets one."""
+    cut short is dropped first, a last line that is padded with blank or null bytes is rewritten
+    clean, and a last line that is whole but has no newline gets one. The caller holds `locked()`.
+    If the write fails part way, the file is cut back to what it was before the append."""
     path = Path(path)
     if not events:
         return
     try:
-        lines = "".join(json.dumps(e.to_json(), sort_keys=True) + "\n" for e in events)
+        lines = "".join(
+            json.dumps(e.to_json(), sort_keys=True, allow_nan=False) + "\n" for e in events
+        )
     except (TypeError, ValueError) as error:
         raise LogError(f"An event cannot be written as JSON: {error}") from error
     for number, line in enumerate(lines.splitlines(), 1):
         parse_line(line, f"new event {number}")  # nothing is written that the log would refuse
     if path.exists():
         repair_tail(path)  # only once the new events are known to be good
-    with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(lines)
+    size = path.stat().st_size if path.exists() else 0
+    try:
+        with path.open("a", encoding="utf-8", newline="\n") as handle:
+            handle.write(lines)
+    except OSError as error:
+        try:
+            if path.exists():
+                with path.open("r+b") as handle:
+                    handle.truncate(size)
+        except OSError:
+            raise LogError(
+                f"The events could not be written to {path} ({error}), and the log may end in a "
+                "partial line. The next run drops a cut-short last line, or refuses it with its "
+                "place named."
+            ) from error
+        raise LogError(f"The events could not be written to {path}: {error}") from error
 
 
 def repair_tail(path: Path) -> None:
@@ -314,5 +340,7 @@ def repair_tail(path: Path) -> None:
         return
     with path.open("r+b") as handle:  # padded with blank or null bytes: rewrite it clean
         handle.seek(cut)
-        handle.truncate()
+        # Written first, so a crash never loses the event. A crash between the write and the
+        # truncate leaves a line that read() refuses, which is loud and loses nothing.
         handle.write(clean + b"\n")
+        handle.truncate()

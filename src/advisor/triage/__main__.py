@@ -1,14 +1,22 @@
 """Command line for triage.
 
     python -m advisor.triage run --requirements FILE --project FILE [--log FILE]
+    python -m advisor.triage verify --requirements FILE --project FILE --log FILE
     python -m advisor.triage report --log FILE
 
 `run` reads a pinned requirements file and a project file, judges every dependency against the
 stored snapshot, and prints a report. It writes nothing, unless `--log` names a file: then it
 appends events to that log, and the project file needs a name for the log to file them under.
-`report` reads a log and prints the median time from disclosure to a verified fix. Neither calls a
-model or the network. An error is one plain line and exit code 2. Exit code 0 means a report was
-printed, whatever it found: a script that wants to act on Act findings reads the JSON.
+`verify` re-reads the requirements file and, for each open finding in the log, checks that the
+pinned version is at or above the fix and that no advisory covers it. A finding that passes gets a
+`verified` event at level `lockfile`: the declared version, with no environment or host checked.
+`report` reads a log and prints the median time from disclosure to a verified fix. None of them
+calls a model or the network. An error is one plain line and exit code 2. Exit code 0 means a
+report was printed, whatever it found: a script that wants to act on Act findings reads the JSON.
+`verify` exits 3 when a finding it could check did not pass, and 0 when every one it could check
+did. It writes a `verified` event for each that passed even when it exits 3. Exit 0 does not mean
+nothing is left open: findings opened as cannot tell are not checkable and stay open, and only
+`run --log` reopens a verified finding. A closed pipe returns 1 first, so it hides a 3.
 """
 
 import argparse
@@ -26,6 +34,7 @@ from advisor.triage.clock import parse_aware
 from advisor.triage.errors import DataError
 from advisor.triage.report import render_text
 from advisor.triage.run import run_triage
+from advisor.triage.verify import Verification, VerifyError, run_verify
 
 
 class UsageError(ValueError):
@@ -40,6 +49,7 @@ KNOWN = (
     log.LogError,
     DataError,
     UsageError,
+    VerifyError,
 )
 # Anything else a bad file or store can cause. The message names the kind of error.
 OTHER = (ValueError, OSError, sqlite3.Error, AttributeError, TypeError, OverflowError)
@@ -67,6 +77,18 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--as-of", help="the run's clock, with a time zone; default now")
     run.add_argument("--json", action="store_true", help="print the report as JSON")
     run.add_argument("--log", type=Path, help="append the findings and decisions to this log")
+    verify_parser = sub.add_parser(
+        "verify", help="close findings whose pinned version is past the fix"
+    )
+    verify_parser.add_argument("--requirements", required=True, type=Path)
+    verify_parser.add_argument("--project", required=True, type=Path)
+    verify_parser.add_argument("--log", required=True, type=Path)
+    verify_parser.add_argument(
+        "--snapshot",
+        help="a date or ID; refused if older than a snapshot a logged decision was made on",
+    )
+    verify_parser.add_argument("--as-of", help="the check's clock, with a time zone; default now")
+    verify_parser.add_argument("--json", action="store_true", help="print the result as JSON")
     summary = sub.add_parser("report", help="the median from disclosure to a verified fix")
     summary.add_argument("--log", required=True, type=Path)
     summary.add_argument("--name", help="only the project with this name")
@@ -80,8 +102,14 @@ def main(argv: list[str] | None = None) -> int:
     for stream in streams:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")  # a requirements line can hold any character
+    code = 0
     try:
-        content = report_content(args) if args.command == "report" else run_content(args)
+        if args.command == "report":
+            content = report_content(args)
+        elif args.command == "verify":
+            content, code = verify_content(args)
+        else:
+            content = run_content(args)
         emit(content)
     except BrokenPipeError:
         try:
@@ -95,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     except OTHER as error:
         print(f"{type(error).__name__}: {error}", file=sys.stderr)  # noqa: T201
         return 2
-    return 0
+    return code
 
 
 def report_content(args: argparse.Namespace) -> str | dict:
@@ -105,9 +133,27 @@ def report_content(args: argparse.Namespace) -> str | dict:
     return figures.to_json() if args.json else metrics.render_text(figures)
 
 
-def run_content(args: argparse.Namespace) -> str | dict:
-    if args.snapshot is not None and not args.snapshot.strip():
+def verify_content(args: argparse.Namespace) -> tuple[str | dict, int]:
+    """The result, and the exit code: 3 when a finding that could be checked did not pass."""
+    check_snapshot_option(args.snapshot)
+
+    def render(result: Verification) -> str:
+        return json.dumps(result.to_json(), indent=1) + "\n" if args.json else result.to_text()
+
+    result, rendered = run_verify(
+        args.requirements, args.project, args.log, args.snapshot, parse_clock(args.as_of), render
+    )
+    print(events_added(len(result.events), args.log), file=sys.stderr)  # noqa: T201
+    return rendered, 3 if result.failed else 0
+
+
+def check_snapshot_option(snapshot: str | None) -> None:
+    if snapshot is not None and not snapshot.strip():
         raise UsageError("--snapshot is empty. Give a date or ID, or leave the option out.")
+
+
+def run_content(args: argparse.Namespace) -> str | dict:
+    check_snapshot_option(args.snapshot)
     report, added = run_triage(
         args.requirements, args.project, args.snapshot, parse_clock(args.as_of), args.log
     )

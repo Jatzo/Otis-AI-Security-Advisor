@@ -359,3 +359,190 @@ def test_a_log_in_a_folder_that_is_not_there_is_exit_2_and_one_plain_line(files,
 
     assert run(files, "--log", str(files / "nowhere" / "triage.jsonl")) == 2
     assert "cannot be opened" in capsys.readouterr().err
+
+
+@pytest.fixture
+def checked(tiny, monkeypatch):
+    """The tiny snapshot with the data-quality check on, so a clean pin can be called clean."""
+    from advisor.triage.quality import Quality
+
+    (tiny.raw / "osv").mkdir(parents=True)
+    shas = dict(
+        sqlite3.connect(tiny.store).execute(
+            "SELECT record_id, raw_sha256 FROM records WHERE source = 'ghsa'"
+        )
+    )
+    monkeypatch.setattr("advisor.triage.run.quality_for", lambda sid, path: Quality(sid, {}, shas))
+    return tiny
+
+
+def verify(files, *extra, log=None, as_of="2026-12-20T12:00:00+00:00"):
+    return main(
+        [
+            "verify",
+            "--requirements",
+            str(files / "requirements.txt"),
+            "--project",
+            str(files / "project.toml"),
+            "--log",
+            str(log or files / "triage.jsonl"),
+            "--as-of",
+            as_of,
+            *extra,
+        ]
+    )
+
+
+def logged_run(files):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    assert run(files, "--log", str(files / "triage.jsonl"), "--as-of", "2026-12-19T12:00:00Z") == 0
+
+
+def fixed_file(files):
+    (files / "requirements.txt").write_text(
+        "django==3.0.5\npyyaml==5.1\nnumpy==1.26.4\n", encoding="utf-8"
+    )
+
+
+def test_verify_closes_a_fixed_pin_writes_verified_events_and_exits_0(files, capsys, checked):
+    logged_run(files)
+    fixed_file(files)
+    capsys.readouterr()
+
+    assert verify(files) == 0
+
+    out = capsys.readouterr().out
+    assert "Verify at level lockfile" in out and "Verified (2)" in out
+    lines = (files / "triage.jsonl").read_text("utf-8").splitlines()
+    assert sum('"event": "verified"' in line for line in lines) == 2
+    assert main(["report", "--log", str(files / "triage.jsonl")]) == 0
+    assert "lockfile: median" in capsys.readouterr().out
+
+
+def test_verify_exits_3_and_leaves_the_log_alone_when_a_pin_is_still_below_the_fix(
+    files, capsys, checked
+):
+    logged_run(files)
+    before = (files / "triage.jsonl").read_bytes()
+    capsys.readouterr()
+
+    assert verify(files) == 3
+
+    assert "Not verified (2)" in capsys.readouterr().out
+    assert (files / "triage.jsonl").read_bytes() == before
+
+
+def test_verify_in_json_has_a_schema_version_and_the_level(files, capsys, checked):
+    logged_run(files)
+    fixed_file(files)
+    capsys.readouterr()
+
+    assert verify(files, "--json") == 0
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema_version"] == 1 and data["level"] == "lockfile"
+    assert len(data["verified"]) == 2 and data["not_verified"] == []
+
+
+def test_verify_without_a_log_is_exit_2_and_one_plain_line(files, capsys, checked):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+
+    assert verify(files) == 2
+    assert capsys.readouterr().err == f"There is no log at {files / 'triage.jsonl'}.\n"
+    assert not (files / "triage.jsonl").exists()
+
+
+def test_verify_needs_a_named_project(files, capsys, checked):
+    logged_run(files)
+    (files / "project.toml").write_text(PROJECT, encoding="utf-8")
+
+    assert verify(files) == 2
+    assert "needs a name" in capsys.readouterr().err
+
+
+def test_verify_on_a_log_with_no_findings_for_the_project_is_exit_2(files, capsys, checked):
+    logged_run(files)
+    (files / "project.toml").write_text('name = "other"\n' + PROJECT, encoding="utf-8")
+
+    assert verify(files) == 2
+    assert "no findings for the project 'other'" in capsys.readouterr().err
+
+
+def test_verify_on_an_older_snapshot_than_the_decision_is_exit_2(
+    files, capsys, checked, monkeypatch
+):
+    logged_run(files)
+    older = snapshots.Snapshot(**{**vars(checked), "id": "old000old000", "date": "2026-12-01"})
+    monkeypatch.setattr(snapshots, "resolve", lambda name=None: older)
+    monkeypatch.setattr(snapshots, "load", lambda *a, **k: [older, checked])
+    capsys.readouterr()
+
+    assert verify(files, "--snapshot", "old000old000") == 2
+    assert "is older than the snapshot 2026-12-19" in capsys.readouterr().err
+
+
+def test_verify_with_a_bad_clock_names_the_option(files, capsys, checked):
+    logged_run(files)
+
+    assert verify(files, as_of="tomorrow") == 2
+    assert "--as-of" in capsys.readouterr().err
+
+
+def test_verify_says_how_many_events_it_added_like_run_does(files, capsys, checked):
+    logged_run(files)
+    fixed_file(files)
+    capsys.readouterr()
+
+    assert verify(files) == 0
+
+    assert "Log: 2 events added to" in capsys.readouterr().err
+
+
+def test_verify_with_one_pin_fixed_and_one_not_writes_the_fixed_one_and_still_exits_3(
+    files, capsys, checked
+):
+    (files / "requirements.txt").write_text("django==3.0.4\nflask==1.2\n", encoding="utf-8")
+    logged_run(files)
+    (files / "requirements.txt").write_text("django==3.0.5\nflask==1.2\n", encoding="utf-8")
+    capsys.readouterr()
+
+    assert verify(files) == 3
+
+    lines = (files / "triage.jsonl").read_text("utf-8").splitlines()
+    assert sum('"event": "verified"' in line for line in lines) == 2  # both django advisories
+    assert "Not verified (1)" in capsys.readouterr().out
+
+
+def test_verify_with_an_empty_snapshot_option_is_refused(files, capsys, checked):
+    logged_run(files)
+    capsys.readouterr()
+
+    assert verify(files, "--snapshot", " ") == 2
+    assert "--snapshot" in capsys.readouterr().err
+
+
+def test_verify_in_json_with_a_pin_still_below_the_fix_lists_it_and_exits_3(files, capsys, checked):
+    logged_run(files)
+    capsys.readouterr()
+
+    assert verify(files, "--json") == 3
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["verified"] == [] and len(data["not_verified"]) == 2
+    assert all("still covered" in row["reason"] for row in data["not_verified"])
+
+
+def test_verify_that_cannot_render_its_report_leaves_the_log_untouched(
+    files, capsys, checked, monkeypatch
+):
+    logged_run(files)
+    fixed_file(files)
+    before = (files / "triage.jsonl").read_bytes()
+
+    def broken(self):
+        raise ValueError("the report cannot be built")
+
+    monkeypatch.setattr("advisor.triage.verify.Verification.to_text", broken)
+
+    assert verify(files) == 2
+    assert (files / "triage.jsonl").read_bytes() == before

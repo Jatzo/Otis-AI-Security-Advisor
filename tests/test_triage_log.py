@@ -505,3 +505,118 @@ def test_an_append_that_fails_on_its_own_input_leaves_the_file_exactly_as_it_was
     with pytest.raises(LogError):
         append(path, [unwritable])
     assert path.read_bytes() == before
+
+
+def test_a_value_that_json_cannot_hold_as_a_standard_number_is_refused_on_the_way_in(tmp_path):
+    from dataclasses import replace
+
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    before = path.read_bytes()
+
+    for value in (float("nan"), float("inf")):
+        with pytest.raises(LogError):
+            append(path, [replace(found[0], detail={**found[0].detail, "x": value})])
+    assert path.read_bytes() == before
+
+
+def test_a_line_with_a_bare_nan_is_refused_on_the_way_out_and_named(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    line = path.read_text("utf-8").rstrip("\n").replace('"detail": {', '"detail": {"x": NaN, ', 1)
+    path.write_text(line + "\n", encoding="utf-8")
+
+    with pytest.raises(LogError, match="line 1"):
+        read(path)
+
+
+def test_an_error_inside_the_lock_is_not_hidden_by_an_error_while_letting_go_of_it(
+    tmp_path, monkeypatch
+):
+    from advisor.triage import log
+
+    def refuse(handle):
+        raise OSError("the unlock failed")
+
+    monkeypatch.setattr(log, "release", refuse)
+
+    with pytest.raises(ValueError, match="the real error"), locked(tmp_path / "triage.jsonl"):
+        raise ValueError("the real error")
+
+
+def test_an_append_that_fails_part_way_through_the_write_leaves_the_file_as_it_was(
+    tmp_path, monkeypatch
+):
+    from pathlib import Path
+
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    before = path.read_bytes()
+    real_open = Path.open
+
+    class Cut:
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.handle.close()
+
+        def write(self, text):
+            self.handle.write(text[: len(text) // 2])
+            self.handle.flush()
+            raise OSError(28, "No space left on device")
+
+    def cut(self, mode="r", *args, **kwargs):
+        handle = real_open(self, mode, *args, **kwargs)
+        return Cut(handle) if "a" in mode else handle
+
+    monkeypatch.setattr(Path, "open", cut)
+
+    with pytest.raises(LogError, match="could not be written"):
+        append(path, found[1:])
+    monkeypatch.undo()
+    assert path.read_bytes() == before
+
+
+def test_a_rollback_that_also_fails_is_named_and_does_not_hide_the_write_error(
+    tmp_path, monkeypatch
+):
+    from pathlib import Path
+
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    real_open = Path.open
+
+    class Broken:
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.handle.close()
+
+        def write(self, text):
+            self.handle.write(text[:10])
+            self.handle.flush()
+            raise OSError(28, "No space left on device")
+
+        def truncate(self, size=None):
+            raise OSError(5, "Input/output error")
+
+    def broken(self, mode="r", *args, **kwargs):
+        handle = real_open(self, mode, *args, **kwargs)
+        return Broken(handle) if mode in ("a", "r+b") and self == path else handle
+
+    monkeypatch.setattr(Path, "open", broken)
+
+    with pytest.raises(LogError, match="may end in a partial line"):
+        append(path, found[1:])

@@ -6,7 +6,8 @@ after the report exists, so a run that fails leaves the log as it was.
 """
 
 import json
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -38,6 +39,17 @@ def snapshot_info(snap: snapshots.Snapshot) -> SnapshotInfo:
     return SnapshotInfo(snap.id, snap.date, newest=newest, fetched=fetched)
 
 
+@contextmanager
+def open_data(snapshot_name: str | None, as_of: datetime) -> Iterator[TriageData]:
+    """The data of one snapshot, read-only, with the data-quality check run when its raw files are
+    there. Shared by `run` and `verify`, so both judge a pin the same way."""
+    snap = snapshots.resolve(snapshot_name)
+    with closing(store.open_readonly(snap.store)) as db:
+        has_raw = (snap.raw / "osv").is_dir()
+        quality = quality_for(snap.id, snap.raw / "osv") if has_raw else None
+        yield TriageData(db, snapshot_info(snap), as_of, unreadable=quality)
+
+
 def run_triage(
     requirements_path: Path,
     project_path: Path,
@@ -52,11 +64,7 @@ def run_triage(
         raise project_file.ProjectError(
             'A run with --log needs a name in the project file, for example name = "shop".'
         )
-    snap = snapshots.resolve(snapshot_name)
-    with closing(store.open_readonly(snap.store)) as db:
-        has_raw = (snap.raw / "osv").is_dir()
-        quality = quality_for(snap.id, snap.raw / "osv") if has_raw else None
-        data = TriageData(db, snapshot_info(snap), as_of, unreadable=quality)
+    with open_data(snapshot_name, as_of) as data:
         outcome = triage(found, project, data)
         report = build_report(outcome, data, project, found)
         added = 0

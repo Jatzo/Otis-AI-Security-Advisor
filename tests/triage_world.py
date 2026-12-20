@@ -129,14 +129,16 @@ INTERNAL_PROJECT = parse('exposure = "internal"\nimportance = "normal"\n')
 STAMP = NOW.isoformat()
 
 
-def log_world(as_of: datetime = NOW) -> TriageData:
-    """Two packages, three advisories: two for django (one critical) and one for flask."""
+def log_world(as_of: datetime = NOW, extra: Sequence[dict] = ()) -> TriageData:
+    """Two packages, three advisories: two for django (one critical) and one for flask. `extra`
+    adds advisories, as a newer snapshot would."""
     django = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
     flask = affected_entry("PyPI", "flask", ("ECOSYSTEM", events("1.0", "1.5")))
     records = [
         advisory("GHSA-aaaa-aaaa-aaaa", django, vector=V3_HIGH),
         advisory("GHSA-bbbb-bbbb-bbbb", django, vector=V3_CRITICAL),
         advisory("GHSA-cccc-cccc-cccc", flask, vector=V3_HIGH),
+        *extra,
     ]
     return data_of(records, as_of=as_of)
 
