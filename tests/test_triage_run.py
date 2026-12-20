@@ -139,6 +139,7 @@ def test_the_text_report_says_the_data_is_direct_pins_only_and_what_not_affected
     text = render_text(report_of(outcome(data=data), data))
 
     assert "Direct pins only" in text and "2026-12-19" in text
+    assert "markers are not evaluated" in text
     assert "does not mean the version is safe" in text
     assert "Act" in text and "flask" in text
 

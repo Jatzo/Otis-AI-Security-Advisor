@@ -15,7 +15,10 @@ from advisor.triage.project import Project
 from advisor.triage.requirements import Requirements
 
 SCHEMA_VERSION = 1
-DIRECT_PINS_ONLY = "Direct pins only: transitive dependencies are not scanned."
+DIRECT_PINS_ONLY = (
+    "Direct pins only: transitive dependencies are not scanned, "
+    "and environment markers are not evaluated."
+)
 NOT_AFFECTED_MEANING = (
     "Not affected means no GitHub-reviewed advisory in this snapshot covers that version. "
     "It does not mean the version is safe: PYSEC and malware records, NVD-only CVEs and "

@@ -121,8 +121,11 @@ def read(path: Path | str) -> list[Event]:
 
 
 def cut_short(text: str) -> bool:
-    """Whether an unterminated last line is half a write. Only text that is not yet JSON is: a
-    whole line that is wrong in its content is damage, and is refused, never dropped."""
+    """Whether an unterminated last line is half a write: the start of a JSON object that stops
+    short. A whole line that is wrong in its content, or text that never began as a line, is damage,
+    and is refused, never dropped."""
+    if not text.lstrip().startswith("{"):
+        return False
     try:
         json.loads(text)
     except ValueError:

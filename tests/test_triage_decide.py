@@ -211,7 +211,7 @@ def test_a_due_time_is_always_in_utc_whatever_offset_the_clock_had():
 
 
 def test_the_first_seen_clock_is_said_in_a_note():
-    assert any("first seen" in n for n in table(published="").notes)
+    assert any("restarts every run" in n for n in table(published="").notes)
 
 
 def test_the_table_version_changes_when_the_thresholds_it_depends_on_change():

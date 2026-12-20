@@ -199,3 +199,18 @@ def test_a_whole_last_line_with_no_newline_that_is_wrong_in_content_is_refused_a
     with pytest.raises(LogError, match="schema"):
         append(path, found[2:3])
     assert path.read_bytes() == before
+
+
+def test_a_last_line_that_is_not_the_start_of_a_log_line_is_refused_and_never_dropped(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("garbage")
+    before = path.read_bytes()
+
+    with pytest.raises(LogError, match="not JSON"):
+        read(path)
+    with pytest.raises(LogError, match="not JSON"):
+        append(path, found[1:2])
+    assert path.read_bytes() == before

@@ -200,3 +200,12 @@ def test_an_entry_that_names_no_package_is_skipped_and_never_stops_the_count(tmp
     record = {"id": "GHSA-ffff-ffff-ffff", "affected": ["not an entry", {"package": "django"}]}
 
     assert unreadable_counts(write(tmp_path, record)) == {}
+
+
+def test_a_package_name_that_is_not_text_is_skipped_and_never_stops_the_count(tmp_path):
+    record = {
+        "id": "GHSA-ffff-ffff-ffff",
+        "affected": [{"package": {"ecosystem": "PyPI", "name": ["django"]}}],
+    }
+
+    assert unreadable_counts(write(tmp_path, record)) == {}

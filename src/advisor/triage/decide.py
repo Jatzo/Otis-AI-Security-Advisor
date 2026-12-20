@@ -91,7 +91,9 @@ def apply_table(inputs: Mapping[str, str]) -> Decision:
     if exploitation_state == "unknown":
         notes.append("exploitation unknown: no CVE to look up, or the KEV table is empty")
     if clock_from == "first_seen":
-        notes.append("no published date: the clock starts when the finding is first seen")
+        notes.append(
+            "no published date: the clock starts at this run's time, so it restarts every run"
+        )
     if inputs["score"] == "" and inputs["v4_only"] != "true":
         notes.append("no CVSS v3 score found: not treated as critical")
     # A stale KEV list matters where it said "none": a CVE listed since could raise the decision.

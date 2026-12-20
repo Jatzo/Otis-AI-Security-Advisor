@@ -60,6 +60,8 @@ def counts_over(paths: list[Path], folder: Path) -> dict[tuple[str, str], int]:
             if not isinstance(package, dict):
                 continue  # an entry that names no package cannot name a corpus package
             key = (package.get("ecosystem"), package.get("name"))
+            if not all(isinstance(part, str) for part in key):
+                continue  # a name that is not text cannot be one of the corpus packages
             if key in corpus and not fully_kept(key[0], entry):
                 lost.add(key)
         found.update(lost)  # an advisory counts once per package
