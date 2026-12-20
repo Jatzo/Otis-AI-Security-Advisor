@@ -263,51 +263,12 @@ def test_a_log_that_ends_in_blank_space_reads_and_takes_the_next_append(tmp_path
     assert read(path) == found[:2]
 
 
-@pytest.mark.parametrize(
-    "tail",
-    ['{"version": nul', '{"overdue": fal', '{"x": tr', '{"a": "\\u00e', '{"a": 1.', '{"a": -'],
-)
-def test_a_write_cut_off_in_the_middle_of_a_value_is_still_a_cut_short_line(tmp_path, tail):
-    path = tmp_path / "triage.jsonl"
-    found = log_run([])
-    append(path, found[:1])
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(tail)
-
-    assert read(path) == found[:1]
-    append(path, found[1:2])
-
-    assert read(path) == found[:2]
-
-
 def test_a_log_that_is_not_utf_8_is_refused_in_one_line_and_named(tmp_path):
     path = tmp_path / "triage.jsonl"
     path.write_bytes('{"a": 1}\n'.encode("utf-16"))
 
     with pytest.raises(LogError, match="UTF-8"):
         read(path)
-
-
-@pytest.mark.parametrize("tail", ['{"a": 1 1', '{"a": 01', '{"a": 1}x'])
-def test_a_last_line_with_a_fault_in_the_middle_of_a_number_is_damage_and_not_a_cut(tmp_path, tail):
-    path = tmp_path / "triage.jsonl"
-    append(path, log_run([])[:1])
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(tail)
-
-    with pytest.raises(LogError):
-        read(path)
-
-
-@pytest.mark.parametrize("tail", ['{"a": NaN, "b": Infin', '{"a": -Infin', '{"a": 1e', '{"a": 1e+'])
-def test_a_write_cut_inside_a_non_finite_number_or_an_exponent_is_a_cut_short_line(tmp_path, tail):
-    path = tmp_path / "triage.jsonl"
-    found = log_run([])
-    append(path, found[:1])
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(tail)
-
-    assert read(path) == found[:1]
 
 
 def test_a_log_in_a_folder_that_is_not_there_is_a_log_error_and_not_a_traceback(tmp_path):
@@ -444,19 +405,6 @@ def test_a_whole_last_line_padded_with_null_bytes_is_kept_clean_and_the_log_stay
     assert b"\x00" not in path.read_bytes()
 
 
-@pytest.mark.parametrize("tail", ['{"a": 1.5.', '{"a": 1e5e', '{"a": 1.5e3.'])
-def test_a_number_that_goes_wrong_after_its_dot_or_exponent_is_damage_and_not_a_cut(tmp_path, tail):
-    path = tmp_path / "triage.jsonl"
-    append(path, log_run([])[:1])
-    with path.open("a", encoding="utf-8") as handle:
-        handle.write(tail)
-    before = path.read_bytes()
-
-    with pytest.raises(LogError):
-        read(path)
-    assert path.read_bytes() == before
-
-
 def test_a_middle_line_of_only_unusual_white_space_is_refused_and_not_skipped(tmp_path):
     path = tmp_path / "triage.jsonl"
     found = log_run([])
@@ -467,3 +415,40 @@ def test_a_middle_line_of_only_unusual_white_space_is_refused_and_not_skipped(tm
 
     with pytest.raises(LogError, match="line 2"):
         read(path)
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        '{"version": nul',
+        '{"overdue": fal',
+        '{"a": "\\u00e',
+        '{"a": 1.',
+        '{"a": -',
+        '{"a": 1e',
+        '{"a": NaN, "b": Infin',
+        '{"a": 1 1',
+        '{"a": 01',
+        '{"a": 1.5.',
+        '{"a": 1e5e',
+        '{"a": 1e-5e',
+        '{"a": 1E+5e',
+        '{"a": 1e-5.',
+        '{"a": 1}x',
+    ],
+)
+def test_a_last_line_cut_anywhere_but_its_very_end_or_inside_a_string_is_refused_and_left_alone(
+    tmp_path, tail
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    with pytest.raises(LogError):
+        append(path, found[1:2])
+    assert path.read_bytes() == before

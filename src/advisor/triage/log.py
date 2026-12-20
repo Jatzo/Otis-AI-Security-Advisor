@@ -17,7 +17,6 @@ UTC time with its offset, which is the field a Splunk source would use for time.
 import errno
 import hashlib
 import json
-import re
 import sys
 import time
 from collections.abc import Iterator, Mapping, Sequence
@@ -45,7 +44,6 @@ FIELDS = (
     "detail",
 )
 BLANK = " \t\r\n\x00"  # what can stand where a write was to go, and means nothing
-WORDS = ("null", "true", "false", "NaN", "Infinity", "-Infinity")
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
 LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
 LOCK_TRIES = 30
@@ -130,34 +128,16 @@ def read(path: Path | str) -> list[Event]:
 
 
 def stopped_short(text: str, error: json.JSONDecodeError) -> bool:
-    """Whether this parse error is where a write stopped, and not a fault inside the line. Extra
-    text after a whole value, or a word or number that goes wrong, is damage."""
-    rest = text[error.pos :]
-    if error.pos >= len(text) or error.msg.startswith("Unterminated string"):
-        return True
-    if error.msg.startswith("Expecting value"):  # a word or a minus sign that stopped
-        return rest == "-" or any(word.startswith(rest) for word in WORDS)
-    if error.msg.startswith("Invalid \\u"):  # an escape with fewer than four digits so far
-        return re.fullmatch(r"\\?u[0-9a-fA-F]{0,3}", rest) is not None
-    if error.msg.startswith("Expecting ',' delimiter"):  # a number that stopped at a dot or an e
-        return number_stopped(text[: error.pos], rest)
-    return False
-
-
-def number_stopped(before: str, rest: str) -> bool:
-    """Whether `rest` is where a number was cut off: a dot after a whole number, or an exponent
-    mark after a whole number. A number that has already gone wrong is damage."""
-    if rest == ".":
-        return re.search(r"(?<![\w.])-?\d+$", before) is not None
-    if re.fullmatch(r"[eE][+-]?", rest):
-        return re.search(r"(?<![\w.])-?\d+(\.\d+)?$", before) is not None
-    return False
+    """Whether this parse error is where a write stopped: at the very end of the text, or inside a
+    string that was never closed. Those two are the only cuts that are always a cut. A stop in the
+    middle of a word, a number or an escape cannot be told from damage, and is refused."""
+    return error.pos >= len(text) or error.msg.startswith("Unterminated string")
 
 
 def cut_short(text: str) -> bool:
     """Whether an unterminated last line is half a write: the start of a JSON object that stops
-    short. A whole line that is wrong in its content, or text that never began as a line, is damage,
-    and is refused, never dropped."""
+    short. Anything else, including a whole line that is wrong in its content, is damage, and is
+    refused and left in the file, never dropped. A refused line is mended by hand."""
     stripped = text.strip()
     if not stripped.startswith("{"):
         return False
@@ -319,7 +299,12 @@ def repair_tail(path: Path) -> None:
             handle.truncate(cut)
         return
     parse_line(tail, "the last line")
-    with path.open("r+b") as handle:  # a whole line: keep it clean, and end it
+    clean = tail.encode("utf-8")
+    if data[cut:] == clean:  # a whole line that only lacks its newline: add it, change nothing
+        with path.open("ab") as handle:
+            handle.write(b"\n")
+        return
+    with path.open("r+b") as handle:  # padded with blank or null bytes: rewrite it clean
         handle.seek(cut)
         handle.truncate()
-        handle.write(tail.encode("utf-8") + b"\n")
+        handle.write(clean + b"\n")
