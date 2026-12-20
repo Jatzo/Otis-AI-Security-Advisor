@@ -131,7 +131,10 @@ def stopped_short(text: str, error: json.JSONDecodeError) -> bool:
     """Whether this parse error is where a write stopped: at the very end of the text, or inside a
     string that was never closed. Those two are the only cuts that are always a cut. A stop in the
     middle of a word, a number or an escape cannot be told from damage, and is refused."""
-    return error.pos >= len(text) or error.msg.startswith("Unterminated string")
+    if error.pos >= len(text):
+        return True
+    # A line that closed its object but lost a quote is a whole line with a fault, not a cut.
+    return error.msg.startswith("Unterminated string") and not text.rstrip().endswith("}")
 
 
 def cut_short(text: str) -> bool:
@@ -280,6 +283,8 @@ def append(path: Path | str, events: Sequence[Event]) -> None:
     if path.exists():
         repair_tail(path)
     lines = "".join(json.dumps(e.to_json(), sort_keys=True) + "\n" for e in events)
+    for number, line in enumerate(lines.splitlines(), 1):
+        parse_line(line, f"new event {number}")  # nothing is written that the log would refuse
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(lines)
 

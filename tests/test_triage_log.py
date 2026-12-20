@@ -452,3 +452,40 @@ def test_a_last_line_cut_anywhere_but_its_very_end_or_inside_a_string_is_refused
     with pytest.raises(LogError):
         append(path, found[1:2])
     assert path.read_bytes() == before
+
+
+def test_a_whole_last_line_that_lost_the_closing_quote_of_its_last_value_is_refused_not_dropped(
+    tmp_path,
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    whole = json.dumps(found[1].to_json(), sort_keys=True)
+    assert whole.endswith('"}')
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(whole[:-2] + "}")
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    with pytest.raises(LogError):
+        append(path, found[2:3])
+    assert path.read_bytes() == before
+
+
+def test_an_event_the_log_would_refuse_to_read_is_refused_on_the_way_in_and_nothing_is_written(
+    tmp_path,
+):
+    from dataclasses import replace
+
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    before = path.read_bytes()
+    naive_time = replace(found[1], ts="2026-01-01T00:00:00")
+    decided_without_inputs = replace(found[1], event="decided", detail={})
+
+    for bad in (naive_time, decided_without_inputs):
+        with pytest.raises(LogError):
+            append(path, [found[2], bad])
+        assert path.read_bytes() == before
