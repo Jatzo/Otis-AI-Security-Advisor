@@ -348,3 +348,31 @@ def test_appending_to_a_log_whose_last_bytes_are_not_utf_8_is_refused_and_leaves
     with pytest.raises(LogError, match="UTF-8"):
         append(path, found[1:2])
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("deep", ["[" * 100_000 + "]" * 100_000 + "\n", '{"a":' * 100_000])
+def test_a_line_nested_too_deeply_to_read_is_a_log_error_and_leaves_the_file_alone(tmp_path, deep):
+    path = tmp_path / "triage.jsonl"
+    append(path, log_run([])[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(deep)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    assert path.read_bytes() == before
+
+
+def test_appending_after_a_last_line_nested_too_deeply_is_refused_and_leaves_the_file_alone(
+    tmp_path,
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write('{"a":' * 100_000)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        append(path, found[1:2])
+    assert path.read_bytes() == before

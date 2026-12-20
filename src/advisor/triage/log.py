@@ -153,13 +153,15 @@ def cut_short(text: str) -> bool:
         json.loads(stripped)
     except json.JSONDecodeError as error:
         return stopped_short(stripped, error)
+    except RecursionError:  # nested far beyond any line this tool writes
+        return False
     return False
 
 
 def parse_line(line: str, where: str) -> Event:
     try:
         data = json.loads(line)
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise LogError(f"{where} is not JSON: {error}") from error
     if not isinstance(data, dict):
         raise LogError(f"{where} is not a JSON object.")
