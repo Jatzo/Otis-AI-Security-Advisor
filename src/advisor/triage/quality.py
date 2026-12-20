@@ -12,10 +12,13 @@ that its ranges do not cover, or that does not parse: the store holds only the r
 on that listed version would read as outside every range.
 """
 
+import hashlib
+import json
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from advisor import store, versions
 from advisor.ingest import raw
@@ -36,8 +39,20 @@ class Quality:
 
 def quality_for(snapshot_id: str, osv_folder: Path) -> Quality:
     paths = advisory_paths(osv_folder)
-    shas = {path.stem: raw.sha256_of(path) for path in paths}
-    return Quality(snapshot_id, counts_over(paths, osv_folder), shas)
+    loaded = {path: load(path) for path in paths}  # each file is read once: hash and content agree
+    shas = {path.stem: sha for path, (sha, _) in loaded.items()}
+    return Quality(
+        snapshot_id, counts_in({p: record for p, (_, record) in loaded.items()}, osv_folder), shas
+    )
+
+
+def load(path: Path) -> tuple[str, Any]:
+    """The hash of an advisory file and its content, from one read of it."""
+    data = path.read_bytes()
+    try:
+        return hashlib.sha256(data).hexdigest(), json.loads(data)
+    except ValueError as error:
+        raise DataError(f"{path.name} is not an advisory file: {error}") from error
 
 
 def advisory_paths(folder: Path) -> list[Path]:
@@ -47,27 +62,38 @@ def advisory_paths(folder: Path) -> list[Path]:
 
 
 def counts_over(paths: list[Path], folder: Path) -> dict[tuple[str, str], int]:
-    """(ecosystem, package) to the number of advisories for it the store cannot be trusted on.
-    A folder with no advisories is an error: it would otherwise read as "nothing is unreadable"."""
-    if not paths:
+    """(ecosystem, package) to the number of advisories for it the store cannot be trusted on."""
+    return counts_in({path: load(path)[1] for path in paths}, folder)
+
+
+def counts_in(records: Mapping[Path, Any], folder: Path) -> dict[tuple[str, str], int]:
+    """The same count from records already read. A folder with no advisories is an error: it would
+    otherwise read as "nothing is unreadable"."""
+    if not records:
         raise DataError(f"There are no advisories in {folder}, so nothing was checked.")
     corpus = {(p.ecosystem, p.name) for p in PACKAGES}
     found: Counter[tuple[str, str]] = Counter()
-    for path in paths:
-        lost = set()
-        record = raw.read_record(path)
-        affected = record.get("affected") if isinstance(record, dict) else None
-        for entry in affected if isinstance(affected, list) else []:
-            package = entry.get("package") if isinstance(entry, dict) else None
-            if not isinstance(package, dict):
-                continue  # an entry that names no package cannot name a corpus package
-            key = (package.get("ecosystem"), package.get("name"))
-            if not all(isinstance(part, str) for part in key):
-                continue  # a name that is not text cannot be one of the corpus packages
-            if key in corpus and not fully_kept(key[0], entry):
-                lost.add(key)
-        found.update(lost)  # an advisory counts once per package
+    for path, record in records.items():
+        try:
+            found.update(lost_packages(record, corpus))  # an advisory counts once per package
+        except (TypeError, AttributeError, ValueError) as error:
+            raise DataError(f"{path.name} cannot be read as an advisory: {error!r}") from error
     return dict(found)
+
+
+def lost_packages(record: Any, corpus: set[tuple[str, str]]) -> set[tuple[str, str]]:
+    lost = set()
+    affected = record.get("affected") if isinstance(record, dict) else None
+    for entry in affected if isinstance(affected, list) else []:
+        package = entry.get("package") if isinstance(entry, dict) else None
+        if not isinstance(package, dict):
+            continue  # an entry that names no package cannot name a corpus package
+        key = (package.get("ecosystem"), package.get("name"))
+        if not all(isinstance(part, str) for part in key):
+            continue  # a name that is not text cannot be one of the corpus packages
+        if key in corpus and not fully_kept(key[0], entry):
+            lost.add(key)
+    return lost
 
 
 def fully_kept(ecosystem: str, entry: dict) -> bool:

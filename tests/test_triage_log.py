@@ -261,3 +261,28 @@ def test_a_log_that_ends_in_blank_space_reads_and_takes_the_next_append(tmp_path
     append(path, found[1:2])
 
     assert read(path) == found[:2]
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ['{"version": nul', '{"overdue": fal', '{"x": tr', '{"a": "\\u00e', '{"a": 1.', '{"a": -'],
+)
+def test_a_write_cut_off_in_the_middle_of_a_value_is_still_a_cut_short_line(tmp_path, tail):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+
+    assert read(path) == found[:1]
+    append(path, found[1:2])
+
+    assert read(path) == found[:2]
+
+
+def test_a_log_that_is_not_utf_8_is_refused_in_one_line_and_named(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    path.write_bytes('{"a": 1}\n'.encode("utf-16"))
+
+    with pytest.raises(LogError, match="UTF-8"):
+        read(path)

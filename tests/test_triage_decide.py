@@ -248,3 +248,25 @@ def test_a_comment_or_a_blank_line_does_not_change_what_the_version_hash_sees_bu
 
     assert module.normalised_source(plain) == module.normalised_source(commented)
     assert module.normalised_source(plain) != module.normalised_source(changed)
+
+
+def test_the_version_form_of_a_function_does_not_depend_on_the_python_that_parses_it():
+    source = "def f(x):\n    # why\n    return [y for y in x if y]  # keep\n"
+
+    assert module.normalised_source(source) == module.normalised_source(
+        "def f(x):\n    return [y for y in x if y]\n"
+    )
+    assert "ast" not in module.normalised_source(source)
+    assert module.normalised_source("def f():\n    return 1\n") != module.normalised_source(
+        "def f():\n    if True:\n        return 1\n"
+    )
+
+
+def test_a_function_whose_source_is_not_available_still_has_a_form_that_follows_its_code():
+    def first():
+        return 1
+
+    def second():
+        return 2
+
+    assert module.code_form(first) != module.code_form(second)

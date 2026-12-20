@@ -5,7 +5,7 @@ The JSON form is plain data with a schema version, so it can be filed or loaded 
 The text form is the same content for a person.
 """
 
-import re
+import unicodedata
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -16,6 +16,7 @@ from advisor.triage.project import Project
 from advisor.triage.requirements import Requirements
 
 SCHEMA_VERSION = 1
+ASCII_LIMIT = 0x80
 DIRECT_PINS_ONLY = (
     "Direct pins only: transitive dependencies are not scanned, "
     "and environment markers are not evaluated."
@@ -64,7 +65,8 @@ def build_report(
         unreadable = sum(data.unreadable.counts.values())
         if unreadable:
             warnings.append(
-                f"{unreadable} advisory and package pairs have no readable ranges in the store."
+                f"{unreadable} advisory and package pairs in the whole store "
+                "have no readable ranges."
             )
     banner = {
         "snapshot": {"id": fresh.snapshot_id, "date": fresh.snapshot_date},
@@ -169,7 +171,14 @@ def render_text(report: Report) -> str:
 
 def plain(text: str) -> str:
     """Text from the requirements file with control characters shown, not sent to the terminal."""
-    return re.sub(r"[\x00-\x1f\x7f]", lambda found: f"\\x{ord(found.group()):02x}", text)
+    return "".join(escaped(char) for char in text)
+
+
+def escaped(char: str) -> str:
+    """A control, format or line-separator character is shown by its code, never sent as it is."""
+    if unicodedata.category(char) not in ("Cc", "Cf", "Zl", "Zp"):
+        return char
+    return f"\\x{ord(char):02x}" if ord(char) < ASCII_LIMIT else f"\\u{ord(char):04x}"
 
 
 def text_entry(entry: Entry) -> str:

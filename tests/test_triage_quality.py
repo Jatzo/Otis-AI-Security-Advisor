@@ -1,9 +1,12 @@
 """The count of advisories the store holds no ranges for, which the store itself cannot show."""
 
+from pathlib import Path
+
 import pytest
 
 from advisor import snapshots
 from advisor.ingest import raw
+from advisor.triage.errors import DataError
 from advisor.triage.quality import advisory_paths, counts_over, quality_for
 
 
@@ -222,3 +225,38 @@ def test_a_range_that_is_not_an_object_leaves_the_advisory_counted_as_unreadable
     found = unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]}))
 
     assert found == {("PyPI", "django"): 1}
+
+
+def test_an_advisory_file_that_is_not_json_is_named_in_the_error(tmp_path):
+    (tmp_path / "GHSA-ffff-ffff-ffff.json").write_text("{not json", encoding="utf-8")
+
+    with pytest.raises(DataError, match="GHSA-ffff-ffff-ffff.json"):
+        unreadable_counts(tmp_path)
+
+
+def test_a_range_with_a_type_that_cannot_be_a_key_is_named_in_the_error_and_no_crash(tmp_path):
+    entry = {
+        "package": {"ecosystem": "PyPI", "name": "django"},
+        "ranges": [{"type": ["x"], "events": [{"introduced": "0"}, {"fixed": "1"}]}],
+    }
+    write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]})
+
+    with pytest.raises(DataError, match="GHSA-ffff-ffff-ffff.json"):
+        unreadable_counts(tmp_path)
+
+
+def test_the_hash_and_the_counts_come_from_the_same_read_of_each_file(tmp_path, monkeypatch):
+    write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": []})
+    reads = []
+    original = Path.read_bytes
+
+    def counting(self):
+        reads.append(self.name)
+        return original(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting)
+    monkeypatch.setattr(raw, "read_record", lambda path: reads.append("read_record"))
+
+    quality_for("abc123abc123", tmp_path)
+
+    assert reads == ["GHSA-ffff-ffff-ffff.json"]

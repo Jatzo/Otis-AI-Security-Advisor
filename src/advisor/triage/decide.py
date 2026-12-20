@@ -8,10 +8,12 @@ from the stored clock for the same reason, never from today's date.
 This is my own small table in the spirit of CISA's SSVC. It is not CISA's published tree.
 """
 
-import ast
 import hashlib
 import inspect
+import io
+import re
 import textwrap
+import tokenize
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -131,15 +133,25 @@ def table_version(critical: float, kev_limit: float) -> str:
 
 
 def normalised_source(source: str) -> str:
-    """The code's structure, so a comment, a blank line or a reflow is not a change to a rule."""
-    return ast.dump(ast.parse(textwrap.dedent(source)))
+    """The code's tokens, so a comment, a blank line or a reflow is not a change to a rule. Tokens
+    read the same on every Python this project runs on, which a parsed tree does not."""
+    marks = {tokenize.INDENT: "<indent>", tokenize.DEDENT: "<dedent>", tokenize.NEWLINE: "<end>"}
+    skipped = {tokenize.COMMENT, tokenize.NL, tokenize.ENCODING, tokenize.ENDMARKER}
+    tokens = tokenize.generate_tokens(io.StringIO(textwrap.dedent(source)).readline)
+    return " ".join(marks.get(t.type, t.string) for t in tokens if t.type not in skipped)
+
+
+def code_form(function) -> str:
+    """What the compiled code holds, for a build where the source is not there to read."""
+    code = function.__code__
+    return re.sub(r" at 0x[0-9a-f]+", "", repr((code.co_code, code.co_consts, code.co_names)))
 
 
 def source_of(function) -> str:
     try:
         return normalised_source(inspect.getsource(function))
-    except OSError:  # source not available, for example in a frozen build
-        return function.__qualname__ + " source unavailable"
+    except (OSError, TypeError):
+        return code_form(function)
 
 
 def decide(

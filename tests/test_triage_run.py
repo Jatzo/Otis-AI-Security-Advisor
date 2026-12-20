@@ -274,3 +274,12 @@ def test_the_unreadable_count_is_worded_as_advisory_and_package_pairs():
     warnings = report_of(outcome(data=data), data).banner["warnings"]
 
     assert any("2 advisory and package pairs" in w for w in warnings)
+
+
+def test_unicode_controls_that_reorder_or_act_on_a_line_are_escaped_too():
+    from advisor.triage.report import plain
+
+    shown = plain("a\u009bb\u202ec\u2028d\u200be")
+
+    assert shown == "a\\u009bb\\u202ec\\u2028d\\u200be"
+    assert plain("django 3.0.4") == "django 3.0.4"

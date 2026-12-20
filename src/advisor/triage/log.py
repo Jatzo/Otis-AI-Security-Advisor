@@ -16,6 +16,7 @@ UTC time with its offset, which is the field a Splunk source would use for time.
 
 import hashlib
 import json
+import re
 import sys
 import time
 from collections.abc import Iterator, Mapping, Sequence
@@ -42,6 +43,8 @@ FIELDS = (
     "cves",
     "detail",
 )
+WORDS = ("null", "true", "false")
+ESCAPE_LENGTH = 6  # a backslash, a u and four hex digits
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
 LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
 LOCK_TRIES = 30
@@ -108,7 +111,11 @@ def read(path: Path | str) -> list[Event]:
     path = Path(path)
     if not path.exists():
         return []
-    lines = path.read_text(encoding="utf-8").split("\n")
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise LogError(f"{path} is not UTF-8 text: {error}") from error
+    lines = text.split("\n")
     torn = lines.pop()  # the text after the last newline: empty when the file ends in one
     found = [
         parse_line(line, f"{path} line {number}")
@@ -130,9 +137,16 @@ def cut_short(text: str) -> bool:
     try:
         json.loads(stripped)
     except json.JSONDecodeError as error:
-        # A cut-short write fails at its end, or inside a string it never closed. Anything that
-        # fails earlier has a fault in the middle of the line.
-        return error.pos >= len(stripped) or error.msg.startswith("Unterminated string")
+        # A cut-short write fails at its end, inside a string or escape it never closed, or in the
+        # middle of a word or number it never finished. A fault anywhere else is damage.
+        rest = stripped[error.pos :]
+        return (
+            error.pos >= len(stripped)
+            or error.msg.startswith("Unterminated string")
+            or (error.msg.startswith("Invalid \\u") and len(rest) <= ESCAPE_LENGTH)
+            or any(word.startswith(rest) for word in WORDS)
+            or re.fullmatch(r"[-+.eE0-9]+", rest) is not None
+        )
     return False
 
 
