@@ -209,3 +209,16 @@ def test_a_package_name_that_is_not_text_is_skipped_and_never_stops_the_count(tm
     }
 
     assert unreadable_counts(write(tmp_path, record)) == {}
+
+
+@pytest.mark.parametrize("record", [{"id": "GHSA-ffff-ffff-ffff", "affected": None}])
+def test_an_advisory_whose_affected_list_is_missing_or_null_counts_nothing(tmp_path, record):
+    assert unreadable_counts(write(tmp_path, record)) == {}
+
+
+def test_a_range_that_is_not_an_object_leaves_the_advisory_counted_as_unreadable(tmp_path):
+    entry = {"package": {"ecosystem": "PyPI", "name": "django"}, "ranges": ["not a range"]}
+
+    found = unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]}))
+
+    assert found == {("PyPI", "django"): 1}

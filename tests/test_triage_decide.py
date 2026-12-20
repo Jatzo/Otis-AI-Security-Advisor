@@ -239,3 +239,12 @@ def test_the_table_version_covers_the_code_that_reads_the_published_date_and_the
     names = {getattr(f, "__qualname__", "") for f in module.DECISION_PATH}
 
     assert {"decide", "TriageData.published", "TriageData.kev_entry"} <= names
+
+
+def test_a_comment_or_a_blank_line_does_not_change_what_the_version_hash_sees_but_logic_does():
+    plain = "def f(x):\n    return x + 1\n"
+    commented = "def f(x):  # adds one\n\n    # a note\n    return x + 1\n"
+    changed = "def f(x):\n    return x + 2\n"
+
+    assert module.normalised_source(plain) == module.normalised_source(commented)
+    assert module.normalised_source(plain) != module.normalised_source(changed)

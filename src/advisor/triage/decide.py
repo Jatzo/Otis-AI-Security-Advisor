@@ -8,8 +8,10 @@ from the stored clock for the same reason, never from today's date.
 This is my own small table in the spirit of CISA's SSVC. It is not CISA's published tree.
 """
 
+import ast
 import hashlib
 import inspect
+import textwrap
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -128,9 +130,14 @@ def table_version(critical: float, kev_limit: float) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
 
+def normalised_source(source: str) -> str:
+    """The code's structure, so a comment, a blank line or a reflow is not a change to a rule."""
+    return ast.dump(ast.parse(textwrap.dedent(source)))
+
+
 def source_of(function) -> str:
     try:
-        return inspect.getsource(function)
+        return normalised_source(inspect.getsource(function))
     except OSError:  # source not available, for example in a frozen build
         return function.__qualname__ + " source unavailable"
 

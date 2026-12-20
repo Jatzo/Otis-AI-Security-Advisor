@@ -214,3 +214,50 @@ def test_a_last_line_that_is_not_the_start_of_a_log_line_is_refused_and_never_dr
     with pytest.raises(LogError, match="not JSON"):
         append(path, found[1:2])
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("tail", ["{oops}", '{"a": 1}{"b": 2}', "[1, 2", "garbage"])
+def test_a_last_line_that_is_damaged_and_not_cut_short_is_refused_and_never_dropped(tmp_path, tail):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    with pytest.raises(LogError):
+        append(path, found[1:2])
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "tail", ['{"schema_version": 1, "event_id": "ab', '{"schema_version": 1,', '{"a": 1']
+)
+def test_a_last_line_that_stops_short_in_the_middle_of_an_object_is_dropped_on_the_next_append(
+    tmp_path, tail
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+
+    assert read(path) == found[:1]
+    append(path, found[1:2])
+
+    assert read(path) == found[:2]
+
+
+def test_a_log_that_ends_in_blank_space_reads_and_takes_the_next_append(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write("  ")
+
+    assert read(path) == found[:1]
+    append(path, found[1:2])
+
+    assert read(path) == found[:2]

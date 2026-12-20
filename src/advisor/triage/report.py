@@ -5,6 +5,7 @@ The JSON form is plain data with a schema version, so it can be filed or loaded 
 The text form is the same content for a person.
 """
 
+import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -62,7 +63,9 @@ def build_report(
     else:
         unreadable = sum(data.unreadable.counts.values())
         if unreadable:
-            warnings.append(f"{unreadable} advisories have no readable ranges in the store.")
+            warnings.append(
+                f"{unreadable} advisory and package pairs have no readable ranges in the store."
+            )
     banner = {
         "snapshot": {"id": fresh.snapshot_id, "date": fresh.snapshot_date},
         "kev_catalogue": fresh.kev_catalogue,
@@ -156,13 +159,20 @@ def render_text(report: Report) -> str:
             lines.append(f"  {NOT_AFFECTED_MEANING}")
     if report.not_followed:
         lines += ["", "Options and files not followed"]
-        lines += [f"  line {o['line']}: {o['raw']} ({o['kind']})" for o in report.not_followed]
+        lines += [
+            plain(f"  line {o['line']}: {o['raw']} ({o['kind']})") for o in report.not_followed
+        ]
     if report.conflicts:
         lines += ["", "Conflicts"] + [f"  {c}" for c in report.conflicts]
     return "\n".join(lines) + "\n"
 
 
+def plain(text: str) -> str:
+    """Text from the requirements file with control characters shown, not sent to the terminal."""
+    return re.sub(r"[\x00-\x1f\x7f]", lambda found: f"\\x{ord(found.group()):02x}", text)
+
+
 def text_entry(entry: Entry) -> str:
     who = f"{entry.name} {entry.pin}" if entry.pin else (entry.name or entry.raw)
     advisory = f" {entry.advisory_id}" if entry.advisory_id else ""
-    return f"  line {entry.line}: {who}{advisory}: {entry.reason}"
+    return plain(f"  line {entry.line}: {who}{advisory}: {entry.reason}")

@@ -252,3 +252,25 @@ def test_the_json_report_stays_one_row_per_advisory():
 def test_the_findings_come_in_the_order_the_decision_table_lists_its_rules():
     assert list(ORDER) == ["Act", "Attend", "Track*", "Track"]
     assert list(EXPLOITATION_ORDER) == ["active", "unknown", "none"]
+
+
+def test_control_characters_from_the_requirements_file_are_shown_escaped_and_never_sent_raw():
+    data = make_data()
+    text = "django==3.0.4\n--extra-index-url https://x.example/\x1b[2Jgone\n"
+    found = outcome(text=text, data=data)
+
+    shown = render_text(report_of(found, data, text))
+
+    assert "\x1b" not in shown
+    assert "\\x1b[2Jgone" in shown
+
+
+def test_the_unreadable_count_is_worded_as_advisory_and_package_pairs():
+    data = make_data()
+    data.unreadable = type(data.unreadable)(
+        data.unreadable.snapshot_id, {("PyPI", "django"): 2}, data.unreadable.shas
+    )
+
+    warnings = report_of(outcome(data=data), data).banner["warnings"]
+
+    assert any("2 advisory and package pairs" in w for w in warnings)

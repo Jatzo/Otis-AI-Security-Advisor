@@ -55,7 +55,9 @@ def counts_over(paths: list[Path], folder: Path) -> dict[tuple[str, str], int]:
     found: Counter[tuple[str, str]] = Counter()
     for path in paths:
         lost = set()
-        for entry in raw.read_record(path).get("affected", []):
+        record = raw.read_record(path)
+        affected = record.get("affected") if isinstance(record, dict) else None
+        for entry in affected if isinstance(affected, list) else []:
             package = entry.get("package") if isinstance(entry, dict) else None
             if not isinstance(package, dict):
                 continue  # an entry that names no package cannot name a corpus package
@@ -72,6 +74,8 @@ def fully_kept(ecosystem: str, entry: dict) -> bool:
     """Whether the store keeps a range for this entry and the ranges cover each version it lists."""
     spans_by_kind: dict[str, list] = {}
     for version_range in entry.get("ranges") or []:
+        if not isinstance(version_range, dict):
+            continue  # a range that is not an object keeps nothing
         kind = version_range.get("type")
         if kind in (None, "GIT"):
             continue

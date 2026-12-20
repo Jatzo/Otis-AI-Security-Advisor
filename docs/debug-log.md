@@ -224,3 +224,15 @@ I then compared the port with the jar on 4,651,088 pairs. One side was every ver
 **Fix.** `main` sets standard output to replace what it cannot encode, so the character shows as `?` and the rest of the report prints.
 
 **Regression test.** `test_a_character_the_console_cannot_encode_is_replaced_and_never_a_traceback` in `tests/test_triage_cli.py`. It fails against the old code and passes against the fix.
+
+## 2026-12-20: the log repaired a half-written line by deleting any damaged last line
+
+**What broke.** The triage log is append-only. To survive a write that was cut short, the next run dropped an unfinished last line. The check for "cut short" was too wide: a last line with no newline that failed to parse was dropped, whatever was wrong with it. A hand-edited `{oops}`, two objects run together, or a line with an unknown schema version would be removed from the file by the next `run --log`, and `report` skipped it without a word.
+
+**How it was found.** Two fresh reviews of the log code, one after the other. The first showed that a whole line with a wrong schema version was treated as cut short. The second showed that the fix still dropped any text that started with a brace and failed to parse.
+
+**Cause.** The check asked only whether the text was valid JSON. It never asked where the parse failed, so damage in the middle of a line looked the same as a line that simply stopped.
+
+**Fix.** A last line counts as cut short only when it starts like an object and the parse fails at its end, or inside a string it never closed. Any other failure is refused with the line named, and the file is left as it was. A last line that is only blank space is dropped, since there is nothing in it.
+
+**Regression test.** `test_a_last_line_that_is_damaged_and_not_cut_short_is_refused_and_never_dropped` in `tests/test_triage_log.py` checks `{oops}`, two objects, `[1, 2` and `garbage`, and that the file is byte for byte the same afterwards. Its pair, `test_a_last_line_that_stops_short_in_the_middle_of_an_object_is_dropped_on_the_next_append`, checks that real cut-short lines are still repaired.

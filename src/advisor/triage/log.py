@@ -124,12 +124,15 @@ def cut_short(text: str) -> bool:
     """Whether an unterminated last line is half a write: the start of a JSON object that stops
     short. A whole line that is wrong in its content, or text that never began as a line, is damage,
     and is refused, never dropped."""
-    if not text.lstrip().startswith("{"):
+    stripped = text.strip()
+    if not stripped.startswith("{"):
         return False
     try:
-        json.loads(text)
-    except ValueError:
-        return True
+        json.loads(stripped)
+    except json.JSONDecodeError as error:
+        # A cut-short write fails at its end, or inside a string it never closed. Anything that
+        # fails earlier has a fault in the middle of the line.
+        return error.pos >= len(stripped) or error.msg.startswith("Unterminated string")
     return False
 
 
@@ -270,8 +273,8 @@ def repair_tail(path: Path) -> None:
         tail = data[cut:].decode("utf-8")
     except UnicodeDecodeError:
         tail = ""
-    if cut_short(tail):
-        with path.open("r+b") as handle:  # a write that was cut short: drop the fragment
+    if not tail.strip() or cut_short(tail):
+        with path.open("r+b") as handle:  # blank space, or a write cut short: drop the fragment
             handle.truncate(cut)
         return
     parse_line(tail, "the last line")
