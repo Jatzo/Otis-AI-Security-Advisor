@@ -44,6 +44,7 @@ FIELDS = (
     "cves",
     "detail",
 )
+BLANK = " \t\r\n\x00"  # what can stand where a write was to go, and means nothing
 WORDS = ("null", "true", "false", "NaN", "Infinity", "-Infinity")
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
 LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
@@ -122,7 +123,8 @@ def read(path: Path | str) -> list[Event]:
         for number, line in enumerate(lines, 1)
         if line.strip()
     ]
-    if torn.strip() and not cut_short(torn):
+    torn = torn.strip(BLANK)  # a crash can leave null bytes where the rest of a write was to go
+    if torn and not cut_short(torn):
         found.append(parse_line(torn, f"{path} line {len(lines) + 1}"))
     return found
 
@@ -153,7 +155,7 @@ def cut_short(text: str) -> bool:
         json.loads(stripped)
     except json.JSONDecodeError as error:
         return stopped_short(stripped, error)
-    except RecursionError:  # nested far beyond any line this tool writes
+    except (ValueError, RecursionError):  # a number too long to read, or nesting too deep
         return False
     return False
 
@@ -221,7 +223,7 @@ def parse_text_time(value: Any, where: str) -> datetime:
         raise LogError(f"{where} is not a time: {value!r}.")
     try:
         return parse_utc(value)
-    except ValueError as error:
+    except (ValueError, OverflowError) as error:
         raise LogError(f"{where} is not a time: {value!r}.") from error
 
 
@@ -301,7 +303,8 @@ def repair_tail(path: Path) -> None:
         tail = data[cut:].decode("utf-8")
     except UnicodeDecodeError as error:
         raise LogError(f"{path} ends in text that is not UTF-8: {error}") from error
-    if not tail.strip() or cut_short(tail):
+    tail = tail.strip(BLANK)
+    if not tail or cut_short(tail):
         with path.open("r+b") as handle:  # blank space, or a write cut short: drop the fragment
             handle.truncate(cut)
         return

@@ -376,3 +376,52 @@ def test_appending_after_a_last_line_nested_too_deeply_is_refused_and_leaves_the
     with pytest.raises(LogError):
         append(path, found[1:2])
     assert path.read_bytes() == before
+
+
+def test_a_last_line_holding_an_integer_too_long_to_read_is_a_log_error_and_never_a_crash(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write('{"x": ' + "1" * 5000)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    with pytest.raises(LogError):
+        append(path, found[1:2])
+    assert path.read_bytes() == before
+
+
+def test_a_published_time_too_far_out_to_convert_is_a_log_error_and_never_a_crash(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    good = next(e for e in log_run([]) if e.event == "decided").to_json()
+    good["detail"]["inputs"]["published"] = "9999-12-31T23:59:59-05:00"
+    path.write_text(json.dumps(good) + "\n", encoding="utf-8")
+
+    with pytest.raises(LogError, match="published"):
+        read(path)
+
+
+def test_a_log_that_ends_in_null_bytes_after_a_crash_reads_and_takes_the_next_append(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("ab") as handle:
+        handle.write(b"\x00\x00\x00")
+
+    assert read(path) == found[:1]
+    append(path, found[1:2])
+
+    assert read(path) == found[:2]
+    assert b"\x00" not in path.read_bytes()
+
+
+def test_a_cut_short_line_followed_by_null_bytes_is_still_a_cut_short_line(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("ab") as handle:
+        handle.write(b'{"schema_version": 1, "event_id": "ab\x00\x00')
+
+    assert read(path) == found[:1]
