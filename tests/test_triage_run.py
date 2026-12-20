@@ -203,3 +203,54 @@ def test_a_line_that_cannot_be_read_is_shown_as_its_own_text_and_never_as_none()
     assert "None" not in shown
     assert "aiohttp==latest" in shown
     assert entry.raw == "aiohttp==latest"
+
+
+def grouped_data():
+    django = affected_entry("PyPI", "django", ("ECOSYSTEM", events("3.0", "3.0.5")))
+    flask = affected_entry("PyPI", "flask", ("ECOSYSTEM", events("1.0", "1.5")))
+    records = [
+        advisory("GHSA-aaaa-aaaa-aaaa", django, vector=V3_HIGH),
+        advisory("GHSA-bbbb-bbbb-bbbb", django, vector=V3_CRITICAL),
+        advisory("GHSA-cccc-cccc-cccc", flask, vector=V3_HIGH),
+    ]
+    db = build(records, kev=KEV)
+    info = SnapshotInfo(INFO.id, INFO.date, fetched={"kev": "2026-12-19T09:00:00Z"})
+    return TriageData(db, info, NOW, unreadable=quality_of(db))
+
+
+def test_the_text_report_groups_findings_by_package_and_keeps_the_rank_numbers():
+    data = grouped_data()
+    found = outcome(text="django==3.0.4\nflask==1.2\n", data=data)
+
+    text = render_text(build_report(found, data, OPEN))
+    lines = text.splitlines()
+
+    heads = [line for line in lines if line.startswith(("django", "flask"))]
+    assert heads == [
+        "django 3.0.4 (line 1): 2 findings, worst Act (R1)",
+        "flask 1.2 (line 2): 1 finding, worst Attend (R2)",
+    ]
+    shown = {
+        line.split()[3].rstrip(","): line.split(".")[0].strip()
+        for line in lines
+        if line.startswith("  ") and "GHSA" in line
+    }
+    stored = {
+        r["advisory_id"]: str(r["rank"])
+        for r in build_report(found, data, OPEN).to_json()["findings"]
+    }
+    assert shown == stored
+    assert text.count("GHSA-aaaa-aaaa-aaaa") == 1
+
+
+def test_the_json_report_stays_one_row_per_advisory():
+    data = grouped_data()
+    found = outcome(text="django==3.0.4\nflask==1.2\n", data=data)
+
+    rows = build_report(found, data, OPEN).to_json()["findings"]
+
+    assert [r["advisory_id"] for r in rows] == [
+        "GHSA-bbbb-bbbb-bbbb",
+        "GHSA-aaaa-aaaa-aaaa",
+        "GHSA-cccc-cccc-cccc",
+    ]

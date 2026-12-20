@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 from advisor import store
 from advisor.packages import PACKAGES
-from advisor.triage.data import SnapshotInfo
+from advisor.triage.data import SnapshotInfo, TriageData
 from advisor.triage.quality import Quality
 
 INFO = SnapshotInfo(id="abc123abc123", date="2026-12-19")
@@ -102,3 +102,15 @@ def quality_of(db: sqlite3.Connection, counts: dict | None = None) -> Quality:
     """The data-quality result for this store: the counts given, over the advisories it holds."""
     shas = dict(db.execute("SELECT record_id, raw_sha256 FROM records WHERE source = 'ghsa'"))
     return Quality(INFO.id, counts or {}, shas)
+
+
+def data_of(
+    records: list[dict],
+    kev: Sequence[dict] = (),
+    fetched: dict | None = None,
+    as_of: datetime = NOW,
+) -> TriageData:
+    """Triage data over a store holding these advisories, with the quality check run over it."""
+    db = build(records, kev=kev)
+    info = SnapshotInfo(INFO.id, INFO.date, fetched=fetched or {"kev": "2026-12-19T09:00:00Z"})
+    return TriageData(db, info, as_of, unreadable=quality_of(db))

@@ -164,3 +164,87 @@ def test_a_character_the_console_cannot_encode_is_replaced_and_never_a_traceback
 
     console.flush()
     assert b"ex?mple.org" in console.buffer.getvalue()
+
+
+NAMED = 'name = "shop"\n' + PROJECT
+
+
+def test_a_run_with_a_log_needs_a_named_project_and_writes_nothing_without_one(files, capsys):
+    log = files / "triage.jsonl"
+
+    assert run(files, "--log", str(log)) == 2
+
+    assert "name" in capsys.readouterr().err
+    assert not log.exists()
+
+
+def test_a_run_with_a_log_appends_events_and_a_repeat_run_adds_none(files, capsys):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    log = files / "triage.jsonl"
+
+    assert run(files, "--log", str(log)) == 0
+    first = log.read_text("utf-8")
+    assert run(files, "--log", str(log)) == 0
+
+    assert first.count("\n") > 0
+    assert log.read_text("utf-8") == first
+    assert "events added" in capsys.readouterr().err
+
+
+def test_a_log_that_cannot_be_read_is_exit_2_and_one_plain_line(files, capsys):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    (files / "triage.jsonl").write_text("{not json\n", encoding="utf-8")
+
+    assert run(files, "--log", str(files / "triage.jsonl")) == 2
+    assert "line 1" in capsys.readouterr().err
+
+
+def report(*argv):
+    return main(["report", *argv])
+
+
+def test_the_report_command_shows_the_median_and_the_open_count(files, capsys):
+    from advisor.triage.log import SCHEMA_VERSION, Event, append
+
+    def event(kind, ts, **detail):
+        return Event(
+            SCHEMA_VERSION, kind + "1", ts, kind, "shop", "django", "3.0.4", "GHSA-a", (), detail
+        )
+
+    append(
+        files / "triage.jsonl",
+        [
+            event("opened", "2026-01-01T00:00:00+00:00", disclosed_at="2026-01-01T00:00:00+00:00"),
+            event("verified", "2026-01-11T00:00:00+00:00", level="lockfile"),
+        ],
+    )
+
+    assert report("--log", str(files / "triage.jsonl")) == 0
+
+    out = capsys.readouterr().out
+    assert "lockfile: median 10.0 days" in out
+    assert "0 still open" in out
+
+
+def test_the_report_command_in_json_has_a_schema_version(files, capsys):
+    (files / "triage.jsonl").write_text("", encoding="utf-8")
+
+    assert report("--log", str(files / "triage.jsonl"), "--json") == 0
+
+    data = json.loads(capsys.readouterr().out)
+    assert data["schema_version"] == 1
+    assert data["findings"] == 0
+
+
+def test_the_report_command_on_a_log_that_is_not_there_is_exit_2_and_not_an_empty_answer(
+    files, capsys
+):
+    assert report("--log", str(files / "none.jsonl")) == 2
+    assert "no log" in capsys.readouterr().err
+
+
+def test_the_log_line_reads_in_the_singular_for_one_event(files, capsys):
+    from advisor.triage import __main__ as module
+
+    assert module.events_added(1, "t.jsonl") == "Log: 1 event added to t.jsonl."
+    assert module.events_added(0, "t.jsonl") == "Log: 0 events added to t.jsonl."

@@ -122,16 +122,27 @@ def render_text(report: Report) -> str:
     ]
     lines += [f"WARNING: {w}" for w in b["warnings"]]
     out = report.outcome
-    lines += ["", f"Findings ({len(out.findings)}), most urgent first"]
+    lines += ["", f"Findings ({len(out.findings)}), most urgent package first"]
+    groups: dict[tuple[int, str, str], list[tuple[int, Finding]]] = {}
     for n, f in enumerate(out.findings, 1):
-        d = f.decision
-        flags = (" OVERDUE" if d.overdue else "") + (" (stale inputs)" if d.stale_inputs else "")
-        fix = f", fixed in {f.fixed_in}" if f.fixed_in else ", no fixed version"
+        groups.setdefault((f.line, f.package, f.pin), []).append((n, f))
+    for (line, package, pin), members in groups.items():
+        worst = members[0][1].decision
+        count = f"{len(members)} finding{'' if len(members) == 1 else 's'}"
         lines.append(
-            f"{n}. {d.decision} ({d.rule}) {f.package} {f.pin} {f.advisory_id}{fix}; "
-            f"due {d.due:%Y-%m-%d %H:%M}Z{flags}"
+            f"{package} {pin} (line {line}): {count}, worst {worst.decision} ({worst.rule})"
         )
-        lines += [f"     note: {note}" for note in d.notes]
+        for n, f in members:
+            d = f.decision
+            flags = (" OVERDUE" if d.overdue else "") + (
+                " (stale inputs)" if d.stale_inputs else ""
+            )
+            fix = f", fixed in {f.fixed_in}" if f.fixed_in else ", no fixed version"
+            lines.append(
+                f"  {n}. {d.decision} ({d.rule}) {f.advisory_id}{fix}; "
+                f"due {d.due:%Y-%m-%d %H:%M}Z{flags}"
+            )
+            lines += [f"       note: {note}" for note in d.notes]
     for title, entries in (
         ("Cannot tell", out.cannot_tell),
         ("Not affected", out.not_affected),

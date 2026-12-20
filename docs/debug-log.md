@@ -176,3 +176,51 @@ I then compared the port with the jar on 4,651,088 pairs. One side was every ver
 **Regression tests.** In `tests/test_abuse_controls.py`: `test_a_request_with_an_older_clock_value_cannot_reset_the_days_spend`, `test_a_request_that_started_on_the_last_day_leaves_the_new_days_spend_alone`, `test_six_requests_that_straddle_midnight_cannot_open_the_new_day_to_more_than_the_cap`, and `test_a_request_on_the_current_day_settles_to_what_it_cost`. Each asserts an exact figure. The six-request test and the older-clock test failed against my first version.
 
 **What I would not trust.** The handler is not deployed, so the cap has only ever met a fake clock. It is also one process: two processes would each keep their own spend.
+
+## 2026-12-19: a comment ending in a backslash swallowed the next requirement
+
+**What broke.** The requirements reader joins a line that ends in a backslash with the next one, the way pip does. A comment such as `# see the notes \` also ends in a backslash, so the reader joined it to the line after it and that dependency vanished from the report with no message.
+
+**How it was found.** A review of the reader asked what happens to a backslash in a place where it is not a continuation. Nothing had tested it.
+
+**Cause.** The continuation check looked at the end of the raw line and never asked whether that backslash was part of code or part of a comment.
+
+**Fix.** A backslash only continues a line when it sits in the code part of the line.
+
+**Regression test.** `test_a_comment_that_ends_in_a_backslash_does_not_swallow_the_next_line` in `tests/test_triage_requirements.py`.
+
+## 2026-12-19: a pin of 5,000 digits stopped the whole run
+
+**What broke.** A pin that was a 5,000-digit number made the matching step raise, and the run ended with a traceback instead of a report.
+
+**How it was found.** A review of the matching step fed it hostile pins to see what happened.
+
+**Cause.** Python refuses to turn a number with thousands of digits into an integer and raises `ValueError`, and nothing around the pin parse expected an error from a pin.
+
+**Fix.** The pin and every bound from the advisories are parsed first. A value that cannot be parsed makes that package "cannot tell", with the reason, and the run goes on.
+
+**Regression test.** `test_an_absurdly_long_pin_is_cannot_tell_and_does_not_stop_the_run` in `tests/test_triage_matching.py`.
+
+## 2026-12-19: a package vanished when the data-quality check had not run
+
+**What broke.** When the check for advisories with no readable ranges was switched off, a package whose advisories were all "not affected" appeared in no section of the report.
+
+**How it was found.** By reading the placing step against the rule that every dependency lands in exactly one section, then writing a test that counts them.
+
+**Cause.** With the check off, the package's roll-up answer was "cannot tell" but no single advisory was unreadable, and the placing step only listed "cannot tell" per advisory. The package's own entry was never added.
+
+**Fix.** When the roll-up is "cannot tell" and no advisory was unreadable, the package itself is listed with the reason. Nothing is called "not affected" with the check off.
+
+**Regression test.** `test_every_dependency_lands_in_exactly_one_section_and_none_is_dropped` in `tests/test_triage_run.py`, which also runs with the check off.
+
+## 2026-12-19: the report crashed on a character the console could not print
+
+**What broke.** A requirements line such as `--index-url https://ex→mple.org` is echoed in the "not followed" section. On a console that writes cp1252, which is the Windows default, printing it raised `UnicodeEncodeError` after the whole report had been built, so the user saw a traceback and no report.
+
+**How it was found.** The final review of the command line asked what happens when the output holds a character the console cannot encode.
+
+**Cause.** `print` ran with the console's strict encoding, and the report echoes raw text from the file.
+
+**Fix.** `main` sets standard output to replace what it cannot encode, so the character shows as `?` and the rest of the report prints.
+
+**Regression test.** `test_a_character_the_console_cannot_encode_is_replaced_and_never_a_traceback` in `tests/test_triage_cli.py`. It fails against the old code and passes against the fix.

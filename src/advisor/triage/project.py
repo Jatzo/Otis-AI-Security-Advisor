@@ -15,6 +15,7 @@ from packaging.utils import canonicalize_name
 EXPOSURES = ("open", "internal")
 IMPORTANCES = ("high", "normal")
 WINDOW_NAMES = ("act_hours", "attend_days", "track_star_days", "track_days")
+MAX_NAME = 100
 MAX_WINDOW = 100_000  # hours or days: far past any real deadline, short of overflowing a date
 
 
@@ -37,6 +38,7 @@ class Project:
     windows: Windows = field(default_factory=Windows)
     packages: dict[str, dict[str, str]] = field(default_factory=dict)
     source: str = ""  # the text read, so a run can store exactly what it was judged against
+    name: str | None = None  # what the log calls this project
 
     def for_package(self, name: str) -> tuple[str, str]:
         """(exposure, importance) for a package, with its own override where the file has one."""
@@ -60,10 +62,21 @@ def parse(text: str) -> Project:
     importance = choice(data, "importance", IMPORTANCES, required=True)
     windows = read_windows(table_of(data.pop("windows", {}), "windows"))
     packages = read_packages(table_of(data.pop("packages", {}), "packages"))
+    name = read_name(data.pop("name", None))
     unknown = set(data) - {"exposure", "importance"}
     if unknown:
         raise ProjectError(f"The project file has an unknown key: {', '.join(sorted(unknown))}.")
-    return Project(exposure, importance, windows, packages, text)
+    return Project(exposure, importance, windows, packages, text, name)
+
+
+def read_name(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or not value.isprintable():
+        raise ProjectError(f"name must be a line of text, not {value!r}.")
+    if len(value.strip()) > MAX_NAME:
+        raise ProjectError(f"name must be at most {MAX_NAME} characters.")
+    return value.strip()
 
 
 def table_of(value: object, name: str) -> dict:

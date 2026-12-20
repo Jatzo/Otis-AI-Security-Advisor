@@ -93,3 +93,14 @@ def test_a_file_with_a_byte_order_mark_is_read(tmp_path):
     path.write_bytes(b"\xef\xbb\xbf" + b'exposure = "open"\nimportance = "normal"\n')
 
     assert load(path).exposure == "open"
+
+
+def test_a_project_can_be_given_a_name_and_has_none_by_default():
+    assert parse('name = "shop"\nexposure = "open"\nimportance = "high"\n').name == "shop"
+    assert parse('exposure = "open"\nimportance = "high"\n').name is None
+
+
+@pytest.mark.parametrize("name", ['""', "5", '"' + "x" * 101 + '"', '"two\\nlines"', '"  "'])
+def test_a_project_name_that_is_empty_long_or_not_text_is_refused(name):
+    with pytest.raises(ProjectError, match="name"):
+        parse(f'name = {name}\nexposure = "open"\nimportance = "high"\n')
