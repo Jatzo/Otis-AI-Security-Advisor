@@ -11,9 +11,9 @@ This is my own small table in the spirit of CISA's SSVC. It is not CISA's publis
 import hashlib
 import inspect
 import io
-import re
 import textwrap
 import tokenize
+import types
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -137,20 +137,55 @@ def normalised_source(source: str) -> str:
     read the same on every Python this project runs on, which a parsed tree does not."""
     marks = {tokenize.INDENT: "<indent>", tokenize.DEDENT: "<dedent>", tokenize.NEWLINE: "<end>"}
     skipped = {tokenize.COMMENT, tokenize.NL, tokenize.ENCODING, tokenize.ENDMARKER}
-    tokens = tokenize.generate_tokens(io.StringIO(textwrap.dedent(source)).readline)
-    return " ".join(marks.get(t.type, t.string) for t in tokens if t.type not in skipped)
+    tokens = [
+        t
+        for t in tokenize.generate_tokens(io.StringIO(textwrap.dedent(source)).readline)
+        if t.type not in skipped
+    ]
+    return " ".join(marks.get(t.type, t.string) for t in without_docstrings(tokens))
+
+
+def without_docstrings(tokens: list) -> list:
+    """The tokens without a docstring, which is a comment in the code's own words. It is the first
+    statement of a body: it comes straight after a colon, a newline and an indent."""
+    kept = []
+    in_docstring = False
+    for position, token in enumerate(tokens):
+        starts_body = (
+            position >= BODY_LOOKBACK
+            and tokens[position - 3].string == ":"
+            and tokens[position - 2].type == tokenize.NEWLINE
+            and tokens[position - 1].type == tokenize.INDENT
+        )
+        if token.type == tokenize.STRING and (starts_body or in_docstring):
+            in_docstring = True
+            continue
+        if in_docstring and token.type == tokenize.NEWLINE:  # the end of the docstring statement
+            in_docstring = False
+            continue
+        in_docstring = False
+        kept.append(token)
+    return kept
 
 
 def code_form(function) -> str:
-    """What the compiled code holds, for a build where the source is not there to read."""
-    code = function.__code__
-    return re.sub(r" at 0x[0-9a-f]+", "", repr((code.co_code, code.co_consts, code.co_names)))
+    """What the compiled code holds, for a build where the source is not there to read. Nested code
+    is written out in the same way, so no address, path or line number gets into it."""
+    code = getattr(inspect.unwrap(function), "__code__", None)
+    return form_of(code) if code is not None else getattr(function, "__qualname__", repr(function))
+
+
+def form_of(code: types.CodeType) -> str:
+    constants = tuple(
+        form_of(c) if isinstance(c, types.CodeType) else repr(c) for c in code.co_consts
+    )
+    return repr((code.co_code, constants, code.co_names))
 
 
 def source_of(function) -> str:
     try:
         return normalised_source(inspect.getsource(function))
-    except (OSError, TypeError):
+    except (OSError, TypeError, SyntaxError, tokenize.TokenError):
         return code_form(function)
 
 
@@ -188,6 +223,7 @@ def decide(
     )
 
 
+BODY_LOOKBACK = 3  # the colon, the newline and the indent before the first statement of a body
 # Everything that makes a decision: the table, how a time is read, how exploitation and severity
 # are worked out, and where each input comes from. It is listed after `decide` so it can name it.
 DECISION_PATH = (

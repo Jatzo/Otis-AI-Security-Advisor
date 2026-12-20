@@ -118,6 +118,6 @@ def covered(ecosystem: str, spans_by_kind: dict[str, list], version: str) -> boo
         try:
             if versions.is_affected(ecosystem, kind, version, spans):
                 return True
-        except ValueError:
+        except (ValueError, TypeError):  # a version that does not parse, or is not text
             continue
     return False

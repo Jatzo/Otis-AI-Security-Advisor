@@ -270,3 +270,33 @@ def test_a_function_whose_source_is_not_available_still_has_a_form_that_follows_
         return 2
 
     assert module.code_form(first) != module.code_form(second)
+
+
+def test_the_no_source_form_has_no_address_path_or_line_number_in_it():
+    def holds_a_generator(items):
+        return sum(1 for item in items if item)
+
+    form = module.code_form(holds_a_generator)
+
+    assert "0x" not in form and "file" not in form and "line" not in form
+    assert module.code_form(holds_a_generator) == module.code_form(holds_a_generator)
+
+
+def test_rewording_a_docstring_does_not_change_the_version_form_but_logic_does():
+    before = 'def f(x):\n    """Adds one."""\n    return x + 1\n'
+    after = 'def f(x):\n    """Adds one to x, in the plain way."""\n    return x + 1\n'
+    logic = 'def f(x):\n    """Adds one."""\n    return x + 2\n'
+
+    assert module.normalised_source(before) == module.normalised_source(after)
+    assert module.normalised_source(before) != module.normalised_source(logic)
+
+
+def test_a_function_that_is_not_plain_code_still_gets_a_form_and_never_stops_the_import():
+    from functools import cached_property
+
+    class Holder:
+        @cached_property
+        def value(self):
+            return 1
+
+    assert module.source_of(Holder.__dict__["value"])

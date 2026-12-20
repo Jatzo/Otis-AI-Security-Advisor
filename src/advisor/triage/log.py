@@ -14,6 +14,7 @@ Events are applied in the order they stand in the file, and that order is the co
 UTC time with its offset, which is the field a Splunk source would use for time.
 """
 
+import errno
 import hashlib
 import json
 import re
@@ -43,7 +44,7 @@ FIELDS = (
     "cves",
     "detail",
 )
-WORDS = ("null", "true", "false")
+WORDS = ("null", "true", "false", "NaN", "Infinity", "-Infinity")
 ESCAPE_LENGTH = 6  # a backslash, a u and four hex digits
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
 LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
@@ -145,7 +146,8 @@ def cut_short(text: str) -> bool:
             or error.msg.startswith("Unterminated string")
             or (error.msg.startswith("Invalid \\u") and len(rest) <= ESCAPE_LENGTH)
             or any(word.startswith(rest) for word in WORDS)
-            or re.fullmatch(r"[-+.eE0-9]+", rest) is not None
+            or re.fullmatch(r"-|[.eE][+-]?", rest)
+            is not None  # a number stopped at its sign or dot
         )
     return False
 
@@ -230,7 +232,11 @@ def parse_stamp(value: Any, where: str) -> datetime:
 @contextmanager
 def locked(path: Path | str) -> Iterator[None]:
     """Hold an exclusive lock on the log, so two runs cannot read it and then both add to it."""
-    with Path(path).open("a+b") as handle:
+    try:
+        handle = Path(path).open("a+b")
+    except OSError as error:
+        raise LogError(f"The log at {path} cannot be opened: {error}") from error
+    with handle:
         take(handle)
         try:
             yield
@@ -247,7 +253,9 @@ def take(handle) -> None:
             try:
                 msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
                 return
-            except OSError:
+            except OSError as error:
+                if error.errno not in (errno.EACCES, errno.EDEADLK):
+                    raise LogError(f"The log cannot be locked: {error}") from error
                 if attempt == LOCK_TRIES - 1:
                     raise LogError("The log is in use by another run.") from None
                 time.sleep(0.1)

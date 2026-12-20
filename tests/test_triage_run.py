@@ -283,3 +283,9 @@ def test_unicode_controls_that_reorder_or_act_on_a_line_are_escaped_too():
 
     assert shown == "a\\u009bb\\u202ec\\u2028d\\u200be"
     assert plain("django 3.0.4") == "django 3.0.4"
+
+
+def test_a_character_beyond_the_basic_plane_is_escaped_with_all_its_digits():
+    from advisor.triage.report import plain
+
+    assert plain("a\U000e0001b") == "a\\U000e0001b"

@@ -17,6 +17,7 @@ from advisor.triage.requirements import Requirements
 
 SCHEMA_VERSION = 1
 ASCII_LIMIT = 0x80
+BMP_LIMIT = 0xFFFF
 DIRECT_PINS_ONLY = (
     "Direct pins only: transitive dependencies are not scanned, "
     "and environment markers are not evaluated."
@@ -65,7 +66,7 @@ def build_report(
         unreadable = sum(data.unreadable.counts.values())
         if unreadable:
             warnings.append(
-                f"{unreadable} advisory and package pairs in the whole store "
+                f"{unreadable} advisory and package pairs for the corpus packages "
                 "have no readable ranges."
             )
     banner = {
@@ -178,7 +179,9 @@ def escaped(char: str) -> str:
     """A control, format or line-separator character is shown by its code, never sent as it is."""
     if unicodedata.category(char) not in ("Cc", "Cf", "Zl", "Zp"):
         return char
-    return f"\\x{ord(char):02x}" if ord(char) < ASCII_LIMIT else f"\\u{ord(char):04x}"
+    if ord(char) < ASCII_LIMIT:
+        return f"\\x{ord(char):02x}"
+    return f"\\u{ord(char):04x}" if ord(char) <= BMP_LIMIT else f"\\U{ord(char):08x}"
 
 
 def text_entry(entry: Entry) -> str:

@@ -260,3 +260,17 @@ def test_the_hash_and_the_counts_come_from_the_same_read_of_each_file(tmp_path, 
     quality_for("abc123abc123", tmp_path)
 
     assert reads == ["GHSA-ffff-ffff-ffff.json"]
+
+
+def test_a_version_that_is_not_text_leaves_the_advisory_counted_as_unreadable_and_no_crash(
+    tmp_path,
+):
+    entry = {
+        "package": {"ecosystem": "PyPI", "name": "django"},
+        "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}, {"fixed": "2"}]}],
+        "versions": [1.0],
+    }
+
+    found = unreadable_counts(write(tmp_path, {"id": "GHSA-ffff-ffff-ffff", "affected": [entry]}))
+
+    assert found == {("PyPI", "django"): 1}

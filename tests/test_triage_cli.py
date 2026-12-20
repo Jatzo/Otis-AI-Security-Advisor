@@ -352,3 +352,10 @@ def test_a_store_that_does_not_match_its_raw_files_is_one_plain_line_without_a_c
     assert (
         capsys.readouterr().err == "The unreadable counts were not made from this store's files.\n"
     )
+
+
+def test_a_log_in_a_folder_that_is_not_there_is_exit_2_and_one_plain_line(files, capsys, tiny):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+
+    assert run(files, "--log", str(files / "nowhere" / "triage.jsonl")) == 2
+    assert "cannot be opened" in capsys.readouterr().err

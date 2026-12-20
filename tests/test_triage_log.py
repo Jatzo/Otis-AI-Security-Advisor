@@ -286,3 +286,31 @@ def test_a_log_that_is_not_utf_8_is_refused_in_one_line_and_named(tmp_path):
 
     with pytest.raises(LogError, match="UTF-8"):
         read(path)
+
+
+@pytest.mark.parametrize("tail", ['{"a": 1 1', '{"a": 01', '{"a": 1}x'])
+def test_a_last_line_with_a_fault_in_the_middle_of_a_number_is_damage_and_not_a_cut(tmp_path, tail):
+    path = tmp_path / "triage.jsonl"
+    append(path, log_run([])[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+
+    with pytest.raises(LogError):
+        read(path)
+
+
+@pytest.mark.parametrize("tail", ['{"a": NaN, "b": Infin', '{"a": -Infin', '{"a": 1e', '{"a": 1e+'])
+def test_a_write_cut_inside_a_non_finite_number_or_an_exponent_is_a_cut_short_line(tmp_path, tail):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+
+    assert read(path) == found[:1]
+
+
+def test_a_log_in_a_folder_that_is_not_there_is_a_log_error_and_not_a_traceback(tmp_path):
+    with pytest.raises(LogError, match="cannot be opened"):
+        with locked(tmp_path / "missing" / "triage.jsonl"):
+            pass
