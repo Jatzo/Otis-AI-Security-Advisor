@@ -314,3 +314,37 @@ def test_a_log_in_a_folder_that_is_not_there_is_a_log_error_and_not_a_traceback(
     with pytest.raises(LogError, match="cannot be opened"):
         with locked(tmp_path / "missing" / "triage.jsonl"):
             pass
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ['{"a": 1} t', '{"a": 1}n', '{"a": 1} -', '{"a": 1 n', '{"a": "\\uzz', '{"a": "\\u12zz'],
+)
+def test_a_whole_line_with_stray_text_after_it_or_a_bad_escape_is_damage_and_is_never_dropped(
+    tmp_path, tail
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    with pytest.raises(LogError):
+        append(path, found[1:2])
+    assert path.read_bytes() == before
+
+
+def test_appending_to_a_log_whose_last_bytes_are_not_utf_8_is_refused_and_leaves_it_alone(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("ab") as handle:
+        handle.write(b'{"a": "\xff')
+    before = path.read_bytes()
+
+    with pytest.raises(LogError, match="UTF-8"):
+        append(path, found[1:2])
+    assert path.read_bytes() == before

@@ -167,7 +167,7 @@ def render_text(report: Report) -> str:
         ]
     if report.conflicts:
         lines += ["", "Conflicts"] + [f"  {c}" for c in report.conflicts]
-    return "\n".join(lines) + "\n"
+    return "\n".join(plain(line) for line in lines) + "\n"
 
 
 def plain(text: str) -> str:

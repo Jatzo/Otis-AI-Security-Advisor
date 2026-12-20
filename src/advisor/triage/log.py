@@ -45,7 +45,6 @@ FIELDS = (
     "detail",
 )
 WORDS = ("null", "true", "false", "NaN", "Infinity", "-Infinity")
-ESCAPE_LENGTH = 6  # a backslash, a u and four hex digits
 DECIDED_KEYS = ("rule", "decision", "table_version", "inputs")
 LOCK_OFFSET = 1 << 40  # on Windows a lock stops other handles reading the bytes it covers
 LOCK_TRIES = 30
@@ -128,6 +127,21 @@ def read(path: Path | str) -> list[Event]:
     return found
 
 
+def stopped_short(text: str, error: json.JSONDecodeError) -> bool:
+    """Whether this parse error is where a write stopped, and not a fault inside the line. Extra
+    text after a whole value, or a word or number that goes wrong, is damage."""
+    rest = text[error.pos :]
+    if error.pos >= len(text) or error.msg.startswith("Unterminated string"):
+        return True
+    if error.msg.startswith("Expecting value"):  # a word or a minus sign that stopped
+        return rest == "-" or any(word.startswith(rest) for word in WORDS)
+    if error.msg.startswith("Invalid \\u"):  # an escape with fewer than four digits so far
+        return re.fullmatch(r"\\?u[0-9a-fA-F]{0,3}", rest) is not None
+    if error.msg.startswith("Expecting ',' delimiter"):  # a number that stopped at a dot or e
+        return re.fullmatch(r"[.eE][+-]?", rest) is not None and text[error.pos - 1].isdigit()
+    return False
+
+
 def cut_short(text: str) -> bool:
     """Whether an unterminated last line is half a write: the start of a JSON object that stops
     short. A whole line that is wrong in its content, or text that never began as a line, is damage,
@@ -138,17 +152,7 @@ def cut_short(text: str) -> bool:
     try:
         json.loads(stripped)
     except json.JSONDecodeError as error:
-        # A cut-short write fails at its end, inside a string or escape it never closed, or in the
-        # middle of a word or number it never finished. A fault anywhere else is damage.
-        rest = stripped[error.pos :]
-        return (
-            error.pos >= len(stripped)
-            or error.msg.startswith("Unterminated string")
-            or (error.msg.startswith("Invalid \\u") and len(rest) <= ESCAPE_LENGTH)
-            or any(word.startswith(rest) for word in WORDS)
-            or re.fullmatch(r"-|[.eE][+-]?", rest)
-            is not None  # a number stopped at its sign or dot
-        )
+        return stopped_short(stripped, error)
     return False
 
 
@@ -293,8 +297,8 @@ def repair_tail(path: Path) -> None:
     cut = data.rfind(b"\n") + 1
     try:
         tail = data[cut:].decode("utf-8")
-    except UnicodeDecodeError:
-        tail = ""
+    except UnicodeDecodeError as error:
+        raise LogError(f"{path} ends in text that is not UTF-8: {error}") from error
     if not tail.strip() or cut_short(tail):
         with path.open("r+b") as handle:  # blank space, or a write cut short: drop the fragment
             handle.truncate(cut)

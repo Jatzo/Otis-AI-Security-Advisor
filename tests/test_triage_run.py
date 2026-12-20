@@ -289,3 +289,17 @@ def test_a_character_beyond_the_basic_plane_is_escaped_with_all_its_digits():
     from advisor.triage.report import plain
 
     assert plain("a\U000e0001b") == "a\\U000e0001b"
+
+
+def test_text_from_the_data_is_escaped_in_the_report_too_and_not_only_the_requirements_lines():
+    from dataclasses import replace
+
+    data = make_data()
+    found = outcome(data=data)
+    first = replace(found.findings[0], fixed_in="1.0\x1b[2J", advisory_id="GHSA-\x07bell")
+    odd = replace(found, findings=(first, *found.findings[1:]))
+
+    shown = render_text(report_of(odd, data))
+
+    assert "\x1b" not in shown and "\x07" not in shown
+    assert "\\x1b[2J" in shown and "GHSA-\\x07bell" in shown
