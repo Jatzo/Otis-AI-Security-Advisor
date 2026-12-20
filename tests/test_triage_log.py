@@ -489,3 +489,19 @@ def test_an_event_the_log_would_refuse_to_read_is_refused_on_the_way_in_and_noth
         with pytest.raises(LogError):
             append(path, [found[2], bad])
         assert path.read_bytes() == before
+
+
+def test_an_append_that_fails_on_its_own_input_leaves_the_file_exactly_as_it_was(tmp_path):
+    from dataclasses import replace
+
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write('{"advisory_id": "GHSA-x", "det')
+    before = path.read_bytes()
+    unwritable = replace(found[1], detail={"x": {1, 2}})
+
+    with pytest.raises(LogError):
+        append(path, [unwritable])
+    assert path.read_bytes() == before

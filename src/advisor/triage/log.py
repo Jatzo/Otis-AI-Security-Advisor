@@ -280,11 +280,14 @@ def append(path: Path | str, events: Sequence[Event]) -> None:
     path = Path(path)
     if not events:
         return
-    if path.exists():
-        repair_tail(path)
-    lines = "".join(json.dumps(e.to_json(), sort_keys=True) + "\n" for e in events)
+    try:
+        lines = "".join(json.dumps(e.to_json(), sort_keys=True) + "\n" for e in events)
+    except (TypeError, ValueError) as error:
+        raise LogError(f"An event cannot be written as JSON: {error}") from error
     for number, line in enumerate(lines.splitlines(), 1):
         parse_line(line, f"new event {number}")  # nothing is written that the log would refuse
+    if path.exists():
+        repair_tail(path)  # only once the new events are known to be good
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(lines)
 
