@@ -121,7 +121,7 @@ def read(path: Path | str) -> list[Event]:
     found = [
         parse_line(line, f"{path} line {number}")
         for number, line in enumerate(lines, 1)
-        if line.strip()
+        if line.strip(BLANK)
     ]
     torn = torn.strip(BLANK)  # a crash can leave null bytes where the rest of a write was to go
     if torn and not cut_short(torn):
@@ -139,8 +139,18 @@ def stopped_short(text: str, error: json.JSONDecodeError) -> bool:
         return rest == "-" or any(word.startswith(rest) for word in WORDS)
     if error.msg.startswith("Invalid \\u"):  # an escape with fewer than four digits so far
         return re.fullmatch(r"\\?u[0-9a-fA-F]{0,3}", rest) is not None
-    if error.msg.startswith("Expecting ',' delimiter"):  # a number that stopped at a dot or e
-        return re.fullmatch(r"[.eE][+-]?", rest) is not None and text[error.pos - 1].isdigit()
+    if error.msg.startswith("Expecting ',' delimiter"):  # a number that stopped at a dot or an e
+        return number_stopped(text[: error.pos], rest)
+    return False
+
+
+def number_stopped(before: str, rest: str) -> bool:
+    """Whether `rest` is where a number was cut off: a dot after a whole number, or an exponent
+    mark after a whole number. A number that has already gone wrong is damage."""
+    if rest == ".":
+        return re.search(r"(?<![\w.])-?\d+$", before) is not None
+    if re.fullmatch(r"[eE][+-]?", rest):
+        return re.search(r"(?<![\w.])-?\d+(\.\d+)?$", before) is not None
     return False
 
 
@@ -309,5 +319,7 @@ def repair_tail(path: Path) -> None:
             handle.truncate(cut)
         return
     parse_line(tail, "the last line")
-    with path.open("ab") as handle:
-        handle.write(b"\n")
+    with path.open("r+b") as handle:  # a whole line: keep it clean, and end it
+        handle.seek(cut)
+        handle.truncate()
+        handle.write(tail.encode("utf-8") + b"\n")

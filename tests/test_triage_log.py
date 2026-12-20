@@ -425,3 +425,45 @@ def test_a_cut_short_line_followed_by_null_bytes_is_still_a_cut_short_line(tmp_p
         handle.write(b'{"schema_version": 1, "event_id": "ab\x00\x00')
 
     assert read(path) == found[:1]
+
+
+@pytest.mark.parametrize("pad", [(b"", b"\x00\x00\x00"), (b"\x00\x00", b""), (b"\x00", b"\x00 ")])
+def test_a_whole_last_line_padded_with_null_bytes_is_kept_clean_and_the_log_stays_readable(
+    tmp_path, pad
+):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    whole = path.read_bytes().rstrip(b"\n")
+    path.write_bytes(pad[0] + whole.split(b"\n")[-1] + pad[1])
+
+    assert read(path) == found[:1]
+    append(path, found[1:3])
+
+    assert read(path) == found[:3]
+    assert b"\x00" not in path.read_bytes()
+
+
+@pytest.mark.parametrize("tail", ['{"a": 1.5.', '{"a": 1e5e', '{"a": 1.5e3.'])
+def test_a_number_that_goes_wrong_after_its_dot_or_exponent_is_damage_and_not_a_cut(tmp_path, tail):
+    path = tmp_path / "triage.jsonl"
+    append(path, log_run([])[:1])
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(tail)
+    before = path.read_bytes()
+
+    with pytest.raises(LogError):
+        read(path)
+    assert path.read_bytes() == before
+
+
+def test_a_middle_line_of_only_unusual_white_space_is_refused_and_not_skipped(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    with path.open("ab") as handle:
+        handle.write("\u00a0\n".encode())
+    append(path, found[1:2])
+
+    with pytest.raises(LogError, match="line 2"):
+        read(path)
