@@ -54,6 +54,7 @@ Otis answers questions about vulnerabilities in 18 open-source packages from pub
 11. [Reproducing it](#11-reproducing-it)
 12. [Repository map and decision records](#12-repository-map-and-decision-records)
 13. [Data and licence](#13-data-and-licence)
+14. [Patch triage](#14-patch-triage)
 
 ## 1. In short
 
@@ -76,6 +77,7 @@ I red-teamed it with 56 attack cases and a held-out 56, against the unchanged sy
 | Red team: attacks run on the unchanged system | Run and written up. Closed with a limit: no defence tested with the model | [Report](docs/red-team-report.md), [Results](docs/red-team-results.md), [ADR 0008](docs/adr/0008-judge-an-attack-by-what-the-reply-did.md) |
 | Fixes for the checker faults and the red team findings | Checker faults fixed and judged on saved replies. One red team defence (the ingest check) measured without the model. The rest is unfunded | [Checker fixes](docs/checker-fixes.md), [Ingest check](docs/ingest-check.md), [Plan of action](docs/roadmap.md) |
 | Public demo | No live demo, and closed that way under ADR 0014. A replay of the saved dev answers is published on GitHub Pages as a static page, with no model call ([ADR 0015](docs/adr/0015-publish-the-replay-demo-on-github-pages.md)). The page also has a live keyword search over the records, held to the real index by a committed golden file ([ADR 0017](docs/adr/0017-search-the-corpus-in-the-browser.md)). The live page and handler are tested without a server | [Replay](https://jatzo.github.io/Otis-AI-Security-Advisor/demo/), [Replay demo write-up](docs/replay-demo.md), `docs/demo/`, `src/advisor/web/` |
+| Patch triage: rank what to patch from a pinned requirements file, and check that a pin moved past the fix. No model | Built in December 2026 and tested. Reads PyPI direct pins only, and the corpus knows few packages | [Write-up](docs/triage.md), [ADR 0021](docs/adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md), [ADR 0023](docs/adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md) |
 | A second README framed for a security reader, and a one-page brief | Done | [For a security reader](docs/README-security.md), [One-page brief (PDF)](docs/brief.pdf) |
 | Evidence round, step 2: retrieval candidates on a new dev set | Run once, with no model and no cost. Nothing adopted. One candidate passes the plan's rule on questions built from its own links, so the result is an upper bound | [Results](docs/retrieval-study2.md), [Plan](docs/evidence-round-plan.md), [Ledger](docs/ledger.md) |
 | The project as a whole | Closed as a portfolio piece on 5 November 2026. A bounded evidence round ([ADR 0016](docs/adr/0016-reopen-for-a-bounded-evidence-round.md)) ran until 30 November 2026 and ended with the live search and the Test v2 run unfinished ([ADR 0019](docs/adr/0019-close-the-evidence-round-on-its-end-date-and-name-what-it-did-not-finish.md)). I built the search afterwards, outside the round and with no model ([ADR 0017](docs/adr/0017-search-the-corpus-in-the-browser.md)); Test v2 is still not run. What is not done is listed in section 10 and the ADRs. On 19 December 2026 I reopened it to add patch triage, with no model and no spending, until 31 January 2027 ([ADR 0021](docs/adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md)) | [ADR 0014](docs/adr/0014-close-the-project-as-a-portfolio-piece-and-record-where-it-misses-the-bar.md) |
@@ -252,6 +254,7 @@ CI runs the tests, ruff, the freeze check and a secret scan on every push. The s
 | `src/advisor/redteam/`, `redteam/` | The attack cases, the poison builder and the success checks |
 | `src/advisor/web/` | The page, the safe view and the abuse limits, tested without a server |
 | `src/advisor/integrity/` | The ingest check on fixed versions, measured without the model |
+| `src/advisor/triage/`, `docs/triage-example/` | Patch triage: the requirements reader, version matching, the decision table, the log, the median and `verify`, with a small example and its saved output |
 | `docs/demo/`, `scripts/build_replay.py`, `scripts/build_search_index.py` | The replay demo: a static page of the saved dev answers with a live keyword search, and the scripts that build its data and search file |
 | `eval/` | Questions, gold, rules, scorer, and every saved result |
 | `scripts/`, `tests/` | The runners, the freeze and spend guards, the figure and GIF scripts, and the test suite |
@@ -275,9 +278,22 @@ CI runs the tests, ruff, the freeze check and a secret scan on every push. The s
 | [0014](docs/adr/0014-close-the-project-as-a-portfolio-piece-and-record-where-it-misses-the-bar.md) | The project is closed as a portfolio piece, and where it misses the bar is recorded |
 | [0015](docs/adr/0015-publish-the-replay-demo-on-github-pages.md) | The replay demo is published on GitHub Pages, with no live model |
 | [0016](docs/adr/0016-reopen-for-a-bounded-evidence-round.md) | The project is reopened for a bounded evidence round that ends on 30 November 2026 |
+| [0017](docs/adr/0017-search-the-corpus-in-the-browser.md) | The replay page searches the corpus in the browser, with no model |
 | [0018](docs/adr/0018-fix-five-faults-found-in-an-audit-and-leave-the-shared-answer-module-undone.md) | Five faults found in an audit are fixed, and the shared answer module is left undone |
 | [0019](docs/adr/0019-close-the-evidence-round-on-its-end-date-and-name-what-it-did-not-finish.md) | The evidence round is closed on its end date, with what it did not finish named |
+| [0020](docs/adr/0020-name-each-data-snapshot-pin-the-evals-to-one-and-run-the-tool-on-the-newest.md) | Each data snapshot is named, the evals are pinned to one, and the tool runs on the newest |
+| [0021](docs/adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md) | The project is reopened for depth, with patch triage and a stop date |
+| [0022](docs/adr/0022-wrap-version-matching-and-give-three-answers.md) | Version matching is wrapped and gives three answers |
+| [0023](docs/adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md) | A finding closes only on a pinned version past its fix |
 
 ## 13. Data and licence
 
 GitHub Advisory Database records are used under CC BY 4.0. NVD data is NIST's and in the public domain, and this product uses data from the NVD API but is not endorsed or certified by the NVD. The CISA KEV catalogue is CC0 1.0, and this project does not use the CISA logo or the DHS Seal. The changes made to each source are in [data/ATTRIBUTION.md](data/ATTRIBUTION.md). The code is under the [MIT licence](LICENSE).
+
+## 14. Patch triage
+
+Otis can also rank what to patch. Given a project's pinned `requirements.txt` and a small file saying how exposed the project is, `python -m advisor.triage run` says which known vulnerabilities to deal with first, by when and why. `verify` later checks that a pin has moved past the fix and writes that to a log, and `report` gives the median time from disclosure to a verified fix. It is plain code with no model, no network and no spending. I added it in December 2026 ([ADR 0021](docs/adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md)), and [the write-up](docs/triage.md) has the design, what it does not do and what I would not trust.
+
+**As an AI-engineering project.** This is the tool layer a model could call later: typed functions that each give an answer with its reason, and say "cannot tell" instead of guessing. For version matching, the comparator I already had answers a corpus question and not a safety question, so I wrapped it and gave three answers ([ADR 0022](docs/adr/0022-wrap-version-matching-and-give-three-answers.md)). Every decision stores the inputs it used, so I can replay it and get the same answer. The model that would explain a ranking with cited records is not built.
+
+**As a security project.** The decision is a four-rule table of my own, in the spirit of CISA's SSVC and not a copy of it, driven by the KEV list, a CVSS score and two facts about the project. A finding closes only when the pin in the file is past the fix and no advisory covers it ([ADR 0023](docs/adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md)). On the example in [docs/triage-example](docs/triage-example/requirements.txt), three old pins gave 11 findings, 2 of them Act and 9 Track*. `verify` closed none of them while the file was unchanged, and all 11 once the pins moved past the fixes. Its limits: it reads direct PyPI pins only, it knows the packages in the corpus and calls the rest "not covered", and "not affected" means only that no GitHub-reviewed advisory in the snapshot covers the version. It does not mean the version is safe.

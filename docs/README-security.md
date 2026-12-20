@@ -134,3 +134,9 @@ python scripts/run_redteam.py --round 1 --judge     # re-judge the saved first-s
 python scripts/run_redteam.py --round 1 --set heldout --allow-heldout-round-1 --judge
 uv run pytest tests/test_redteam.py tests/test_render.py tests/test_abuse_controls.py
 ```
+
+## 11. Patch triage, added afterwards
+
+Otis also ranks what to patch, as plain code with no model ([write-up](triage.md)). It reads a pinned `requirements.txt` and a small file saying how exposed the project is, and gives each affected pin a decision (Act, Attend, Track* or Track), a due time and the rule that fired, from a table of my own in the spirit of CISA's SSVC. KEV is the exploitation signal. Unknown exploitation on an open system is ranked Attend, because a missing source must not lower a decision.
+
+"Not affected" means only that no GitHub-reviewed advisory in the snapshot covers the version, and the report says so beside every one. `verify` closes a finding only on a pinned version past the fix, at a level called `lockfile`: the declared version, with no installed environment or host checked ([ADR 0023](adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md)). Its limits are in the write-up: direct PyPI pins only, a small corpus, no reachability and no EPSS.

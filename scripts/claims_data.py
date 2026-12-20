@@ -791,3 +791,24 @@ claim(
     ("179", lambda: study()["primary_fresh"]),
     sources=(STUDY,),
 )
+
+# ---- Patch triage ------------------------------------------------------------------------
+TRIAGE_RUN = "docs/triage-run.json"
+
+
+def triage_findings() -> list[dict]:
+    return doc(TRIAGE_RUN)["run"]["findings"]
+
+
+claim(
+    "three old pins gave 11 findings, 2 of them Act and 9 Track*",
+    ("11", lambda: len(triage_findings())),
+    ("2", lambda: sum(f["decision"] == "Act" for f in triage_findings())),
+    ("9", lambda: sum(f["decision"] == "Track*" for f in triage_findings())),
+    sources=(TRIAGE_RUN,),
+)
+claim(
+    "and all 11 once the pins moved past the fixes",
+    ("11", lambda: len(doc(TRIAGE_RUN)["verify_fixed_file"]["verified"])),
+    sources=(TRIAGE_RUN,),
+)
