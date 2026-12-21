@@ -32,7 +32,7 @@ python -m advisor.triage report --log triage.jsonl
 **`report`** prints the median time from disclosure to a verified fix, per level, with how many findings it rests on and how many are still open. Open findings are counted and never left out, because leaving them out makes the median look better than it is.
 
 ## What a run looks like
-The example is three old pins in [`docs/triage-example`](triage-example/requirements.txt): `requests` 2.25.0, `jinja2` 2.11.0 and `pyyaml` 5.3, for a project open to the internet. [`triage-run.json`](triage-run.json) holds the real output, made by `python scripts/make_triage_run.py` on the 19 December snapshot with the clocks pinned.
+The example is three old pins in [`docs/triage-example`](triage-example/): `requests` 2.25.0, `jinja2` 2.11.0 and `pyyaml` 5.3, for a project open to the internet. [`triage-run.json`](triage-run.json) holds the real output, made by `python scripts/make_triage_run.py` on the 19 December snapshot with the clocks pinned.
 
 - `run --log` found 11 findings: 2 Act (the `pyyaml` advisories, open and critical) and 9 Track*. It added 22 events, an `opened` and a `decided` for each.
 - `verify` on the same file closed none and exited 3. Every reason said the pin was still covered.
@@ -66,6 +66,6 @@ No money: no model, no network, no paid service. The cost was review time. The l
 ## Run it
 ```
 python scripts/make_triage_run.py
-python -m advisor.triage run --requirements docs/triage-example/requirements.txt --project docs/triage-example/project.toml
+python -m advisor.triage run --requirements docs/triage-example/old-pins.txt --project docs/triage-example/project.toml
 ```
-The script needs the store for the 19 December snapshot, which is built from the raw data and is not in the repository, so CI cannot run it. The figures above are checked against the committed `triage-run.json` instead.
+The example files are ordinary pinned requirements files with other names, so Dependabot does not read them as a project and open pull requests that would bump the old pins. Any file name works. The script needs the store for the 19 December snapshot, which is built from the raw data and is not in the repository, so CI cannot run it. The figures above are checked against the committed `triage-run.json` instead.

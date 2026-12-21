@@ -35,7 +35,7 @@ OUT = ROOT / "docs" / "triage-run.json"
 
 def main() -> None:
     project = EXAMPLE / "project.toml"
-    old, fixed = EXAMPLE / "requirements.txt", EXAMPLE / "requirements-fixed.txt"
+    old, fixed = EXAMPLE / "old-pins.txt", EXAMPLE / "fixed-pins.txt"
     with tempfile.TemporaryDirectory() as folder:
         path = Path(folder) / "triage.jsonl"
         report, added = run_triage(old, project, SNAPSHOT, RUN_AT, path)
