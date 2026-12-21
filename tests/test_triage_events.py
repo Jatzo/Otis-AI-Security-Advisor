@@ -5,6 +5,8 @@ from datetime import timedelta
 
 from triage_world import INTERNAL_PROJECT, NOW, STAMP, log_run, log_world
 
+from advisor.triage.data import SnapshotInfo
+from advisor.triage.events import snapshot_events
 from advisor.triage.log import SCHEMA_VERSION, Event, append, event_id, read
 
 
@@ -167,3 +169,46 @@ def test_a_second_decision_on_a_pinned_clock_still_gets_its_own_event_id():
     new = {e.event_id for e in again if e.event == "decided"}
 
     assert new and old.isdisjoint(new)
+
+
+def newer_world(date="2026-12-24", snapshot_id="new111new111"):
+    data = log_world()
+    data.snapshot = SnapshotInfo(snapshot_id, date, newest=True)
+    return data
+
+
+def test_a_run_records_its_snapshot_once_and_a_repeat_on_the_same_snapshot_records_nothing():
+    data = log_world()
+
+    first = snapshot_events([], "shop", data)
+
+    assert [(e.event, e.package, e.advisory_id, e.version, e.cves) for e in first] == [
+        ("run", "", "", None, ())
+    ]
+    assert first[0].detail == {
+        "snapshot_id": data.snapshot.id,
+        "snapshot_date": data.snapshot.date,
+        "newest": True,
+    }
+    assert snapshot_events(first, "shop", data) == []
+
+
+def test_a_second_snapshot_on_the_same_clock_is_recorded_under_its_own_event_id():
+    first = snapshot_events([], "shop", log_world())
+
+    second = snapshot_events(first, "shop", newer_world())
+
+    assert len(second) == 1 and second[0].ts == first[0].ts
+    assert second[0].event_id != first[0].event_id
+
+
+def test_another_projects_run_does_not_count_as_this_projects():
+    other = snapshot_events([], "other", log_world())
+
+    assert len(snapshot_events(other, "shop", log_world())) == 1
+
+
+def test_a_run_event_has_no_effect_on_what_a_run_adds_for_its_findings():
+    with_run = snapshot_events([], "shop", log_world())
+
+    assert log_run(with_run) == log_run([])

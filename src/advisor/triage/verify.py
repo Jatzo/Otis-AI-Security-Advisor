@@ -28,7 +28,7 @@ from advisor.triage import project as project_file
 from advisor.triage import requirements as requirements_file
 from advisor.triage.clock import parse_utc
 from advisor.triage.data import TriageData
-from advisor.triage.log import Event, FindingKey
+from advisor.triage.log import Event, FindingKey, logged_date
 from advisor.triage.matching import ECOSYSTEM, PackageResult, Policy, judge, match
 from advisor.triage.report import plain
 from advisor.triage.requirements import Dependency, Requirements
@@ -173,7 +173,7 @@ def verify(
     """The checks and the `verified` events for every open finding of the project. `known` maps a
     snapshot id to its date, so a decision's snapshot can be compared with this one."""
     mine = [e for e in history if e.project == project]
-    if not mine:
+    if not any(e.event != "run" for e in mine):  # a run event alone is no finding
         raise VerifyError(
             f"The log has no findings for the project '{plain(project)}'. "
             "Run `run --log` on it first."
@@ -187,10 +187,11 @@ def verify(
     decided = {e.key for e in mine if e.event == "decided"}
     pins = latest_pins(mine)
     snapshot_problems, decided_on = snapshot_guard(mine, open_events, decided, known)
-    if decided_on and decided_on[-1] > data.snapshot.date:
+    floor = max([*decided_on, *logged_dates(mine)], default=None)
+    if floor is not None and floor > data.snapshot.date:
         raise VerifyError(
-            f"Snapshot {data.snapshot.date} is older than the snapshot {decided_on[-1]} the "
-            "log's decisions were made on. Verify on that snapshot or a newer one."
+            f"Snapshot {data.snapshot.date} is older than the snapshot {floor} the log has "
+            "already seen. Verify on that snapshot or a newer one."
         )
     newest_event = latest_times(mine)
     file_problem = unfollowed_problem(found)
@@ -283,6 +284,15 @@ def snapshot_guard(
         else:
             dates.add(known[snapshot_id])
     return problems, tuple(sorted(dates))
+
+
+def logged_dates(mine: Sequence[Event]) -> list[str]:
+    """The dates of the snapshots the project's run and verified events say were used. They are read
+    from the events themselves, so a snapshot pruned from the registry still counts."""
+    found = (
+        logged_date(e.detail.get("snapshot_date")) for e in mine if e.event in ("run", "verified")
+    )
+    return [d for d in found if d is not None]
 
 
 def latest_times(mine: Sequence[Event]) -> dict[FindingKey, datetime]:

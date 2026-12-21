@@ -20,7 +20,7 @@ from triage_world import (
 
 from advisor.triage import log, metrics, requirements
 from advisor.triage.data import SnapshotInfo
-from advisor.triage.events import new_events
+from advisor.triage.events import new_events, snapshot_events
 from advisor.triage.findings import triage
 from advisor.triage.log import Event
 from advisor.triage.verify import LEVEL, VerifyError, verify
@@ -637,3 +637,49 @@ def test_a_failed_check_still_reports_the_last_affected_version_it_compared_with
     check_ = result.checks[0]
     assert not check_.verified and check_.last_affected == "3.0.4"
     assert result.to_json()["not_verified"][0]["last_affected"] == "3.0.4"
+
+
+def run_on(date, snapshot_id="new111new111", project="shop"):
+    data = log_world()
+    data.snapshot = SnapshotInfo(snapshot_id, date, newest=True)
+    return snapshot_events([], project, data)
+
+
+def test_a_snapshot_older_than_a_logged_run_is_refused_though_no_decision_names_the_newer_one():
+    history = logged() + run_on("2026-12-24")  # that run changed no decision, so only it records B
+
+    with pytest.raises(VerifyError, match="older than the snapshot 2026-12-24"):
+        check(history, FIXED)
+
+
+def test_a_run_on_a_newer_snapshot_then_a_run_on_an_older_one_still_refuses_the_older():
+    history = logged() + run_on("2026-12-24", "bbb111bbb111") + run_on("2026-12-19", "aaa111aaa111")
+
+    with pytest.raises(VerifyError, match="older than the snapshot 2026-12-24"):
+        check(history, FIXED)
+
+
+def test_a_snapshot_of_the_same_date_as_the_newest_logged_run_is_allowed():
+    result = check(logged() + run_on("2026-12-19"), FIXED)
+
+    assert all(c.verified for c in result.checks)
+
+
+def test_another_projects_run_on_a_newer_snapshot_does_not_block_this_project():
+    result = check(logged() + run_on("2026-12-24", project="other"), FIXED)
+
+    assert all(c.verified for c in result.checks)
+
+
+def test_a_verified_event_on_a_newer_snapshot_also_raises_the_floor():
+    history = logged()
+    closed = check(history, FIXED).events
+    later = [replace(e, detail={**e.detail, "snapshot_date": "2026-12-24"}) for e in closed]
+
+    with pytest.raises(VerifyError, match="older than the snapshot 2026-12-24"):
+        check([*history, *later], FIXED)
+
+
+def test_a_log_holding_only_run_events_for_the_project_is_still_a_log_with_no_findings():
+    with pytest.raises(VerifyError, match="no findings for the project 'shop'"):
+        check(run_on("2026-12-19"), FIXED)

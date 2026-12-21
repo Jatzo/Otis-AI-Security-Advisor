@@ -6,6 +6,9 @@ than it is. A reopened finding is open until verified again, then counts from it
 
 from datetime import UTC, datetime, timedelta
 
+from triage_world import log_run, log_world
+
+from advisor.triage.events import snapshot_events
 from advisor.triage.log import SCHEMA_VERSION, Event, event_id
 from advisor.triage.metrics import SMALL_SAMPLE, compute, render_text
 
@@ -251,3 +254,41 @@ def test_a_finding_opened_as_cannot_tell_is_not_counted_so_once_it_is_decided():
     ]
 
     assert compute(log).cannot_tell == 0
+
+
+def test_a_run_event_changes_none_of_the_figures():
+    found = log_run([])
+    runs = snapshot_events([], "shop", log_world())
+
+    assert compute([*found, *runs], "shop").to_json() == compute(found, "shop").to_json()
+
+
+def test_a_log_holding_only_run_events_says_it_has_no_findings_and_not_that_others_exist():
+    runs = snapshot_events([], "shop", log_world())
+
+    assert render_text(compute(runs, "shop")) == "The log has no findings.\n"
+
+
+def test_events_of_another_project_are_counted_for_the_no_findings_message_and_run_events_too():
+    other = [*log_run([], name="other"), *snapshot_events([], "other", log_world())]
+
+    text = render_text(compute(other, "shop"))
+
+    assert f"holds {len(other)} events for other projects" in text
+
+
+def test_a_project_with_only_run_events_beside_another_projects_events_counts_only_the_others():
+    own = snapshot_events([], "shop", log_world())
+    other = log_run([], name="other")
+
+    text = render_text(compute([*own, *other], "shop"))
+
+    assert f"holds {len(other)} events for other projects" in text
+
+
+def test_one_event_for_another_project_is_not_called_events():
+    other = log_run([], name="other")[:1]
+
+    text = render_text(compute(other, "shop"))
+
+    assert "holds 1 event for other projects" in text

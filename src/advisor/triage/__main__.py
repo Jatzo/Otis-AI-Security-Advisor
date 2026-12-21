@@ -6,7 +6,8 @@
 
 `run` reads a pinned requirements file and a project file, judges every dependency against the
 stored snapshot, and prints a report. It writes nothing, unless `--log` names a file: then it
-appends events to that log, and the project file needs a name for the log to file them under.
+appends events to that log, and the project file needs a name for the log to file them under. A
+logged run also records its snapshot, once, so `verify` can refuse an older one later.
 `verify` re-reads the requirements file and, for each open finding in the log, checks that the
 pinned version is at or above the fix and that no advisory covers it. A finding that passes gets a
 `verified` event at level `lockfile`: the declared version, with no environment or host checked.

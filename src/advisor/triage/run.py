@@ -70,7 +70,9 @@ def run_triage(
         added = 0
         if log_path is not None:
             with log.locked(log_path):
-                fresh = events.new_events(log.read(log_path), project.name, outcome, data)
+                history = log.read(log_path)
+                fresh = events.new_events(history, project.name, outcome, data)
+                fresh += events.snapshot_events(history, project.name, data)
                 log.append(log_path, fresh)
             added = len(fresh)
         return report, added

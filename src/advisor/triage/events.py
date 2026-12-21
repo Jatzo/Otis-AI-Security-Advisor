@@ -4,7 +4,9 @@ A finding opens once. A decision is written again only when the rule, the table 
 feeds it changes, not when only the clock, the snapshot or the KEV fetch time moves. A verified
 finding that turns up affected again is reopened. A repeat of a run adds nothing. A dependency that
 cannot be judged opens an event too, with no advisory id when the package itself is the problem, so
-it stays in the metric. A line that cannot be read has no package and opens nothing.
+it stays in the metric. A line that cannot be read has no package and opens nothing. A run also
+records the snapshot it used, once per snapshot, in a `run` event that belongs to the project and
+not to a finding.
 """
 
 import hashlib
@@ -107,6 +109,24 @@ def new_events(
             )
         )
     return added
+
+
+def snapshot_events(history: Sequence[Event], project: str, data: TriageData) -> list[Event]:
+    """One `run` event the first time the project is run on this snapshot, and none after. It is
+    what lets `verify` refuse an older snapshot than a run that changed no decision. `newest` is
+    kept for whoever reads the log later; nothing in this tool reads it back."""
+    seen = {
+        e.detail.get("snapshot_id") for e in history if e.project == project and e.event == "run"
+    }
+    if data.snapshot.id in seen:
+        return []
+    detail = {
+        "snapshot_id": data.snapshot.id,
+        "snapshot_date": data.snapshot.date,
+        "newest": data.snapshot.newest,
+    }
+    stamp = data.as_of.astimezone(UTC).isoformat()
+    return [build(project, "run", stamp, "", None, "", (), detail, data.snapshot.id)]
 
 
 def build(

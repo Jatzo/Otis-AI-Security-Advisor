@@ -34,7 +34,7 @@ python -m advisor.triage report --log triage.jsonl
 ## What a run looks like
 The example is three old pins in [`docs/triage-example`](triage-example/): `requests` 2.25.0, `jinja2` 2.11.0 and `pyyaml` 5.3, for a project open to the internet. [`triage-run.json`](triage-run.json) holds the real output, made by `python scripts/make_triage_run.py` on the 19 December snapshot with the clocks pinned.
 
-- `run --log` found 11 findings: 2 Act (the `pyyaml` advisories, open and critical) and 9 Track*. It added 22 events, an `opened` and a `decided` for each.
+- `run --log` found 11 findings: 2 Act (the `pyyaml` advisories, open and critical) and 9 Track*. It added 23 events: an `opened` and a `decided` for each finding, and one `run` event that records which snapshot the run used.
 - `verify` on the same file closed none and exited 3. Every reason said the pin was still covered.
 - `verify` on a file with the pins at `requests` 2.33.0, `jinja2` 3.1.6 and `pyyaml` 5.4 closed all 11, one `verified` event each, and exited 0.
 - `report` then gave one level, `lockfile`, over 11 findings, 0 still open. The median is 957.9 days, and that number is mostly how old those advisories are. It says nothing about how fast anyone fixed anything. I would not quote it as a result.
@@ -49,7 +49,7 @@ The example is three old pins in [`docs/triage-example`](triage-example/): `requ
 - An advisory with no published date has no start for its clock, so its clock restarts on every run. The log keeps the true first-seen time in the `opened` event.
 - Removing a dependency does not close its findings: with no pin left to check, `verify` fails them and exits 3 every time. Exit 0 means every finding it could check passed. It does not mean nothing is open, because findings opened as cannot tell are not checkable.
 - `verify` does not check a verified finding again. Only `run --log` reopens one, so a clean `verify` does not say nothing has come back.
-- `verify` refuses a snapshot older than the one an open finding's latest decision was made on, but a `run --log` on a newer snapshot that changed no decision leaves no trace in the log. So `verify --snapshot` with an older snapshot than that run is not refused, and a snapshot that is not the newest is allowed with a warning. The default is the newest.
+- `verify` refuses a snapshot older than any snapshot the log has seen: one an open finding's latest decision was made on, or one a logged run or a verification used. A snapshot that is not the newest is still allowed, with a warning. A log written before the `run` event existed has no such record, and a run without `--log` records nothing, so the older-snapshot check cannot see those. The default is the newest.
 
 ## What I would not trust
 - **"Not affected" is narrow.** It means no GitHub-reviewed advisory in this snapshot covers this version. The report says so beside every one. It does not mean the version is safe.

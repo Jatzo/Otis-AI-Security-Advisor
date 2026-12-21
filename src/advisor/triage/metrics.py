@@ -45,7 +45,7 @@ class Metrics:
     levels: tuple[Level, ...]
     excluded: dict[str, int]
     project: str | None  # the project asked for, or None for all
-    log_events: int  # every event in the log, whatever project it belongs to
+    other_project_events: int  # events of projects other than the one asked for
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -153,16 +153,18 @@ def compute(events: Sequence[Event], project: str | None = None) -> Metrics:
         levels,
         excluded,
         project,
-        len(events),
+        sum(e.project != project for e in events) if project is not None else 0,
     )
 
 
 def render_text(metrics: Metrics) -> str:
     if metrics.findings == 0 and not metrics.excluded:
-        if metrics.project is not None and metrics.log_events:
+        if metrics.project is not None and metrics.other_project_events:
+            count = metrics.other_project_events
+            noun = "event" if count == 1 else "events"
             return (
                 f"No findings for project {metrics.project!r}, though the log holds "
-                f"{metrics.log_events} events for other projects.\n"
+                f"{count} {noun} for other projects.\n"
             )
         return "The log has no findings.\n"
     plural = "" if metrics.findings == 1 else "s"

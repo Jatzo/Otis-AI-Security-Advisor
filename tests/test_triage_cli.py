@@ -546,3 +546,35 @@ def test_verify_that_cannot_render_its_report_leaves_the_log_untouched(
 
     assert verify(files) == 2
     assert (files / "triage.jsonl").read_bytes() == before
+
+
+def test_a_run_records_its_snapshot_so_verify_on_an_older_one_is_refused_afterwards(
+    files, capsys, checked, monkeypatch
+):
+    newer = snapshots.Snapshot(**{**vars(checked), "id": "new111new111", "date": "2026-12-24"})
+    by_name = {"new": newer}
+    monkeypatch.setattr(snapshots, "resolve", lambda name=None: by_name.get(name, checked))
+    monkeypatch.setattr(snapshots, "load", lambda *a, **k: [checked, newer])
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    log = str(files / "triage.jsonl")
+    assert run(files, "--log", log, "--as-of", "2026-12-19T12:00:00Z") == 0
+    # A run on the newer snapshot changes no decision, so only its run event records it.
+    assert run(files, "--log", log, "--snapshot", "new", "--as-of", "2026-12-24T12:00:00Z") == 0
+    capsys.readouterr()
+    fixed_file(files)
+
+    assert verify(files, as_of="2026-12-25T12:00:00+00:00") == 2
+    assert "older than the snapshot 2026-12-24" in capsys.readouterr().err
+    assert verify(files, "--snapshot", "new", as_of="2026-12-25T12:00:00+00:00") == 0
+
+
+def test_a_repeat_run_on_the_same_snapshot_still_adds_nothing_to_the_log(files, capsys, tiny):
+    (files / "project.toml").write_text(NAMED, encoding="utf-8")
+    log = files / "triage.jsonl"
+    run(files, "--log", str(log))
+    first = log.read_bytes()
+
+    run(files, "--log", str(log))
+
+    assert log.read_bytes() == first
+    assert first.count(b'"event": "run"') == 1

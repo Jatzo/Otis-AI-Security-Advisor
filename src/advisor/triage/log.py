@@ -7,7 +7,9 @@ A finding is a (package, advisory) pair, so the event id is a hash of the projec
 advisory id, the event type and the time, and for a decision also of the decision itself. Two
 advisories with no CVE never share an id, a package with two advisories gives two findings, and two
 decisions about one finding get two ids, so a consumer that drops repeated ids loses no history.
-Events are `opened`, `decided`, `verified` and `reopened`.
+Events are `opened`, `decided`, `verified`, `reopened` and `run`. A `run` event belongs to a project
+and not to a finding: it has no package, and records the snapshot a run used, so a later check can
+tell that the log has already seen it. A tool that does not know `run` refuses a log that has one.
 
 Events are applied in the order they stand in the file, and that order is the contract. `ts` is a
 UTC time with its offset, which is the field a Splunk source would use for time.
@@ -16,12 +18,13 @@ UTC time with its offset, which is the field a Splunk source would use for time.
 import errno
 import hashlib
 import json
+import re
 import sys
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -30,7 +33,7 @@ from packaging.utils import canonicalize_name
 from advisor.triage.clock import parse_aware, parse_utc
 
 SCHEMA_VERSION = 1
-EVENTS = ("opened", "decided", "verified", "reopened")
+EVENTS = ("opened", "decided", "verified", "reopened", "run")
 FIELDS = (
     "event_id",
     "ts",
@@ -207,12 +210,42 @@ def check_fields(data: dict, where: str) -> None:
         published = detail["inputs"].get("published")
         if published:
             parse_text_time(published, f"{where} inputs.published")
+    if data["event"] == "run":
+        check_run(data, where)
+    if data["event"] == "verified" and "snapshot_date" in detail:
+        if logged_date(detail["snapshot_date"]) is None:
+            raise LogError(
+                f"{where} is a verified event whose snapshot_date is not a YYYY-MM-DD day."
+            )
     if data["event"] == "opened" and detail.get("disclosed_at") is not None:
         parse_stamp(detail["disclosed_at"], f"{where} disclosed_at")
     if not all(isinstance(c, str) for c in data["cves"]):
         raise LogError(f"{where} has cves that are not all text.")
     if data["version"] is not None and not isinstance(data["version"], str):
         raise LogError(f"{where} has a version that is not text.")
+
+
+def check_run(data: dict, where: str) -> None:
+    """A run event names the snapshot it used and has no package. Its date is checked as a real day,
+    because a later check compares it with another snapshot's date."""
+    detail = data["detail"]
+    if data["package"] != "" or data["advisory_id"] != "":
+        raise LogError(f"{where} is a run event with a package or an advisory id.")
+    if not isinstance(detail.get("snapshot_id"), str) or not detail["snapshot_id"]:
+        raise LogError(f"{where} is a run event without a snapshot_id.")
+    if logged_date(detail.get("snapshot_date")) is None:
+        raise LogError(f"{where} is a run event whose snapshot_date is not a YYYY-MM-DD day.")
+
+
+def logged_date(value: Any) -> str | None:
+    """The text if it is a real YYYY-MM-DD day, else None."""
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        return None
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return None
+    return value
 
 
 def parse_text_time(value: Any, where: str) -> datetime:

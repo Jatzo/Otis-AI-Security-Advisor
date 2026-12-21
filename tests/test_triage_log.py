@@ -620,3 +620,79 @@ def test_a_rollback_that_also_fails_is_named_and_does_not_hide_the_write_error(
 
     with pytest.raises(LogError, match="may end in a partial line"):
         append(path, found[1:])
+
+
+def run_event(**changes):
+    from dataclasses import replace
+
+    from triage_world import log_world
+
+    from advisor.triage.events import snapshot_events
+
+    return replace(snapshot_events([], "shop", log_world())[0], **changes)
+
+
+def test_a_run_event_survives_a_round_trip_through_the_file(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    event = run_event()
+
+    append(path, [event])
+
+    assert read(path) == [event]
+
+
+@pytest.mark.parametrize("date", ["2026-1-5", "zzz", "2026-02-30", ""])
+def test_a_run_event_whose_snapshot_date_is_not_a_real_day_is_refused_and_named(tmp_path, date):
+    path = tmp_path / "triage.jsonl"
+    bad = run_event(detail={"snapshot_id": "abc", "snapshot_date": date, "newest": True})
+
+    with pytest.raises(LogError, match="snapshot_date"):
+        append(path, [bad])
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("date", ["2026-1-5", "zzz", "2026-02-30", ""])
+def test_a_verified_event_whose_snapshot_date_is_not_a_real_day_is_refused_and_named(
+    tmp_path, date
+):
+    from dataclasses import replace
+
+    path = tmp_path / "triage.jsonl"
+    bad = replace(
+        run_event(),
+        event="verified",
+        package="django",
+        advisory_id="GHSA-x",
+        detail={"snapshot_id": "abc", "snapshot_date": date},
+    )
+
+    with pytest.raises(LogError, match="verified event whose snapshot_date"):
+        append(path, [bad])
+    assert not path.exists()
+
+
+def test_a_run_event_with_no_snapshot_id_or_a_package_is_refused(tmp_path):
+    path = tmp_path / "triage.jsonl"
+
+    with pytest.raises(LogError, match="snapshot_id"):
+        append(path, [run_event(detail={"snapshot_date": "2026-12-19", "newest": True})])
+    with pytest.raises(LogError, match="package"):
+        append(path, [run_event(package="django")])
+
+
+def test_a_run_event_that_was_cut_short_at_the_end_of_the_log_is_dropped_like_any_other(tmp_path):
+    path = tmp_path / "triage.jsonl"
+    found = log_run([])
+    append(path, found[:1])
+    whole = json.dumps(run_event().to_json(), sort_keys=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(whole[:-1])
+
+    assert read(path) == found[:1]
+
+
+def test_a_snapshot_date_written_in_other_digits_is_not_a_day():
+    from advisor.triage.log import logged_date
+
+    assert logged_date("٢٠٢٦-١٢-١٩") is None
+    assert logged_date("2026-12-19") == "2026-12-19"
