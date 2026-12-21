@@ -807,8 +807,39 @@ claim(
     ("9", lambda: sum(f["decision"] == "Track*" for f in triage_findings())),
     sources=(TRIAGE_RUN,),
 )
+
+
+def triage_all_closed() -> int:
+    """How many findings verify closed on the fixed file. It refuses, naming what is wrong, unless
+    those are exactly the findings the run found (each once), none is left unverified or not
+    checkable, the unchanged file examined every finding and closed none, and neither verify run
+    skipped lines of its file. The README's figure is printed only while all of that holds. The
+    words "all" and "none" beside it rest on the same conditions, though they are not claims of
+    their own."""
+    run = doc(TRIAGE_RUN)
+    fixed, unchanged = run["verify_fixed_file"], run["verify_unchanged_file"]
+
+    def named(rows: list[dict]) -> list[tuple[str, str]]:
+        return sorted((r["package"], r["advisory_id"]) for r in rows)
+
+    found = named(triage_findings())
+    if named(fixed["verified"]) != found:
+        raise ValueError("the fixed file did not close exactly the findings the run found")
+    if fixed["not_verified"] or fixed["not_checkable"]:
+        raise ValueError("the fixed file left a finding unverified or not checkable")
+    if fixed["already_verified"]:
+        raise ValueError("the fixed file skipped a finding as already verified")
+    if unchanged["verified"] or unchanged["not_checkable"] or unchanged["already_verified"]:
+        raise ValueError("the unchanged file closed or skipped a finding")
+    if named(unchanged["not_verified"]) != found:
+        raise ValueError("the unchanged file did not examine every finding")
+    if fixed["option_lines_not_followed"] or unchanged["option_lines_not_followed"]:
+        raise ValueError("verify skipped option lines in one of the files, so it read only part")
+    return len(fixed["verified"])
+
+
 claim(
     "and all 11 once the pins moved past the fixes",
-    ("11", lambda: len(doc(TRIAGE_RUN)["verify_fixed_file"]["verified"])),
+    ("11", triage_all_closed),
     sources=(TRIAGE_RUN,),
 )
