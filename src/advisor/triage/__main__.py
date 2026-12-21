@@ -3,6 +3,7 @@
     python -m advisor.triage run --requirements FILE --project FILE [--log FILE]
     python -m advisor.triage verify --requirements FILE --project FILE --log FILE
     python -m advisor.triage report --log FILE
+    python -m advisor.triage changes [--from SNAPSHOT] [--to SNAPSHOT] [--requirements FILE]
 
 `run` reads a pinned requirements file and a project file, judges every dependency against the
 stored snapshot, and prints a report. It writes nothing, unless `--log` names a file: then it
@@ -11,7 +12,9 @@ logged run also records its snapshot, once, so `verify` can refuse an older one 
 `verify` re-reads the requirements file and, for each open finding in the log, checks that the
 pinned version is at or above the fix and that no advisory covers it. A finding that passes gets a
 `verified` event at level `lockfile`: the declared version, with no environment or host checked.
-`report` reads a log and prints the median time from disclosure to a verified fix. None of them
+`report` reads a log and prints the median time from disclosure to a verified fix. `changes`
+compares two local snapshots and lists what was added, left, changed or became known-exploited,
+read-only and without a log. None of them
 calls a model or the network. An error is one plain line and exit code 2. Exit code 0 means a
 report was printed, whatever it found: a script that wants to act on Act findings reads the JSON.
 `verify` exits 3 when a finding it could check did not pass, and 0 when every one it could check
@@ -29,8 +32,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from advisor import snapshots
+from advisor.triage import changes as changes_report
 from advisor.triage import log, metrics, requirements
 from advisor.triage import project as project_file
+from advisor.triage.changes import ChangesError
 from advisor.triage.clock import parse_aware
 from advisor.triage.errors import DataError
 from advisor.triage.report import render_text
@@ -51,6 +56,7 @@ KNOWN = (
     DataError,
     UsageError,
     VerifyError,
+    ChangesError,
 )
 # Anything else a bad file or store can cause. The message names the kind of error.
 OTHER = (ValueError, OSError, sqlite3.Error, AttributeError, TypeError, OverflowError)
@@ -94,6 +100,15 @@ def build_parser() -> argparse.ArgumentParser:
     summary.add_argument("--log", required=True, type=Path)
     summary.add_argument("--name", help="only the project with this name")
     summary.add_argument("--json", action="store_true", help="print the figures as JSON")
+    diff = sub.add_parser("changes", help="what changed in the data between two snapshots")
+    diff.add_argument(
+        "--from", dest="from_snapshot", help="the older snapshot; default the one before --to"
+    )
+    diff.add_argument(
+        "--to", dest="to_snapshot", help="the newer snapshot; default the newest with a store"
+    )
+    diff.add_argument("--requirements", type=Path, help="only the packages this file lists")
+    diff.add_argument("--json", action="store_true", help="print the result as JSON")
     return parser
 
 
@@ -107,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "report":
             content = report_content(args)
+        elif args.command == "changes":
+            content = changes_content(args)
         elif args.command == "verify":
             content, code = verify_content(args)
         else:
@@ -134,6 +151,13 @@ def report_content(args: argparse.Namespace) -> str | dict:
     return figures.to_json() if args.json else metrics.render_text(figures)
 
 
+def changes_content(args: argparse.Namespace) -> str | dict:
+    check_snapshot_option(args.from_snapshot, "--from")
+    check_snapshot_option(args.to_snapshot, "--to")
+    result = changes_report.run_changes(args.from_snapshot, args.to_snapshot, args.requirements)
+    return result.to_json() if args.json else changes_report.render_text(result)
+
+
 def verify_content(args: argparse.Namespace) -> tuple[str | dict, int]:
     """The result, and the exit code: 3 when a finding that could be checked did not pass."""
     check_snapshot_option(args.snapshot)
@@ -148,9 +172,9 @@ def verify_content(args: argparse.Namespace) -> tuple[str | dict, int]:
     return rendered, 3 if result.failed else 0
 
 
-def check_snapshot_option(snapshot: str | None) -> None:
+def check_snapshot_option(snapshot: str | None, option: str = "--snapshot") -> None:
     if snapshot is not None and not snapshot.strip():
-        raise UsageError("--snapshot is empty. Give a date or ID, or leave the option out.")
+        raise UsageError(f"{option} is empty. Give a date or ID, or leave the option out.")
 
 
 def run_content(args: argparse.Namespace) -> str | dict:

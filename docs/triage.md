@@ -6,12 +6,13 @@ Given a project's pinned `requirements.txt` and a small file saying how exposed 
 I built it between 19 and 20 December 2026, as the first slice of making Otis more than a question-answering demo ([ADR 0021](adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md)). The design is in [the spec](triage-spec.md) and [the plan](triage-plan.md).
 
 ## What it does
-Three commands. They read files and the stored snapshot, and the log is the only thing they write.
+Four commands. They read files and the stored snapshots, and the log is the only thing any of them writes.
 
 ```
 python -m advisor.triage run    --requirements requirements.txt --project project.toml [--log triage.jsonl]
 python -m advisor.triage verify --requirements requirements.txt --project project.toml --log triage.jsonl
 python -m advisor.triage report --log triage.jsonl
+python -m advisor.triage changes [--from DATE] [--to DATE] [--requirements requirements.txt] [--json]
 ```
 
 **`run`** gives every dependency one of three answers: affected, not affected or cannot tell, plus "not covered" for a package the corpus does not hold. Each affected pin and advisory pair is a finding with a decision from a four-rule table, a due time and the rule that fired:
@@ -30,6 +31,8 @@ python -m advisor.triage report --log triage.jsonl
 **`verify`** closes a finding only when the pin in the file is at or above the fix of the range that covered the old pin, and no advisory in the data covers the new pin. It writes `verified` at level `lockfile`, which means the declared version and nothing else. [ADR 0023](adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md) has the reasoning and what it refuses.
 
 **`report`** prints the median time from disclosure to a verified fix, per level, with how many findings it rests on and how many are still open. Open findings are counted and never left out, because leaving them out makes the median look better than it is.
+
+**`changes`** compares two local snapshots and says what moved in the 18 packages' advisories. It lists advisories that are new to the data, ones that stopped being returned, ones that moved in or out of the 18 packages, ones whose ranges, label, score or CVEs changed, and CVEs that joined the KEV list. It opens both stores read-only, calls no network and writes nothing. With no arguments it compares the newest snapshot with the one before it, and it never reads `ADVISOR_SNAPSHOT`. With `--requirements` it limits itself to the PyPI packages that file lists, and it refuses a file with none of them, or one with an `-r` or `-c` line it does not follow, rather than print an all-clear it cannot stand behind. The count is of advisories, not CVEs. A record that is no longer in the data is never called withdrawn, because the store does not record why: the usual cause is withdrawal upstream, and the output says "usually". A new advisory published before the older snapshot's date is marked, which suggests the older data missed it, though the store cannot say why. [`changes-2026-11-01-to-2026-12-19.txt`](triage-example/changes-2026-11-01-to-2026-12-19.txt) is the real output on my two snapshots. I made it by hand, because CI has no stores.
 
 ## What a run looks like
 The example is three old pins in [`docs/triage-example`](triage-example/): `requests` 2.25.0, `jinja2` 2.11.0 and `pyyaml` 5.3, for a project open to the internet. [`triage-run.json`](triage-run.json) holds the real output, made by `python scripts/make_triage_run.py` on the 19 December snapshot with the clocks pinned.
@@ -50,6 +53,7 @@ The example is three old pins in [`docs/triage-example`](triage-example/): `requ
 - Removing a dependency does not close its findings: with no pin left to check, `verify` fails them and exits 3 every time. Exit 0 means every finding it could check passed. It does not mean nothing is open, because findings opened as cannot tell are not checkable.
 - `verify` does not check a verified finding again. Only `run --log` reopens one, so a clean `verify` does not say nothing has come back.
 - `verify` refuses a snapshot older than any snapshot the log has seen: one an open finding's latest decision was made on, or one a logged run or a verification used. A snapshot that is not the newest is still allowed, with a warning. A log written before the `run` event existed has no such record, and a run without `--log` records nothing, so the older-snapshot check cannot see those. The default is the newest.
+- `changes` sees the GitHub advisories and the NVD scores that sit under them, and nothing else. It does not say whether a project's pins are hit: run `run` on each snapshot for that. A CVE that left the KEV list is not reported. When either store has no KEV list, it says so and skips that section, because every CVE would look new. A score that moved because NVD analysed a CVE shows as a score change on the advisory that names it. The comparison is between two snapshot dates, so a date in it is the snapshot's and not the advisory's. An advisory that was only edited, with nothing else different, is counted and not listed, and not counted at all when `--requirements` limits the packages, because its raw file covers all of its packages.
 
 ## What I would not trust
 - **"Not affected" is narrow.** It means no GitHub-reviewed advisory in this snapshot covers this version. The report says so beside every one. It does not mean the version is safe.

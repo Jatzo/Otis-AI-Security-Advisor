@@ -1,0 +1,81 @@
+Changes from 2026-11-01 (2d04b933ea7b) to 2026-12-19 (4777ee79202c).
+Counts are advisories, not CVEs: one CVE can sit under two advisories and one advisory can name two CVEs. This compares two snapshots, so a date here is the snapshot's and not the advisory's.
+Fetched (from): kev 2026-11-01T14:49:28Z, nvd 2026-11-01T15:56:10Z, osv 2026-11-01T14:49:27Z.
+Fetched (to): kev 2026-12-19T12:30:54Z, nvd 2026-12-19T13:47:14Z, osv 2026-12-19T12:30:54Z.
+
+42 added, 0 entered scope, 0 no longer in the data, 0 left scope, 13 changed, 0 newly known-exploited, 6 edited with no other change (not listed).
+By package: aiohttp 19, django 17, lodash 1, org.apache.struts:struts2-core 13, pillow 4, ws 1.
+
+Added: new to the data (42)
+  GHSA-24c4-3p7v-29cm  aiohttp  published 2026-11-16T14:53:12Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-28qf-cpwq-vmc2  aiohttp  published 2026-11-16T14:51:53Z  HIGH  score 8.2  fixed in 3.14.4
+  GHSA-2f9m-qhxg-w5v5  django  published 2026-08-04T18:31:27Z  (published before the older snapshot's date)  MODERATE  score 5.3  fixed in 5.2.17, 6.0.8, 6.1
+  GHSA-2q44-jvmf-fqjp  django  published 2026-12-02T15:32:18Z  MODERATE  score 6.1  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-33cv-52c3-g6g9  org.apache.struts:struts2-core  published 2026-11-30T12:30:29Z  HIGH  score 8.8  fixed in 6.13.0, 7.5.0
+  GHSA-37g9-w4hg-h9qr  ws  published 2026-12-01T18:12:48Z  HIGH  score 7.5  fixed in 5.2.8, 6.2.7, 7.5.14, 8.23.0
+  GHSA-3rp8-rxj8-mvjw  aiohttp  published 2026-11-16T14:52:40Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-482h-9v2m-w23f  org.apache.struts:struts2-core  published 2026-11-30T12:30:28Z  MODERATE  score 6.5  fixed in 6.13.0, 7.5.0
+  GHSA-5fhf-r6vm-6wj7  org.apache.struts:struts2-core  published 2026-10-05T21:31:34Z  (published before the older snapshot's date)  HIGH  score 8.8  fixed in 6.12.0, 7.4.0
+  GHSA-5jqp-rc23-6528  org.apache.struts:struts2-core  published 2026-11-30T12:30:30Z  MODERATE  score 6.1  fixed in 6.13.0, 7.5.0
+  GHSA-5pv8-vvhc-h7jv  aiohttp  published 2026-11-16T14:55:06Z  MODERATE  score 5.3  fixed in 3.14.4
+  GHSA-5rmc-48h2-hvcm  aiohttp  published 2026-11-16T14:51:01Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-6c5p-fc94-w7q4  org.apache.struts:struts2-core  published 2026-11-30T12:30:29Z  HIGH  score 7.5  fixed in 6.13.0, 7.5.0
+  GHSA-6v66-qxmf-99r3  django  published 2026-12-02T15:32:19Z  MODERATE  score 3.7  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-76g2-x83x-73r7  django  published 2026-10-06T15:32:00Z  (published before the older snapshot's date)  MODERATE  score 5.3  fixed in 5.2.18, 6.0.9, 6.1.2
+  GHSA-7cqx-w4gp-37v7  django  published 2026-10-06T15:32:00Z  (published before the older snapshot's date)  MODERATE  score 5.3  fixed in 5.2.18, 6.0.9, 6.1.2
+  GHSA-8536-jvj9-v78f  org.apache.struts:struts2-core  published 2026-10-05T21:31:34Z  (published before the older snapshot's date)  HIGH  score 7.5  fixed in 6.12.0, 7.4.0
+  GHSA-863v-qwvv-xg3r  django  published 2026-12-02T15:32:18Z  MODERATE  score 2.7  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-8rmj-xgq5-w9qm  django  published 2026-08-04T18:31:27Z  (published before the older snapshot's date)  MODERATE  score 6.1  fixed in 5.2.17, 6.0.8, 6.1
+  GHSA-c37w-4pqp-2hm7  django  published 2026-11-03T18:31:00Z  MODERATE  score 5.3  fixed in 5.2.19, 6.0.10, 6.1.3
+  GHSA-c4ww-8wjx-7f4w  org.apache.struts:struts2-core  published 2026-11-30T12:30:30Z  CRITICAL  score 9.8  fixed in 7.5.0
+  GHSA-c7wh-8726-4mmj  django  published 2026-12-02T15:32:18Z  CRITICAL  score 9.8  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-cc89-hg86-h2hx  django  published 2026-11-03T18:31:00Z  MODERATE  score 5.3  fixed in 5.2.19, 6.0.10, 6.1.3
+  GHSA-fh3p-824r-m74q  django  published 2026-12-02T15:32:18Z  HIGH  score 8.8  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-gmp6-3w93-2w6x  django  published 2026-11-03T18:31:00Z  MODERATE  score 5.3  fixed in 5.2.19, 6.0.10, 6.1.3
+  GHSA-h4cc-hm5h-fmm9  aiohttp  published 2026-11-16T14:51:27Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-hp5x-9rj6-742r  django  published 2026-12-02T15:32:19Z  MODERATE  score 5.3  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-jm3w-gw2p-xjfj  aiohttp  published 2026-11-16T14:56:35Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-mq7h-p8jq-h3pp  org.apache.struts:struts2-core  published 2026-11-30T12:30:29Z  HIGH  score 7.5  fixed in 6.13.0, 7.5.0
+  GHSA-mxcg-2f2x-4q92  django  published 2026-10-06T15:32:00Z  (published before the older snapshot's date)  MODERATE  score 5.3  fixed in 5.2.18, 6.0.9, 6.1.2
+  GHSA-mxcr-j5q5-7m98  org.apache.struts:struts2-core  published 2026-11-30T12:30:29Z  CRITICAL  score 9.1  fixed in 6.13.0, 7.5.0
+  GHSA-pjj3-3jg9-6632  org.apache.struts:struts2-core  published 2026-11-30T12:30:28Z  CRITICAL  score 9.8  fixed in 6.10.0
+  GHSA-prrh-5r25-ch75  org.apache.struts:struts2-core  published 2026-08-15T12:30:20Z  (published before the older snapshot's date)  HIGH  score 7.5  fixed in 6.11.0, 7.3.0
+  GHSA-pw86-h8fm-j323  aiohttp  published 2026-11-16T14:52:05Z  HIGH  score 7.5  fixed in 3.14.4
+  GHSA-q4vj-h54x-h77f  django  published 2026-12-02T15:32:18Z  MODERATE  score 2.7  fixed in 5.2.20, 6.0.11, 6.1.4
+  GHSA-rpcg-ffqj-qpjw  django  published 2026-11-03T18:31:00Z  LOW  score 3.1  fixed in 5.2.19, 6.0.10, 6.1.3
+  GHSA-wfm5-pq4p-gff9  org.apache.struts:struts2-core  published 2026-10-05T21:31:34Z  (published before the older snapshot's date)  CRITICAL  score 9.8  fixed in 6.12.0, 7.4.0
+  GHSA-wqgw-9xfh-qf2g  pillow  published 2026-11-12T23:35:39Z  MODERATE  fixed in 13.0.0
+  GHSA-wxrh-8hrv-h99q  org.apache.struts:struts2-core  published 2026-08-15T12:30:20Z  (published before the older snapshot's date)  HIGH  score 7.5  fixed in 6.11.0, 7.3.0
+  GHSA-x869-hccf-fv7r  django  published 2026-10-06T15:32:01Z  (published before the older snapshot's date)  MODERATE  score 4.3  fixed in 5.2.18, 6.0.9, 6.1.2
+  GHSA-xcvg-w56q-r89m  pillow  published 2026-11-12T23:34:43Z  HIGH  fixed in 13.0.0
+  GHSA-xgw8-8ccx-rmqh  aiohttp  published 2026-11-16T14:54:10Z  HIGH  score 7.5  fixed in 3.14.4
+
+Changed (13)
+  GHSA-2g87-pp6c-29x5  aiohttp  published 2026-10-19T17:07:23Z  HIGH  score 7.5  fixed in 3.14.4
+      score none -> 7.5
+      CVEs none -> CVE-2026-123817
+  GHSA-494j-54xm-rwp3  aiohttp  published 2026-10-19T17:07:47Z  MODERATE  score 5.3  fixed in 3.14.4
+      score none -> 5.3
+  GHSA-5wr8-gcqf-gqf3  aiohttp  published 2026-10-19T17:08:04Z  HIGH  score 7.5  fixed in 3.14.4
+      score none -> 7.5
+  GHSA-6cjc-53gc-5rqm  aiohttp  published 2026-10-20T19:57:24Z  MODERATE  score 5.3  fixed in 3.14.4
+      score none -> 5.3
+  GHSA-9xw5-w5jj-pvcg  aiohttp  published 2026-10-20T19:52:09Z  HIGH  score 7.5  fixed in 3.14.4
+      score none -> 7.5
+  GHSA-cq5v-8q36-5273  aiohttp  published 2026-08-03T20:51:13Z  HIGH  score 7.5  fixed in 3.14.3
+      score none -> 7.5
+  GHSA-f23m-r3pf-42rh  lodash  published 2026-04-01T23:50:27Z  MODERATE  score 6.5  fixed in 4.18.1
+      ranges: was lodash SEMVER 0..<4.18.0; now lodash SEMVER 4.17.23..<4.18.1
+  GHSA-f9xw-jh8m-3mwq  aiohttp  published 2026-10-20T20:01:40Z  MODERATE  score 6.5  fixed in 3.14.4
+      score none -> 6.5
+  GHSA-gx76-c99x-2c96  aiohttp  published 2026-10-20T19:58:14Z  LOW  score 5.4  fixed in 3.14.4
+      score none -> 5.4
+  GHSA-mfx4-hv73-q22v  aiohttp  published 2026-08-03T20:46:10Z  MODERATE  score 5.3  fixed in 3.14.2
+      score none -> 5.3
+  GHSA-pqxq-w44r-73xw  aiohttp  published 2026-10-20T19:52:21Z  MODERATE  score 6.5  fixed in 3.14.4
+      score none -> 6.5
+  GHSA-vx6w-vv9f-6gvg  pillow  published 2026-10-20T20:53:21Z  MODERATE  score 5.3  fixed in 13.0.0
+      score none -> 5.3
+  GHSA-xvh5-g6gv-559v  pillow  published 2026-10-21T21:29:16Z  HIGH  score 9.1  fixed in 13.0.0
+      ranges: was pillow ECOSYSTEM 0..<13.0.0; now pillow ECOSYSTEM 5.4.0..<13.0.0
+      score none -> 9.1
