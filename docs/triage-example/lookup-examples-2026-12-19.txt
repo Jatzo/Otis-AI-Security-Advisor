@@ -1,0 +1,80 @@
+===== python -m advisor.triage lookup CVE-2022-22965 --snapshot 2026-12-19
+Lookup of CVE-2022-22965 on snapshot 2026-12-19 (4777ee79202c).
+Fetched: kev 2026-12-19T12:30:54Z, nvd 2026-12-19T13:47:14Z, osv 2026-12-19T12:30:54Z.
+
+Coverage: version ranges for 1 advisory, below.
+Exploitation: on the KEV list, added 2022-04-04.
+
+Advisories that name it (1)
+  GHSA-36p3-wjmg-h94x  published 2022-03-31T18:30:50Z  CRITICAL
+      v3 scores, computed from the vectors: GitHub 9.8; CVE-2022-22965 9.8
+      Maven org.springframework:spring-webmvc ECOSYSTEM 0..<5.2.20.RELEASE
+      Maven org.springframework:spring-webmvc ECOSYSTEM 5.3.0..<5.3.18
+
+NVD: status Analyzed, v3 score 9.8, computed from the vector, published 2022-04-01T23:15:13.870.
+
+KEV (2026.12.18): added 2022-04-04
+  vendor VMware, product Spring Framework
+  name Spring Framework JDK 9+ Remote Code Execution Vulnerability
+  CISA ransomware field: Unknown
+
+Limits
+  Ranges are as the advisories give them. The data-quality check that `run` makes on them is not made here.
+  This does not say whether a given version is affected: use `run` for that.
+exit 0
+===== python -m advisor.triage lookup CVE-2026-112390 --snapshot 2026-12-19
+Lookup of CVE-2026-112390 on snapshot 2026-12-19 (4777ee79202c).
+Fetched: kev 2026-12-19T12:30:54Z, nvd 2026-12-19T13:47:14Z, osv 2026-12-19T12:30:54Z.
+
+Coverage: version ranges for 1 advisory, below.
+Exploitation: not on the KEV list (2026.12.18) in this snapshot.
+
+Advisories that name it (1)
+  GHSA-22hg-r758-rrw9  published 2026-10-21T20:39:49Z  HIGH
+      v3 scores, computed from the vectors: GitHub none (v4 only); CVE-2026-112390 7.5
+      PyPI pillow ECOSYSTEM 7.2.0..<13.0.0
+
+NVD: status Analyzed, v3 score 7.5, computed from the vector, published 2026-10-19T21:17:07.340.
+
+Limits
+  Ranges are as the advisories give them. The data-quality check that `run` makes on them is not made here.
+  This does not say whether a given version is affected: use `run` for that.
+exit 0
+===== python -m advisor.triage lookup CVE-2021-44228 --snapshot 2026-12-19
+Lookup of CVE-2021-44228 on snapshot 2026-12-19 (4777ee79202c).
+Fetched: kev 2026-12-19T12:30:54Z, nvd 2026-12-19T13:47:14Z, osv 2026-12-19T12:30:54Z.
+
+Coverage: version ranges for 1 advisory, below.
+Exploitation: on the KEV list, added 2021-12-10.
+
+Advisories that name it (1)
+  GHSA-jfh8-c2jp-5v3q  published 2021-12-10T00:40:56Z  CRITICAL
+      v3 scores, computed from the vectors: GitHub 10.0; CVE-2021-44228 10.0
+      Maven org.apache.logging.log4j:log4j-core ECOSYSTEM 2.0-beta9..<2.3.1
+      Maven org.apache.logging.log4j:log4j-core ECOSYSTEM 2.4..<2.12.2
+      Maven org.apache.logging.log4j:log4j-core ECOSYSTEM 2.13.0..<2.15.0
+
+NVD: status Analyzed, v3 score 10.0, computed from the vector, published 2021-12-10T10:15:09.143.
+
+KEV (2026.12.18): added 2021-12-10
+  vendor Apache, product Log4j2
+  name Apache Log4j2 Remote Code Execution Vulnerability
+  CISA ransomware field: Known
+
+Limits
+  Ranges are as the advisories give them. The data-quality check that `run` makes on them is not made here.
+  This does not say whether a given version is affected: use `run` for that.
+exit 0
+===== python -m advisor.triage lookup CVE-2099-0001 --snapshot 2026-12-19
+Lookup of CVE-2099-0001 on snapshot 2026-12-19 (4777ee79202c).
+Fetched: kev 2026-12-19T12:30:54Z, nvd 2026-12-19T13:47:14Z, osv 2026-12-19T12:30:54Z.
+
+Coverage: no advisory for the 18 corpus packages names it.
+Exploitation: not on the KEV list (2026.12.18) in this snapshot.
+
+Limits
+  There is no advisory for the 18 corpus packages for this CVE. That does not mean the CVE does not exist, or that nobody exploits it.
+  NVD was only asked for CVEs that corpus advisories name, so no NVD record here does not mean NVD lacks it.
+  Ranges are as the advisories give them. The data-quality check that `run` makes on them is not made here.
+  This does not say whether a given version is affected: use `run` for that.
+exit 0

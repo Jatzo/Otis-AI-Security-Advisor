@@ -4,6 +4,7 @@
     python -m advisor.triage verify --requirements FILE --project FILE --log FILE
     python -m advisor.triage report --log FILE
     python -m advisor.triage changes [--from SNAPSHOT] [--to SNAPSHOT] [--requirements FILE]
+    python -m advisor.triage lookup CVE-ID [--snapshot SNAPSHOT]
 
 `run` reads a pinned requirements file and a project file, judges every dependency against the
 stored snapshot, and prints a report. It writes nothing, unless `--log` names a file: then it
@@ -14,7 +15,8 @@ pinned version is at or above the fix and that no advisory covers it. A finding 
 `verified` event at level `lockfile`: the declared version, with no environment or host checked.
 `report` reads a log and prints the median time from disclosure to a verified fix. `changes`
 compares two local snapshots and lists what was added, left, changed or became known-exploited,
-read-only and without a log. None of them
+read-only and without a log. `lookup` says what one snapshot knows about one CVE: its advisories
+and ranges, and whether it is on the KEV list, as two separate answers. None of them
 calls a model or the network. An error is one plain line and exit code 2. Exit code 0 means a
 report was printed, whatever it found: a script that wants to act on Act findings reads the JSON.
 `verify` exits 3 when a finding it could check did not pass, and 0 when every one it could check
@@ -34,6 +36,7 @@ from pathlib import Path
 from advisor import snapshots
 from advisor.triage import changes as changes_report
 from advisor.triage import log, metrics, requirements
+from advisor.triage import lookup as lookup_report
 from advisor.triage import project as project_file
 from advisor.triage.changes import ChangesError
 from advisor.triage.clock import parse_aware
@@ -57,6 +60,7 @@ KNOWN = (
     UsageError,
     VerifyError,
     ChangesError,
+    lookup_report.CveLookupError,
 )
 # Anything else a bad file or store can cause. The message names the kind of error.
 OTHER = (ValueError, OSError, sqlite3.Error, AttributeError, TypeError, OverflowError)
@@ -109,6 +113,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     diff.add_argument("--requirements", type=Path, help="only the packages this file lists")
     diff.add_argument("--json", action="store_true", help="print the result as JSON")
+    one = sub.add_parser("lookup", help="what one snapshot knows about one CVE")
+    one.add_argument("cve", help="a CVE id such as CVE-2021-44228")
+    one.add_argument("--snapshot", help="a date or ID; default the newest, or ADVISOR_SNAPSHOT")
+    one.add_argument("--json", action="store_true", help="print the result as JSON")
     return parser
 
 
@@ -122,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "report":
             content = report_content(args)
+        elif args.command == "lookup":
+            content = lookup_content(args)
         elif args.command == "changes":
             content = changes_content(args)
         elif args.command == "verify":
@@ -149,6 +159,12 @@ def report_content(args: argparse.Namespace) -> str | dict:
         raise log.LogError(f"There is no log at {args.log}.")
     figures = metrics.compute(log.read(args.log), args.name)
     return figures.to_json() if args.json else metrics.render_text(figures)
+
+
+def lookup_content(args: argparse.Namespace) -> str | dict:
+    check_snapshot_option(args.snapshot)
+    result = lookup_report.run_lookup(args.cve, args.snapshot)
+    return result.to_json() if args.json else lookup_report.render_text(result)
 
 
 def changes_content(args: argparse.Namespace) -> str | dict:
