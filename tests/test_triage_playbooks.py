@@ -4,8 +4,12 @@ Every test builds its own small library in tmp_path, so none of them needs the r
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
+import sys
+import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -749,27 +753,79 @@ def test_check_reports_a_licence_file_it_cannot_read_and_does_not_raise(tmp_path
     assert any("irm" in p and "licence" in p for p in problems)
 
 
-def test_the_whitespace_hooks_skip_the_playbook_text_because_it_is_hashed_byte_for_byte():
-    from pathlib import Path
+# The playbook text is third party and hashed byte for byte, so nothing may rewrite it.
+ROOT_DIR = Path(__file__).resolve().parents[1]
+RULED = "data/playbooks/text/aws/IRP-Ransomware.md"  # the one AWS file with a Python code block
 
-    config = (Path(__file__).resolve().parents[1] / ".pre-commit-config.yaml").read_text(
-        encoding="utf-8"
+
+def ruff(*args, cwd=ROOT_DIR):
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "ruff", *args], capture_output=True, text=True, cwd=cwd, check=False
     )
 
-    for hook in ("end-of-file-fixer", "trailing-whitespace"):
-        block = config.split(f"- id: {hook}", 1)[1].split("- id:", 1)[0]
-        assert "exclude: ^data/playbooks/text/" in block, hook
+
+def hooks() -> list[str]:
+    config = (ROOT_DIR / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    found = re.findall(r"^[ \t]*- id: (\S+)(?:[ \t]+#.*)?[ \t]*$", config, re.M)
+    assert len(found) == config.count("- id:"), "a hook line the test cannot read"
+    return found
 
 
-def test_ruff_leaves_the_playbook_text_alone_in_ci_and_in_the_hooks():
-    from pathlib import Path
+def hook_exclude(hook: str) -> str | None:
+    """The `exclude:` value of a hook in .pre-commit-config.yaml, only when it sits directly under
+    that hook (a commented line or one under `args:` does not count)."""
+    config = (ROOT_DIR / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    head = re.search(rf"^([ \t]*)- id: {re.escape(hook)}\b", config, re.M)
+    assert head, hook
+    block = re.split(r"\n[ \t]*- (?:id|repo):", config[head.end() :], maxsplit=1)[0]
+    found = re.search(rf"^ {{{len(head.group(1)) + 2}}}exclude:[ \t]*(\S+)[ \t]*$", block, re.M)
+    return found.group(1).strip("'\"") if found else None
 
-    root = Path(__file__).resolve().parents[1]
-    project = (root / "pyproject.toml").read_text(encoding="utf-8")
-    config = (root / ".pre-commit-config.yaml").read_text(encoding="utf-8")
 
-    assert 'extend-exclude = ["data/playbooks/text"]' in project
-    assert "force-exclude = true" in project
-    for hook in ("ruff-check", "ruff-format"):
-        block = config.split(f"- id: {hook}", 1)[1].split("- id:", 1)[0]
-        assert "exclude: ^data/playbooks/text/" in block, hook
+def test_ruff_does_not_reformat_the_playbook_text_in_ci_or_when_a_hook_names_it():
+    folder = ruff("format", "--check", "data/playbooks/text")
+    assert folder.returncode == 0, folder.stdout + folder.stderr
+
+    named_by_a_hook = ruff("format", "--check", "--force-exclude", RULED)
+    assert named_by_a_hook.returncode == 0, named_by_a_hook.stdout + named_by_a_hook.stderr
+
+
+def test_without_the_exclusion_ruff_would_rewrite_that_file(tmp_path):
+    """The control for the test above: if ruff stopped formatting markdown, that test would pass
+    for the wrong reason."""
+    copy = tmp_path / "IRP-Ransomware.md"
+    copy.write_bytes((ROOT_DIR / RULED).read_bytes())
+    (tmp_path / "pyproject.toml").write_text("[tool.ruff]\nline-length = 100\n", encoding="utf-8")
+
+    done = ruff("format", "--check", str(copy), cwd=tmp_path)
+
+    assert done.returncode == 1
+    assert "would be reformatted" in (done.stdout + done.stderr).lower()
+
+
+# Hooks that only report. Any other hook can rewrite files, so it must carry its own exclude or it
+# will change the hashed text.
+NOT_REWRITING = {"detect-private-key", "check-added-large-files"}
+
+
+def test_every_hook_that_can_rewrite_files_skips_every_playbook_text_file():
+    ruff_table = tomllib.loads((ROOT_DIR / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "ruff"
+    ]
+    assert ruff_table["extend-exclude"] == ["data/playbooks/text"]
+    assert ruff_table["force-exclude"] is True
+
+    manifest = json.loads((ROOT_DIR / "data/playbooks/manifest.json").read_text(encoding="utf-8"))
+    files = [
+        f"data/playbooks/text/{file['text']}"
+        for source in manifest["sources"]
+        for file in source["files"]
+    ]
+    assert files
+    for hook in hooks():
+        if hook in NOT_REWRITING:
+            continue
+        pattern = hook_exclude(hook)
+        assert pattern, f"{hook} can rewrite files and has no exclude for data/playbooks/text"
+        assert all(re.search(pattern, name) for name in files), hook
+        assert not re.search(pattern, "src/advisor/triage/playbooks.py"), hook

@@ -4,6 +4,8 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.0
     hooks:
+      # pyproject.toml already excludes data/playbooks/text and the hooks pass --force-exclude. The
+      # exclude here is a second layer, so a change to a hook version cannot quietly drop it.
       - id: ruff-check
         exclude: ^data/playbooks/text/
       - id: ruff-format
