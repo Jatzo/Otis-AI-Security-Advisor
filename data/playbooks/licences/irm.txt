@@ -1,0 +1,12 @@
+CERT Societe Generale, Incident Response Methodologies (IRM-2022)
+Source: https://github.com/certsocietegenerale/IRM (commit 21a9f05d75dc0a65227224fd8b21a2e15718a442)
+
+The grant, from the repository's README.md, word for word:
+
+"This work is licensed under a Creative Commons Attribution 3.0 Unported License."
+(https://creativecommons.org/licenses/by/3.0/)
+
+Credit asked for: the sheets name their author as "IRM Author: CERT SG" with "Contributor: CERT aDvens".
+The repository's LICENSE.md is the legal code. The PDFs carry no licence notice of their own: each is marked TLP:CLEAR, which says disclosure is not limited and is not a licence.
+
+Changes made here: text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. This project is not endorsed by CERT Societe Generale or CERT aDvens.

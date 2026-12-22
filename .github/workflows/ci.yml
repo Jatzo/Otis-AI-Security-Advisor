@@ -29,6 +29,7 @@ jobs:
       - run: node --test tests/js/*.test.js
         if: ${{ !cancelled() }}
       - run: uv run python scripts/check_claims.py
+      - run: uv run python scripts/make_playbooks.py --check
 
   eval-frozen:
     runs-on: ubuntu-latest

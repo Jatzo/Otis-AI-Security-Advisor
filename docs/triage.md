@@ -6,7 +6,7 @@ Given a project's pinned `requirements.txt` and a small file saying how exposed 
 I built it between 19 and 20 December 2026, as the first slice of making Otis more than a question-answering demo ([ADR 0021](adr/0021-reopen-the-project-for-depth-and-add-patch-triage.md)). The design is in [the spec](triage-spec.md) and [the plan](triage-plan.md).
 
 ## What it does
-Five commands. They read files and the stored snapshots, and the log is the only thing any of them writes.
+Six commands. They read files and the stored snapshots, and the log is the only thing any of them writes.
 
 ```
 python -m advisor.triage run    --requirements requirements.txt --project project.toml [--log triage.jsonl]
@@ -14,6 +14,7 @@ python -m advisor.triage verify --requirements requirements.txt --project projec
 python -m advisor.triage report --log triage.jsonl
 python -m advisor.triage changes [--from DATE] [--to DATE] [--requirements requirements.txt] [--json]
 python -m advisor.triage lookup CVE-2021-44228 [--snapshot DATE] [--json]
+python -m advisor.triage playbook [--source ID] [--limit N] [--json] -- ransomware
 ```
 
 **`run`** gives every dependency one of three answers: affected, not affected or cannot tell, plus "not covered" for a package the corpus does not hold. Each affected pin and advisory pair is a finding with a decision from a four-rule table, a due time and the rule that fired:
@@ -37,6 +38,8 @@ python -m advisor.triage lookup CVE-2021-44228 [--snapshot DATE] [--json]
 
 **`lookup`** takes one CVE id and says what one snapshot knows about it, in one screen, from one store opened read-only. It answers two questions separately, because they have different scopes. Coverage is about the 18 corpus packages: which advisories name the CVE, and the version ranges each gives, with the ecosystem, the fix paired with its own range, and the scores from GitHub and from NVD side by side and never merged into one number. Exploitation is about the whole KEV catalogue, which the store keeps in full: listed with its date, or not listed, or unknown when no KEV list is loaded. It uses no clock, so the same snapshot gives the same text, and it prints the fetch dates and leaves the judging of how old they are to the reader. It exits 0 whenever the lookup ran, including when it finds nothing, so a script reads the `coverage` and `exploitation` keys of the JSON. [`lookup-examples-2026-12-19.txt`](triage-example/lookup-examples-2026-12-19.txt) is real output on four CVEs: one with an advisory on KEV, one with an advisory and no KEV entry, Log4Shell, and one the data does not hold. I made it by hand, because CI has no stores. The real run cannot reach the case of an NVD record with no advisory, nor an advisory with no readable ranges. Both are covered by the tests over fake stores only.
 
+**`playbook`** searches four public incident response playbook sets that are kept in the repository as text: the CERT Societe Generale IRM sheets, the CISA incident and vulnerability response playbooks, NIST SP 800-61 Rev. 3 and the AWS incident response playbooks. It prints the best passages in the source's own words, with the source, the page or section, and the licence and credit that source asks for. It is plain keyword search with no model and no network. Nothing is written for you: if no passage matches, it says so. [ADR 0024](adr/0024-add-a-cited-playbook-search-and-never-answer-from-memory.md) has the decision and its end date of 28 February 2027, and [the spec](playbooks-spec.md) has the design. [`playbook-examples-2026-12-22.txt`](triage-example/playbook-examples-2026-12-22.txt) is real output for six questions, and it shows where the search is weak. `python scripts/make_playbooks.py --check` verifies the committed text against its hashes and runs in CI.
+
 ## What a run looks like
 The example is three old pins in [`docs/triage-example`](triage-example/): `requests` 2.25.0, `jinja2` 2.11.0 and `pyyaml` 5.3, for a project open to the internet. [`triage-run.json`](triage-run.json) holds the real output, made by `python scripts/make_triage_run.py` on the 19 December snapshot with the clocks pinned.
 
@@ -59,6 +62,8 @@ The example is three old pins in [`docs/triage-example`](triage-example/): `requ
 - `changes` sees the GitHub advisories and the NVD scores that sit under them, and nothing else. It does not say whether a project's pins are hit: run `run` on each snapshot for that. A CVE that left the KEV list is not reported. When either store has no KEV list, it says so and skips that section, because every CVE would look new. A score that moved because NVD analysed a CVE shows as a score change on the advisory that names it. The comparison is between two snapshot dates, so a date in it is the snapshot's and not the advisory's. An advisory that was only edited, with nothing else different, is counted and not listed, and not counted at all when `--requirements` limits the packages, because its raw file covers all of its packages.
 
 - `lookup` says nothing about whether a version is affected: use `run` for that. "No advisory" means none of the 18 corpus packages names the CVE, which does not mean the CVE does not exist or is not exploited. NVD is only fetched for CVEs that corpus advisories name, so "no NVD record here" never means NVD lacks it. A KEV "not listed" is against the catalogue as fetched, and the fetch date is printed. The ransomware field is CISA's own and `Unknown` there is not a statement that none was used. A rejected CVE is flagged as that. Scores are recomputed from the vectors, not copied.
+
+- `playbook` matches whole words and does not stem, so "leaked" does not find "leak" or "leakage". Ranking is BM25, which favours a long document that repeats a word, so a long AWS appendix can outrank the short IRM sheet that is the better answer. A plain question such as "what do I do when my files are encrypted" ranked unrelated AWS passages above the IRM ransomware page in my first real run, and I have not tuned for it. Two-letter words without a digit are ignored. A passage is shown with repeated running headers and footers dropped and its line breaks joined, and on a Windows console set to a legacy code page a bullet character can print as a question mark. The AWS sheets are cloud specific. The check proves the manifest and the text agree and does not prove the text came from the PDF.
 
 ## What I would not trust
 - **"Not affected" is narrow.** It means no GitHub-reviewed advisory in this snapshot covers this version. The report says so beside every one. It does not mean the version is safe.

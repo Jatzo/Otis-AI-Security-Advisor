@@ -1,0 +1,12 @@
+NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile
+Source: https://doi.org/10.6028/NIST.SP.800-61r3 (April 2025)
+
+The publication's own notice, word for word:
+
+"This publication may be used by nongovernmental organizations on a voluntary basis and is not subject to copyright in the United States. Attribution would, however, be appreciated by NIST."
+
+How to cite, from the publication: Nelson A, Rekhi S, Souppaya M, Scarfone K (2025) Incident Response Recommendations and Considerations for Cybersecurity Risk Management: A CSF 2.0 Community Profile. (National Institute of Standards and Technology, Gaithersburg, MD), NIST Special Publication (SP) NIST SP 800-61r3. https://doi.org/10.6028/NIST.SP.800-61r3
+
+The notice says "in the United States" and says nothing about other countries.
+
+Changes made here: text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. This project is not endorsed by NIST.

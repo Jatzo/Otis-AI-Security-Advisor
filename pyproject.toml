@@ -51,6 +51,10 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# The playbook text is third-party and hashed byte for byte. Ruff formats Python code blocks inside
+# markdown, which would change it. force-exclude makes the hooks honour this for the files they pass.
+extend-exclude = ["data/playbooks/text"]
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

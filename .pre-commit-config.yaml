@@ -5,7 +5,9 @@ repos:
     rev: v0.17.0
     hooks:
       - id: ruff-check
+        exclude: ^data/playbooks/text/
       - id: ruff-format
+        exclude: ^data/playbooks/text/
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -15,5 +17,9 @@ repos:
         # The live search ships the corpus text of each snapshot (about 2 MB each), built by
         # scripts/build_search_index.py. The cap stays at 1 MB for every other file.
         exclude: ^docs/demo/corpus(-\d{4}-\d{2}-\d{2})?\.json$
+      # The playbook text is hashed byte for byte in data/playbooks/manifest.json, so a hook that
+      # rewrites it breaks the hashes. It is third-party text, trailing spaces and all.
       - id: end-of-file-fixer
+        exclude: ^data/playbooks/text/
       - id: trailing-whitespace
+        exclude: ^data/playbooks/text/

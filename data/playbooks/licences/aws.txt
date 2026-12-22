@@ -1,0 +1,16 @@
+AWS incident response playbooks (aws-samples/aws-incident-response-playbooks)
+Source: https://github.com/aws-samples/aws-incident-response-playbooks (commit 6e2341d988cf696cf203b34cc1711e06ed127b51)
+
+The repository states its licence in two places and carries a third file that disagrees.
+
+README.md, "License Summary", word for word:
+"The documentation is made available under the Creative Commons Attribution-ShareAlike 4.0 International License. See the LICENSE file."
+"The sample code within this documentation is made available under the MIT-0 license. See the LICENSE-SAMPLECODE file."
+
+CONTRIBUTING.md says the same: "Documentation: Creative Commons Attribution-ShareAlike 4.0 International License" and "Sample code: MIT-0 License".
+
+The repository's LICENSE file is the MIT-0 text, and the LICENSE-SAMPLECODE file the README names is not in the repository. Upstream issue 23 asks the maintainers to settle this.
+
+I read the documentation under the stricter licence, Creative Commons Attribution-ShareAlike 4.0 International: https://creativecommons.org/licenses/by-sa/4.0/ . It needs credit, a link to the licence, a note of changes, and the same licence on anything adapted from the text. The README says these guides are not official AWS documentation.
+
+Changes made here: files chosen from the repository (the main, GuardDuty and AgentCore playbooks), line breaks are joined and excerpts are shortened. The text under data/playbooks/text/aws is under CC BY-SA 4.0 and not under this repository's MIT licence.

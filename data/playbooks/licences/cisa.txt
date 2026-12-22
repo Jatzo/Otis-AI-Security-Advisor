@@ -1,0 +1,11 @@
+CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks
+Source: https://www.cisa.gov/resources-tools/resources/federal-government-cybersecurity-incident-and-vulnerability-response-playbooks
+Publication: November 2021. The file was fetched from cisa.gov on 22 December 2026.
+
+The document's own disclaimer, word for word:
+
+"DISCLAIMER: This document is marked TLP:WHITE. Disclosure is not limited. Sources may use TLP:WHITE when information carries minimal or no foreseeable risk of misuse, in accordance with applicable rules and procedures for public release. Subject to standard copyright rules, TLP:WHITE information may be distributed without restriction. For more information on the Traffic Light Protocol, see http://www.cisa.gov/tlp/."
+
+The document states no licence. My reading is that it is a work of the US federal government and so not under US copyright, and that is my reading and not something the document says. The text is a copy for search, kept with this disclaimer.
+
+Changes made here: text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. This project does not use the CISA logo or the DHS Seal, and CISA does not endorse it. The document names the MITRE ATT&CK mark, which belongs to The MITRE Corporation.

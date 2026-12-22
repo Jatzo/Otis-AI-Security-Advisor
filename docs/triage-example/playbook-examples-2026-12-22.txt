@@ -1,0 +1,88 @@
+===== python -m advisor.triage playbook --limit 3 -- "ransomware"
+Playbook search for: 'ransomware'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: ransomware
+
+1. AWS incident response playbooks (aws-samples, not official AWS documentation)  IRP-Ransomware.md  section: Appendix E — Ransomware Attack Patterns in AWS
+   The patterns below represent common cloud-native ransomware attack chains observed in AWS environments. For a comprehensive catalog of individual techniques (including those not specific to ransomware), see the [Threat Technique Catalog for AWS](https://aws-samples.github.io/threat-technique-catalog-for-aws/).
+
+2. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-17-Ransomware.pdf  PDF page 5
+   IDENTIFICATION OBJECTIVE: DETECT THE INCIDENT, DETERMINE ITS SCOPE, AND INVOLVE THE APPROPRIATE PARTIES. GENERAL SIGNS OF RANSOMWARE PRESENCE Several leads might hint that the system could be compromised by ransomware:  Monitoring of ransomware IOCs by a SOC.  Supervision of EDR alerts.  Odd professional emails (often masquerading as invoices) containing attachments are being received.  A ransom message explaining that the documents have been encrypted and asking for money is displayed on user’s desktop.  People are complaining about their files not being available or corrupted on their...
+
+3. AWS incident response playbooks (aws-samples, not official AWS documentation)  IRP-Ransomware.md  section: Appendix B — Regulatory & Compliance Considerations, part 2
+   | **SEC Cybersecurity Rules (2023)** | Material cybersecurity incident | 4 business days (Form 8-K) | Materiality determination required — ransomware with significant operational impact likely qualifies | | **NIS2 Directive (EU)** | Significant incident affecting essential/important entity | 24 hours early warning; 72 hours incident notification | Ransomware causing service disruption meets "significant incident" threshold | | **PIPEDA (Canada)** | Real risk of significant harm from breach | "As soon as feasible" to Privacy Commissioner and affected individuals | Encryption/destruction of...
+
+Credits
+  AWS incident response playbooks (aws-samples, not official AWS documentation): Amazon.com, Inc. or its affiliates. These guides are not official AWS documentation. Licence: Creative Commons Attribution-ShareAlike 4.0 International (as the README and CONTRIBUTING state for the documentation) (https://creativecommons.org/licenses/by-sa/4.0/). Line breaks are joined and excerpts are shortened. Source: https://github.com/aws-samples/aws-incident-response-playbooks (commit 6e2341d988cf696cf203b34cc1711e06ed127b51).
+  CERT Societe Generale, Incident Response Methodologies (IRM-2022): IRM author CERT Societe Generale, with the collaboration of CERT aDvens. Licence: Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/). Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. Source: https://github.com/certsocietegenerale/IRM (commit 21a9f05d75dc0a65227224fd8b21a2e15718a442).
+exit 0
+===== python -m advisor.triage playbook --limit 3 -- "phishing email what to do"
+Playbook search for: 'phishing email what to do'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: phishing, email
+
+1. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-16-Phishing.pdf  PDF page 7
+   CONTAINMENT OBJECTIVE: MITIGATE THE ATTACK’S EFFECTS ON THE TARGETED ENVIRONMENT. ▪ Block network IOCs discovered via the attachment / URL analysis on DNS, firewalls, or proxies. ▪ Block the phishing campaign based on senders, subjects, or other email artifacts via email gateway. ▪ Try to delete phishing emails from inbox. ▪ Apply DNS Sinkhole on the suspicious URL (optional depending on DNS architecture). ▪ Communicate with your collaborators. ▪ Deploy the alert/warning page with information about the current phishing attack.
+
+2. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-16-Phishing.pdf  PDF page 5
+   (words not in this excerpt: email) PREPARATION OBJECTIVE: ESTABLISH CONTACTS, DEFINE PROCEDURES, GATHER INFORMATION TO SAVE TIME DURING AN INCIDENT. Raise customer awareness Don’t wait for phishing incidents to communicate with your customers. Raise awareness about phishing fraud, explain what phishing is and make sure your customers know you won’t ever ask them for credentials/banking information by e-mail or on the phone. Raise business line awareness People in business lines must be aware of phishing problems and consider security as a priority. Therefore, they should apply good practices such as avoid sending links (URL)...
+
+3. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-22-Business_Email_Compromise.pdf  PDF page 6
+   (words not in this excerpt: phishing) CONTAINMENT OBJECTIVE: MINIMIZE THE DAMAGE CAUSED BY THE INCIDENT, PREVENT FURTHER UNAUTHORIZED ACTIVITIES, AND SECURE COMPROMISED SYSTEMS AND ACCOUNTS TO HALT THE ATTACKER’S PROGRESS. Isolate Compromised Accounts • Temporarily suspend or disable email accounts identified as compromised to prevent further unauthorized access and malicious activities. • Enforce immediate password changes for compromised accounts and any other accounts that may share similar credentials. Check the administrator account’s integrity. • Ensure MFA is enabled on all critical accounts to add an extra layer of...
+
+Credits
+  CERT Societe Generale, Incident Response Methodologies (IRM-2022): IRM author CERT Societe Generale, with the collaboration of CERT aDvens. Licence: Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/). Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. Source: https://github.com/certsocietegenerale/IRM (commit 21a9f05d75dc0a65227224fd8b21a2e15718a442).
+exit 0
+===== python -m advisor.triage playbook --limit 3 -- "leaked credentials"
+Playbook search for: 'leaked credentials'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: leaked, credentials
+
+1. AWS incident response playbooks (aws-samples, not official AWS documentation)  IRP-AgentCoreIdentityCompromise.md  section: 5.1 Timeline Reconstruction
+   Document the full incident timeline. Complete this within 24–48 hours while memory is fresh. | Timestamp (UTC) | Event | Source / Evidence | Actor | |---|---|---|---| | YYYY-MM-DD HH:MM | Credential leaked / earliest anomalous authentication | CloudTrail / GuardDuty `eventFirstSeen` | Threat actor | | YYYY-MM-DD HH:MM | Token-vending or credential-minting anomaly detected | CloudWatch alarm / GuardDuty | AWS / monitoring | | YYYY-MM-DD HH:MM | IR team notified | On-call alert | IR Lead | | YYYY-MM-DD HH:MM | Credentials revoked / containment completed | IR ticket | IR Lead | | YYYY-MM-DD...
+
+Credits
+  AWS incident response playbooks (aws-samples, not official AWS documentation): Amazon.com, Inc. or its affiliates. These guides are not official AWS documentation. Licence: Creative Commons Attribution-ShareAlike 4.0 International (as the README and CONTRIBUTING state for the documentation) (https://creativecommons.org/licenses/by-sa/4.0/). Line breaks are joined and excerpts are shortened. Source: https://github.com/aws-samples/aws-incident-response-playbooks (commit 6e2341d988cf696cf203b34cc1711e06ed127b51).
+exit 0
+===== python -m advisor.triage playbook --limit 3 -- "ddos"
+Playbook search for: 'ddos'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: ddos
+
+1. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-4-DDOS.pdf  PDF page 5
+   IDENTIFICATION Communication ▪ Prepare an internal and an external communication template about DDoS incidents. ▪ Identify channel where this communication will be posted. ▪ The “preparation” phase is to be considered as the most important element of a successful DDoS incident response. Analyze the attack ▪ Keep in mind the DDoS attack could be a smokescreen hiding a more sophisticated and targeted attack. ▪ Check your anti-DDoS service analysis and your scrubbing centre reports: o Understand the logical flow of the DDoS attack and identify the infrastructure components affected by it. o...
+
+2. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-4-DDOS.pdf  PDF page 8
+   REMEDIATION OBJECTIVE: TAKE ACTIONS TO STOP THE DENIAL-OFSERVICE CONDITION. ▪ Contact your ISP and/or anti-DDoS provider and make sure that they enforce remediation measures. For information, here are some of the possible measures: o Filtering (if possible at level Tier1 or 2) o Traffic-scrubbing/Sinkhole/Clean-pipe o IP public balancing/splitting/switching o Blackhole Routing Technical remediation actions can mostly be enforced by your ISP and/or anti-DDoS provider. IF THE ATTACK HAD A MAJOR IMPACT, YOU MAY HAVE TO MAKE AN INCIDENT REPORTING TO REGULATORS. IF THE DDOS SPONSORS HAVE BEEN...
+
+3. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-4-DDOS.pdf  PDF page 4
+   PREPARATION OBJECTIVE: ESTABLISH CONTACTS, DEFINE PROCEDURES, GATHER INFORMATION TO SAVE TIME DURING AN INCIDENT. Internet Service Provider support ▪ Contact your ISP to understand the DDoS mitigation services it offers (free and paid) and what process you should follow. ▪ If possible, subscribe to a redundant Internet connection and to an Anti-DDoS services provider. ▪ Establish contacts with your ISP and law enforcement entities. Make sure that you have the possibility to use an out-of-band communication channel (e.g.: phone). ▪ Make sure your ISP and DDoS mitigation service have a 24/7...
+
+Credits
+  CERT Societe Generale, Incident Response Methodologies (IRM-2022): IRM author CERT Societe Generale, with the collaboration of CERT aDvens. Licence: Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/). Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. Source: https://github.com/certsocietegenerale/IRM (commit 21a9f05d75dc0a65227224fd8b21a2e15718a442).
+exit 0
+===== python -m advisor.triage playbook --limit 3 -- "what do I do when my files are encrypted"
+Playbook search for: 'what do I do when my files are encrypted'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: files, encrypted
+
+1. AWS incident response playbooks (aws-samples, not official AWS documentation)  IRP-GD-PrivilegeEscalation-Kubernetes_PrivilegedContainer.md  section: **Part 2**: Contain the Incident, part 11
+   (words not in this excerpt: encrypted) - ```docker container logs CONTAINER``` for daemon level held logs. - ```docker container port CONTAINER``` for list of open ports. - ```docker container diff CONTAINER``` to capture changes to files and directories to container's filesystem since its initial launch. - Pause the container for forensic capture. - Snapshot the instance's EBS volumes. Steps to do this below. - Open the Amazon EC2 console at (https://console.aws.amazon.com/ec2/) - In the navigation pane, choose Snapshots, Create snapshot. - For Resource type, choose Volume. - For Volume ID, select the volume from which to create...
+
+2. AWS incident response playbooks (aws-samples, not official AWS documentation)  IRP-AgentCoreObservabilityTampering.md  section: 1.1 Required AWS Service Configurations, part 1
+   (words not in this excerpt: encrypted) ...accounts and regions before an incident occurs. - [ ] AWS CloudTrail enabled with a **multi-region** trail, **log-file validation** enabled, delivered to an S3 bucket in a **dedicated security account** with cross-account bucket policies that deny the workload account `s3:DeleteObject` on log files - [ ] CloudTrail data events enabled for `AWS::BedrockAgentCore::Gateway` on the trails that need `InvokeGateway` visibility (Gateway data events are opt-in) - [ ] Amazon GuardDuty enabled with findings exported to Security Hub; alerting on `Stealth:IAMUser/CloudTrailLoggingDisabled` - [ ]...
+
+3. CERT Societe Generale, Incident Response Methodologies (IRM-2022)  IRM-17-Ransomware.pdf  PDF page 5
+   ...might hint that the system could be compromised by ransomware:  Monitoring of ransomware IOCs by a SOC.  Supervision of EDR alerts.  Odd professional emails (often masquerading as invoices) containing attachments are being received.  A ransom message explaining that the documents have been encrypted and asking for money is displayed on user’s desktop.  People are complaining about their files not being available or corrupted on their computers or their network shares with unusual extensions (.abc, .xyz, .aaa, etc.).  Numerous files are being modified in a very short period of time...
+
+Credits
+  AWS incident response playbooks (aws-samples, not official AWS documentation): Amazon.com, Inc. or its affiliates. These guides are not official AWS documentation. Licence: Creative Commons Attribution-ShareAlike 4.0 International (as the README and CONTRIBUTING state for the documentation) (https://creativecommons.org/licenses/by-sa/4.0/). Line breaks are joined and excerpts are shortened. Source: https://github.com/aws-samples/aws-incident-response-playbooks (commit 6e2341d988cf696cf203b34cc1711e06ed127b51).
+  CERT Societe Generale, Incident Response Methodologies (IRM-2022): IRM author CERT Societe Generale, with the collaboration of CERT aDvens. Licence: Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/). Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened. Source: https://github.com/certsocietegenerale/IRM (commit 21a9f05d75dc0a65227224fd8b21a2e15718a442).
+exit 0
+===== python -m advisor.triage playbook --limit 3 -- "quantum"
+Playbook search for: 'quantum'
+Sources searched: CERT Societe Generale, Incident Response Methodologies (IRM-2022); CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks; NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations; AWS incident response playbooks (aws-samples, not official AWS documentation)
+Words used: quantum
+
+No passage matches. This matches whole words only, with no stemming, so a different wording may find one. A query of up to three words needs every word on one page or section, and a longer one needs three fifths of its words. No match does not mean no playbook exists.
+exit 0

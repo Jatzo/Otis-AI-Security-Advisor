@@ -1,0 +1,809 @@
+{
+ "fetched": "2026-12-22",
+ "schema_version": 1,
+ "sources": [
+  {
+   "change_notice": "Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened.",
+   "credit": "IRM author CERT Societe Generale, with the collaboration of CERT aDvens.",
+   "extraction": "pdftotext, reading order",
+   "files": [
+    {
+     "bytes": 219703,
+     "kind": "pdf",
+     "name": "IRM-1-WormInfection.pdf",
+     "pages": 9,
+     "sha256": "6811f8c1705bbe27d0bbca8c81308f1461b21ea608fa09b8ac9901024d21ce65",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-1-WormInfection.txt",
+     "text_sha256": "025ff0b489579a8c7878c59599c47275c643fcc4ec0c3bae13ddb279e9830cff",
+     "title": "IRM #1 WORMINFECTION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 230416,
+     "kind": "pdf",
+     "name": "IRM-2-WindowsIntrusion.pdf",
+     "pages": 10,
+     "sha256": "8e065824bf605734b52c1cefa6bf3c152ccdb000a161fa1020197170498bf3bb",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-2-WindowsIntrusion.txt",
+     "text_sha256": "52204e655165f58834910b8377236ac9c7634ad52c6c8a1506a8388e0bd49fe8",
+     "title": "IRM #2 WINDOWSINTRUSION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 259502,
+     "kind": "pdf",
+     "name": "IRM-3-UnixLinuxIntrusionDetection.pdf",
+     "pages": 12,
+     "sha256": "964f049b5126f8af1d1cba2c4eb8217081687d24e63c03a08ec242d29f247b57",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-3-UnixLinuxIntrusionDetection.txt",
+     "text_sha256": "7d6482c7168c7ed9c6c2b6de0e3d2999349f93b72bccf53aa2626b1765946fe7",
+     "title": "IRM #3 UNIXLINUXINTRUSIONDETECTION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 236335,
+     "kind": "pdf",
+     "name": "IRM-4-DDOS.pdf",
+     "pages": 10,
+     "sha256": "522daefd030a69069b25e37febaf922a21904e82b8139786f48f20058ed5fba8",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-4-DDOS.txt",
+     "text_sha256": "fdd50d4310b620a8d77f150007207b14ba875f3d66adbd3ba9de2a8c38071323",
+     "title": "IRM #4 DDOS",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 264634,
+     "kind": "pdf",
+     "name": "IRM-5-MaliciousNetworkBehaviour.pdf",
+     "pages": 9,
+     "sha256": "cf4a3e7c638c4cbf0f75957c2c256005ff7adc806de317a4a117b089e34dcbe6",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-5-MaliciousNetworkBehaviour.txt",
+     "text_sha256": "9db506e472f9fb1ccb8d34d61e0c7fdc6645d9682d962cfd2754ccd5abc2218d",
+     "title": "IRM #5 MALICIOUSNETWORKBEHAVIOUR",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 245439,
+     "kind": "pdf",
+     "name": "IRM-6-Website-Defacement.pdf",
+     "pages": 9,
+     "sha256": "ce77b9057e3545f64a48f80c1cbedbab3d5b9b8a3cf7fd58dca71bf75c1963dd",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-6-Website-Defacement.txt",
+     "text_sha256": "1f8e0166293744a0b2fa77df771c3cae2248bc637d82bc21516649df8c0e4471",
+     "title": "IRM #6 WEBSITE DEFACEMENT",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 285184,
+     "kind": "pdf",
+     "name": "IRM-7-WindowsMalwareDetection.pdf",
+     "pages": 11,
+     "sha256": "ec8afd3d6cd6230ab09d9e0705a97cf6cf031b377620ab1d97cc2956bf9fc44f",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-7-WindowsMalwareDetection.txt",
+     "text_sha256": "6865d9d4a199b60f2bb4fcb8c0786559fcc573c551f17cc9a9653ac9e38b1a0a",
+     "title": "IRM #7 WINDOWSMALWAREDETECTION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 219689,
+     "kind": "pdf",
+     "name": "IRM-8-Blackmail.pdf",
+     "pages": 9,
+     "sha256": "d069c339f09f3558a37e8e8993b8c87c0f51d7346334fa24f92c4a60aa9a531a",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-8-Blackmail.txt",
+     "text_sha256": "71a52dc453a111b0d433c7372a02993580acb9dca0655438c665cc88b7fa72d8",
+     "title": "IRM #8 BLACKMAIL",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 193713,
+     "kind": "pdf",
+     "name": "IRM-9-SmartphoneMalware.pdf",
+     "pages": 9,
+     "sha256": "43cd56313761501b04f791a3e55284bca37daf085354bbd148019b8d455cc529",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-9-SmartphoneMalware.txt",
+     "text_sha256": "933ed27ff8002cec85860b0a7a83e6cebf11097435e3dfcce8d6ad00b4550f8a",
+     "title": "IRM #9 SMARTPHONEMALWARE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 231545,
+     "kind": "pdf",
+     "name": "IRM-10-SocialEngineering.pdf",
+     "pages": 10,
+     "sha256": "e1faa3c50da660cbd21d6b1f0fddcf12febf54b2d1eddd11f8f523f0423b53f6",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-10-SocialEngineering.txt",
+     "text_sha256": "eae9ebe0974c9a09cd0d57fd2c0bc566a7c6c1c31df5406fbbca83a49080091c",
+     "title": "IRM #10 SOCIALENGINEERING",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 235582,
+     "kind": "pdf",
+     "name": "IRM-11-InformationLeakage.pdf",
+     "pages": 11,
+     "sha256": "f9919c2577589b2dcff7f35f98490137f5bc66ff3f4996dc9ac3af481139cfe9",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-11-InformationLeakage.txt",
+     "text_sha256": "6f58e9b81e722a594bd9d8e8475127751100fef7692a2d0ea5b8c1e8429a078e",
+     "title": "IRM #11 INFORMATIONLEAKAGE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 271696,
+     "kind": "pdf",
+     "name": "IRM-12-InsiderAbuse.pdf",
+     "pages": 10,
+     "sha256": "5ac659ae21cea70dd6bc57984faf6768cf4fd15e823d1937627e7fef64de9511",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-12-InsiderAbuse.txt",
+     "text_sha256": "069551b4de3b70555f9f49c9cd55dd4328d5ad955fb1d382481feab8574db083",
+     "title": "IRM #12 INSIDERABUSE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 237862,
+     "kind": "pdf",
+     "name": "IRM-13-Customer_Phishing.pdf",
+     "pages": 10,
+     "sha256": "df1b4357aaa7a4680f65de750736e521baf7cfa1afac9c5e0cd1d948c26da84d",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-13-Customer_Phishing.txt",
+     "text_sha256": "b966f44ab8473524d3336c107c2d102a19643f503cfbd2f446d6552e5b6e67b4",
+     "title": "IRM #13 CUSTOMER PHISHING",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 282331,
+     "kind": "pdf",
+     "name": "IRM-14-Scam.pdf",
+     "pages": 9,
+     "sha256": "0fb6cea423dead4902acbc78048b1869c21e8c3501a0f46e06671720f10fe8bb",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-14-Scam.txt",
+     "text_sha256": "613b2db7f8e16c36c90deae1e8b70d9d3ecf604468fd63056e13ebe9f82e8392",
+     "title": "IRM #14 SCAM",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 233330,
+     "kind": "pdf",
+     "name": "IRM-15-Trademark infringement.pdf",
+     "pages": 9,
+     "sha256": "a1d94fd2f5d0913fb66293c3575f3786fef20f14c597814535196f930c2ce88f",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-15-Trademark infringement.txt",
+     "text_sha256": "189c0796a5ee999a474cebc5332c027dee91b7faf1987aaf3c40a203141a076e",
+     "title": "IRM #15 TRADEMARK INFRINGEMENT",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 218878,
+     "kind": "pdf",
+     "name": "IRM-16-Phishing.pdf",
+     "pages": 10,
+     "sha256": "ae191080f5344b573038b3ad16ee2e26f8235e0c0f84938ee286aceb52ae785e",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-16-Phishing.txt",
+     "text_sha256": "0409ea8ead70a31e7684cf6b624ccb3df14f1ff6e10fa53ff2185f9f577a378d",
+     "title": "IRM #16 PHISHING",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 247303,
+     "kind": "pdf",
+     "name": "IRM-17-Ransomware.pdf",
+     "pages": 9,
+     "sha256": "f5d7daa188f123a2271182aa5a4bfbbe00825427354a9a0cbc7076d7253f48ba",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-17-Ransomware.txt",
+     "text_sha256": "8cff47354d97acf4539b882f80b6ada3641727ab99616cf2ac9f3ad9035aea75",
+     "title": "IRM #17 RANSOMWARE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 274284,
+     "kind": "pdf",
+     "name": "IRM-18-Large_scale_compromise.pdf",
+     "pages": 12,
+     "sha256": "df2ab235e7185510920e443f25b66063281249bf5aba60f32eb12c6a1df5d86e",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-18-Large_scale_compromise.txt",
+     "text_sha256": "06b446142dad98f32b8706a9f978bda88a5fd1d42acc6c53def75ceb13c43d27",
+     "title": "IRM #18 LARGE SCALE COMPROMISE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 240861,
+     "kind": "pdf",
+     "name": "IRM-19-3rd-party_compromise.pdf",
+     "pages": 9,
+     "sha256": "76f980447b4cddcf10afb4c3ad18802ea3b5e16ad98de1ec754a5b2b1b032fbe",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-19-3rd-party_compromise.txt",
+     "text_sha256": "afc77ad464a099115a9b92904abdd5e19965357ef5a47938cc120d01869cbbba",
+     "title": "IRM #19 3RD PARTY COMPROMISE",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 220960,
+     "kind": "pdf",
+     "name": "IRM-20-Red_Team_Detection.pdf",
+     "pages": 9,
+     "sha256": "e076c49a6e1d2a47d0adce01a4aefd2c1050430ac3de943003423646838461a7",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-20-Red_Team_Detection.txt",
+     "text_sha256": "23df0d612a4a0d86cf132b444b7e440c7324123eca144f66f6d9c1d1489e129b",
+     "title": "IRM #20 RED TEAM DETECTION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 221732,
+     "kind": "pdf",
+     "name": "IRM-21-Critical_Vulnerability_Prioritization.pdf",
+     "pages": 9,
+     "sha256": "c6f260707d4a2a8d9f76eba03d7afecc33bf337e95e8a316ed2bd6c253db9a1c",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-21-Critical_Vulnerability_Prioritization.txt",
+     "text_sha256": "508f2214807bff6dde25236d9fe66c8c557a7e9259de1ec17bbdb45eb43a2f5c",
+     "title": "IRM #21 CRITICAL VULNERABILITY PRIORITIZATION",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 225227,
+     "kind": "pdf",
+     "name": "IRM-22-Business_Email_Compromise.pdf",
+     "pages": 12,
+     "sha256": "f8627c8cc12feaea2808b23fa8f0820e9e41d09fab977b1ad41a0ee0022e2780",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3
+       ],
+       "reason": "cover, abstract and the incident handling steps, the same on every sheet"
+      }
+     ],
+     "text": "irm/IRM-22-Business_Email_Compromise.txt",
+     "text_sha256": "62602572dfd0c31281d99aa9d9f33b82b08a4700f9d67700919e18afc390cc72",
+     "title": "IRM #22 BUSINESS EMAIL COMPROMISE",
+     "unmarked_pages": []
+    }
+   ],
+   "id": "irm",
+   "licence": "Creative Commons Attribution 3.0 Unported",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+   "marking": "TLP:CLEAR",
+   "name": "CERT Societe Generale, Incident Response Methodologies (IRM-2022)",
+   "tool": "pdftotext version 4.06 [www.xpdfreader.com]",
+   "url": "https://github.com/certsocietegenerale/IRM",
+   "version": "commit 21a9f05d75dc0a65227224fd8b21a2e15718a442"
+  },
+  {
+   "change_notice": "Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened.",
+   "credit": "Cybersecurity and Infrastructure Security Agency. This project is not endorsed by CISA.",
+   "extraction": "pdftotext, reading order",
+   "files": [
+    {
+     "bytes": 1159168,
+     "kind": "pdf",
+     "name": "Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf",
+     "pages": 45,
+     "sha256": "9e3222e09acf8008ca3130a51d914b8dccf25978e9b4d119a25d882ceba5085f",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2
+       ],
+       "reason": "cover and contents"
+      }
+     ],
+     "text": "cisa/Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.txt",
+     "text_sha256": "e9e59e71f4dd0d290d07c2b510fb24cd1a7b48b7a130c6d4180a6aa97c0f9013",
+     "title": "CISA Incident and Vulnerability Response Playbooks",
+     "unmarked_pages": [
+      {
+       "pages": [
+        25
+       ],
+       "reason": "the page's extracted text carries no marking in any extraction mode; the document's disclaimer marks the whole document TLP:WHITE"
+      }
+     ]
+    }
+   ],
+   "id": "cisa",
+   "licence": "Marked TLP:WHITE: 'Subject to standard copyright rules, TLP:WHITE information may be distributed without restriction.'",
+   "licence_url": "https://www.cisa.gov/tlp",
+   "marking": "TLP:WHITE",
+   "name": "CISA, Federal Government Cybersecurity Incident and Vulnerability Response Playbooks",
+   "tool": "pdftotext version 4.06 [www.xpdfreader.com]",
+   "url": "https://www.cisa.gov/resources-tools/resources/federal-government-cybersecurity-incident-and-vulnerability-response-playbooks",
+   "version": "publication November 2021, file as served by cisa.gov on 22 December 2026"
+  },
+  {
+   "change_notice": "Text extracted from the PDF with layout and images removed. Repeated running headers and footers are dropped from what is shown, line breaks are joined, and excerpts are shortened.",
+   "credit": "Nelson A, Rekhi S, Souppaya M, Scarfone K (2025), National Institute of Standards and Technology. Attribution is appreciated by NIST. This project is not endorsed by NIST.",
+   "extraction": "pdftotext, reading order",
+   "files": [
+    {
+     "bytes": 1040566,
+     "kind": "pdf",
+     "name": "NIST.SP.800-61r3.pdf",
+     "pages": 48,
+     "sha256": "e5593d6bb85daecec7e8d9549400c7b3473bcc3f06e469c82218073afa7fba2d",
+     "skip_pages": [
+      {
+       "pages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+       ],
+       "reason": "cover, notices, abstract and contents"
+      }
+     ],
+     "text": "nist/NIST.SP.800-61r3.txt",
+     "text_sha256": "782d6caa08c72a78bf3671d32b549d787ca7d5e3e7aad951a854dd88d00e57ee",
+     "title": "NIST SP 800-61 Rev. 3",
+     "unmarked_pages": []
+    }
+   ],
+   "id": "nist",
+   "licence": "Not subject to copyright in the United States (the publication's own notice)",
+   "licence_url": "https://csrc.nist.gov/publications/detail/sp/800-61/rev-3/final",
+   "marking": null,
+   "name": "NIST SP 800-61 Rev. 3, Incident Response Recommendations and Considerations",
+   "tool": "pdftotext version 4.06 [www.xpdfreader.com]",
+   "url": "https://doi.org/10.6028/NIST.SP.800-61r3",
+   "version": "April 2025"
+  },
+  {
+   "change_notice": "Line breaks are joined and excerpts are shortened.",
+   "credit": "Amazon.com, Inc. or its affiliates. These guides are not official AWS documentation.",
+   "extraction": "markdown as published",
+   "files": [
+    {
+     "bytes": 45601,
+     "kind": "md",
+     "name": "IRP-CredCompromise.md",
+     "pages": 0,
+     "sha256": "02bccbbf80b69a4780de83722294cb910c974169032462656dd17e86f4d0a5c1",
+     "skip_pages": [],
+     "text": "aws/IRP-CredCompromise.md",
+     "text_sha256": "00fb74791100d2fa106c8d7fedcd16d1a7daedf1e25f8105aad86cf983929aab",
+     "title": "IRP CredCompromise",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 43754,
+     "kind": "md",
+     "name": "IRP-DataAccess.md",
+     "pages": 0,
+     "sha256": "daec46a8bd2794c042e83fe037ea98e2fda1bf6270de73b44287beea9ad0c831",
+     "skip_pages": [],
+     "text": "aws/IRP-DataAccess.md",
+     "text_sha256": "732b96ca4ff894b85279acf990361323e7c9e0a277d6e424a63712b555ad59ad",
+     "title": "IRP DataAccess",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 52849,
+     "kind": "md",
+     "name": "IRP-DoS.md",
+     "pages": 0,
+     "sha256": "1b997774772c46dbc6029d2f05855095f8102ecbaf54e0ae85b6c741633fb79a",
+     "skip_pages": [],
+     "text": "aws/IRP-DoS.md",
+     "text_sha256": "b2d65279b0dbf162b94c9f93ac0e75c92b985d6230917df2381197bb84f74b24",
+     "title": "IRP DoS",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 65698,
+     "kind": "md",
+     "name": "IRP-FederatedAccessAbuse.md",
+     "pages": 0,
+     "sha256": "2c1cd136f4ab1506790ae0874514565e38a01244881d1a3dc1301dfc65931cdb",
+     "skip_pages": [],
+     "text": "aws/IRP-FederatedAccessAbuse.md",
+     "text_sha256": "f440cedfd4c7b241e59c1f3fe7031c385e3995a18af95ba2f60736fc1ba553fc",
+     "title": "IRP FederatedAccessAbuse",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 54998,
+     "kind": "md",
+     "name": "IRP-IdentityCenterCompromise.md",
+     "pages": 0,
+     "sha256": "150e89ce30d31a852758bb8ed8f8ce28e613b514ee7ab18f5a0b2666aba08001",
+     "skip_pages": [],
+     "text": "aws/IRP-IdentityCenterCompromise.md",
+     "text_sha256": "363bc82350a2d06eb04820d3b7332026fa4d0cdfe48abd2317dbc657a5882240",
+     "title": "IRP IdentityCenterCompromise",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 51168,
+     "kind": "md",
+     "name": "IRP-InsiderThreat.md",
+     "pages": 0,
+     "sha256": "6cdcc44581692345f8f2e27f3eda4222888fcb28ac68ed8d28cbfb001a43ef9e",
+     "skip_pages": [],
+     "text": "aws/IRP-InsiderThreat.md",
+     "text_sha256": "d61212759ae3f40db249672f0f95ccbd6190979a83f6d81a4fb859b9058fbf62",
+     "title": "IRP InsiderThreat",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 71243,
+     "kind": "md",
+     "name": "IRP-PersonalDataBreach.md",
+     "pages": 0,
+     "sha256": "c120b8fc8965e2c499942990939d7b807bfb9d0d0de677b0ce32d0596bc9c89d",
+     "skip_pages": [],
+     "text": "aws/IRP-PersonalDataBreach.md",
+     "text_sha256": "d19399660786b1a942d8f3f754a32b2b8cb67a023734a8329cb727c903a23e9a",
+     "title": "IRP PersonalDataBreach",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 67927,
+     "kind": "md",
+     "name": "IRP-Ransomware.md",
+     "pages": 0,
+     "sha256": "41e1ee9d881e3da360dc5a96b7aa5c94230bc4a92e68bca503aa41485e01d80d",
+     "skip_pages": [],
+     "text": "aws/IRP-Ransomware.md",
+     "text_sha256": "790374aab82f4cc8964f7642f6b86dcb46bd97c98fc73904b0c86384a7925ba1",
+     "title": "IRP Ransomware",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 45518,
+     "kind": "md",
+     "name": "IRP-STSTokenAbuse.md",
+     "pages": 0,
+     "sha256": "bd8c3213defe03e14b70963b547c6fecd068c05f8719fa0c3f5acce3c194c831",
+     "skip_pages": [],
+     "text": "aws/IRP-STSTokenAbuse.md",
+     "text_sha256": "e4b150e55add6921ceb74a5ed65d2c37b6cc224a4cfdab46729662d0744130d9",
+     "title": "IRP STSTokenAbuse",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 30095,
+     "kind": "md",
+     "name": "IRP-SatelliteOperations.md",
+     "pages": 0,
+     "sha256": "22a4813d6c68238d25c960a880c11840ae619795f06115b7b072147cbb952c1a",
+     "skip_pages": [],
+     "text": "aws/IRP-SatelliteOperations.md",
+     "text_sha256": "9fc8c3ef3e17512851c7aaf39fb3d4fc22e6988e19d34c3074ecc0274580a0ba",
+     "title": "IRP SatelliteOperations",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 31140,
+     "kind": "md",
+     "name": "IRP-GD-PrivilegeEscalation-Kubernetes_PrivilegedContainer.md",
+     "pages": 0,
+     "sha256": "0829c3e6eba63dae12ff994864bf2a5f9d2bff067a8ced7167b5ceea34ede659",
+     "skip_pages": [],
+     "text": "aws/IRP-GD-PrivilegeEscalation-Kubernetes_PrivilegedContainer.md",
+     "text_sha256": "0cf01ccb5b7e68d3a75f6394a335fed0928785d83824991fb804cd2ffe615ac9",
+     "title": "IRP GD PrivilegeEscalation Kubernetes_PrivilegedContainer",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 20445,
+     "kind": "md",
+     "name": "IRP-GD-SuccessfulAnonymousAccess-Kubernetes.md",
+     "pages": 0,
+     "sha256": "8e7faa34e437f120065d8b7499b1b4310a744037ce3d3cd33be76acc91d088a1",
+     "skip_pages": [],
+     "text": "aws/IRP-GD-SuccessfulAnonymousAccess-Kubernetes.md",
+     "text_sha256": "0ae0c5622df9c3311b550e8d441f3a8b0ab1e58e92406845748a8d54abfbe27f",
+     "title": "IRP GD SuccessfulAnonymousAccess Kubernetes",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 19330,
+     "kind": "md",
+     "name": "IAMAnomolousBehavior-Impact.md",
+     "pages": 0,
+     "sha256": "7c531cb64a8c0c74dd19981c30a1eb0626b2ca540400f24eb1ec20d7a92369aa",
+     "skip_pages": [],
+     "text": "aws/IAMAnomolousBehavior-Impact.md",
+     "text_sha256": "7860f2807ee57053d7f1546011c7af086b96e899841bcd802e2d115a0b79da27",
+     "title": "IAMAnomolousBehavior Impact",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 20106,
+     "kind": "md",
+     "name": "EC2MalwareFindings.md",
+     "pages": 0,
+     "sha256": "85fa881341cf6074e85b292ed98f347e5123ffb529310169dca22f5ed9f85424",
+     "skip_pages": [],
+     "text": "aws/EC2MalwareFindings.md",
+     "text_sha256": "630315c61c55735caa19aa981c26c8a8dfe106176e1bf0e5b1ecdd79831affe5",
+     "title": "EC2MalwareFindings",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 51211,
+     "kind": "md",
+     "name": "IRP-AgentCoreAgentIntegrity.md",
+     "pages": 0,
+     "sha256": "c9aef87315492f0c467b17443e3382af7a58aef7e94a87e083783ba89a54b584",
+     "skip_pages": [],
+     "text": "aws/IRP-AgentCoreAgentIntegrity.md",
+     "text_sha256": "530775c78f6fe485ab8c933950a11ff1824606750854f191c25fa66023e1e116",
+     "title": "IRP AgentCoreAgentIntegrity",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 56621,
+     "kind": "md",
+     "name": "IRP-AgentCoreAuthorizationBypass.md",
+     "pages": 0,
+     "sha256": "20988dad88b32a323fb91a5b525fe9328d63c67126327bcf3c8fe08645b7db05",
+     "skip_pages": [],
+     "text": "aws/IRP-AgentCoreAuthorizationBypass.md",
+     "text_sha256": "02dc92bdae28eb7e37e43ce121b5c602bbb7c01d0863bf6d554e0dfc4eb87f24",
+     "title": "IRP AgentCoreAuthorizationBypass",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 53296,
+     "kind": "md",
+     "name": "IRP-AgentCoreIdentityCompromise.md",
+     "pages": 0,
+     "sha256": "dea8d7982be9fa9b4119d460ef573bafa719a9c85a32241b551112129a417069",
+     "skip_pages": [],
+     "text": "aws/IRP-AgentCoreIdentityCompromise.md",
+     "text_sha256": "dc4937211f452576b1fb9e8157db3960c284814248bb754beef2464f283c1baf",
+     "title": "IRP AgentCoreIdentityCompromise",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 52515,
+     "kind": "md",
+     "name": "IRP-AgentCoreObservabilityTampering.md",
+     "pages": 0,
+     "sha256": "fc0026820887c7ca726198f4108d1a75e5bb4fadee41ae122b7d8e26bce33480",
+     "skip_pages": [],
+     "text": "aws/IRP-AgentCoreObservabilityTampering.md",
+     "text_sha256": "a7c440a32897f9037794e1c44333085c6128f47fdf8a90117437b7db37c439de",
+     "title": "IRP AgentCoreObservabilityTampering",
+     "unmarked_pages": []
+    },
+    {
+     "bytes": 54634,
+     "kind": "md",
+     "name": "IRP-AgentCoreToolAbuse.md",
+     "pages": 0,
+     "sha256": "42b866bc4fdbb478b023f7637b28d03903e5d21b666100ed461cad4b38ad4b75",
+     "skip_pages": [],
+     "text": "aws/IRP-AgentCoreToolAbuse.md",
+     "text_sha256": "9f7d4a97c789b5e22c695976078e04758293fcffb9b551190b7443f2213bb768",
+     "title": "IRP AgentCoreToolAbuse",
+     "unmarked_pages": []
+    }
+   ],
+   "id": "aws",
+   "licence": "Creative Commons Attribution-ShareAlike 4.0 International (as the README and CONTRIBUTING state for the documentation)",
+   "licence_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "marking": null,
+   "name": "AWS incident response playbooks (aws-samples, not official AWS documentation)",
+   "tool": "none",
+   "url": "https://github.com/aws-samples/aws-incident-response-playbooks",
+   "version": "commit 6e2341d988cf696cf203b34cc1711e06ed127b51"
+  }
+ ]
+}
