@@ -16,9 +16,9 @@ dependencies = [
 # The models behind dense search and reranking. Tests use a fake embedder, so CI installs the
 # default groups only (dev) and never downloads torch. Install these with `uv sync --group ml`.
 ml = [
-    "sentence-transformers==6.1.0",
+    "sentence-transformers==6.2.0",
     "torch==2.14.1",
-    "transformers==5.20.1",
+    "transformers==5.25.0",
 ]
 dev = [
     "hypothesis==6.170.1",
