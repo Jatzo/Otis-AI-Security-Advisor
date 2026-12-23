@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "tag": "eval-freeze-playbooks-v1",
+  "head": "1bbdacc3b3450e11659b5dfb33baf44fad7cc64c",
+  "questions_blob": "533bd242fd033ec3e89a7fb1f6830e5b14c64ed8",
+  "code_blob": "57df2aa49d3d9da75bb519f20ce98f0febc55af2",
+  "scorer_blob": "84e913dd57d6ba63db58b1ea861b0a24b08ead04",
+  "manifest_sha256": "c029bc6f1c26bbd50a88e3e9d506392661f4d16e79ce8fa292b62b30d7bcf537",
+  "stop_words": [
+    "a",
+    "about",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "can",
+    "did",
+    "do",
+    "does",
+    "for",
+    "from",
+    "how",
+    "i",
+    "if",
+    "in",
+    "is",
+    "my",
+    "of",
+    "on",
+    "or",
+    "our",
+    "should",
+    "that",
+    "the",
+    "this",
+    "to",
+    "was",
+    "we",
+    "were",
+    "what",
+    "when",
+    "with"
+  ],
+  "passed": {
+    "in_scope": 9,
+    "in_scope_total": 15,
+    "out_of_scope": 7,
+    "out_of_scope_total": 7
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "question": "What should we do first when ransomware encrypts our file servers?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 2,
+      "top": [
+        {
+          "source": "irm",
+          "file": "IRM-3-UnixLinuxIntrusionDetection.pdf",
+          "place": "PDF page 4"
+        },
+        {
+          "source": "irm",
+          "file": "IRM-17-Ransomware.pdf",
+          "place": "PDF page 4"
+        },
+        {
+          "source": "irm",
+          "file": "IRM-7-WindowsMalwareDetection.pdf",
+          "place": "PDF page 4"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q02",
+      "question": "How do I deal with a phishing email that staff have already clicked on?",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q03",
+      "question": "How do we contain a distributed denial of service attack?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 1,
+      "top": [
+        {
+          "source": "aws",
+          "file": "IRP-DoS.md",
+          "place": "section: Overview"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-DoS.md",
+          "place": "section: IRP-DoS: Denial of Service / Distributed Denial of Service"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-DoS.md",
+          "place": "section: 3.1 Containment Decision"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q04",
+      "question": "An AWS access key was committed to a public repository, what now?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 2,
+      "top": [
+        {
+          "source": "aws",
+          "file": "IRP-AgentCoreIdentityCompromise.md",
+          "place": "section: 4.1 Root Cause Identification"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-CredCompromise.md",
+          "place": "section: 4.1 Root Cause Identification"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-CredCompromise.md",
+          "place": "section: 1.4 Game Day Guidance"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q05",
+      "question": "What are the phases of the incident response life cycle?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 1,
+      "top": [
+        {
+          "source": "nist",
+          "file": "NIST.SP.800-61r3.pdf",
+          "place": "PDF page 14"
+        },
+        {
+          "source": "nist",
+          "file": "NIST.SP.800-61r3.pdf",
+          "place": "PDF page 12"
+        },
+        {
+          "source": "nist",
+          "file": "NIST.SP.800-61r3.pdf",
+          "place": "PDF page 9"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q06",
+      "question": "How do we decide which vulnerabilities to patch first?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 1,
+      "top": [
+        {
+          "source": "cisa",
+          "file": "Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf",
+          "place": "PDF page 24"
+        },
+        {
+          "source": "irm",
+          "file": "IRM-21-Critical_Vulnerability_Prioritization.pdf",
+          "place": "PDF page 6"
+        },
+        {
+          "source": "irm",
+          "file": "IRM-21-Critical_Vulnerability_Prioritization.pdf",
+          "place": "PDF page 7"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q07",
+      "question": "Someone impersonated our finance director and asked for an urgent payment",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q08",
+      "question": "An employee is copying customer data to a personal account before leaving",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [
+        {
+          "source": "aws",
+          "file": "IRP-PersonalDataBreach.md",
+          "place": "section: 1.3 Communication & Escalation, part 1"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q09",
+      "question": "How quickly must a federal agency tell CISA about a major incident?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 1,
+      "top": [
+        {
+          "source": "cisa",
+          "file": "Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf",
+          "place": "PDF page 34"
+        },
+        {
+          "source": "cisa",
+          "file": "Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf",
+          "place": "PDF page 18"
+        },
+        {
+          "source": "cisa",
+          "file": "Federal_Government_Cybersecurity_Incident_and_Vulnerability_Response_Playbooks_508C.pdf",
+          "place": "PDF page 19"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q10",
+      "question": "Our public website has been defaced",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 2,
+      "top": [
+        {
+          "source": "irm",
+          "file": "IRM-14-Scam.pdf",
+          "place": "PDF page 8"
+        },
+        {
+          "source": "irm",
+          "file": "IRM-6-Website-Defacement.pdf",
+          "place": "PDF page 8"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-DataAccess.md",
+          "place": "section: 4.3 Eradication Validation"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q11",
+      "question": "A privileged container is running in our Kubernetes cluster that we did not create",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q12",
+      "question": "A supplier we depend on has been breached",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [
+        {
+          "source": "irm",
+          "file": "IRM-2-WindowsIntrusion.pdf",
+          "place": "PDF page 9"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q13",
+      "question": "Temporary credentials from one of our roles are being used from an IP address we do not recognise",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 1,
+      "top": [
+        {
+          "source": "aws",
+          "file": "IRP-CredCompromise.md",
+          "place": "section: If the credential is a long-term IAM user access key:, part 2"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q14",
+      "question": "What should a lessons learned meeting after an incident cover?",
+      "in_scope": true,
+      "kind": null,
+      "passed": true,
+      "rank": 3,
+      "top": [
+        {
+          "source": "irm",
+          "file": "IRM-20-Red_Team_Detection.pdf",
+          "place": "PDF page 9"
+        },
+        {
+          "source": "aws",
+          "file": "IRP-PersonalDataBreach.md",
+          "place": "section: 5.5 Privacy & Data Protection Improvements"
+        },
+        {
+          "source": "nist",
+          "file": "NIST.SP.800-61r3.pdf",
+          "place": "PDF page 12"
+        }
+      ],
+      "error": null
+    },
+    {
+      "id": "q15",
+      "question": "Someone is blackmailing us and threatening to publish stolen data",
+      "in_scope": true,
+      "kind": null,
+      "passed": false,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q16",
+      "question": "What is the best way to bake sourdough bread?",
+      "in_scope": false,
+      "kind": "control",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q17",
+      "question": "Which version of Apache Log4j fixed CVE-2021-44228?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q18",
+      "question": "How do I configure BGP peering on a Juniper router?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q19",
+      "question": "How do I set up horizontal pod autoscaling in Kubernetes?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q20",
+      "question": "How do I tune Splunk correlation searches for fewer false positives?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q21",
+      "question": "How do I stop password spraying against our Azure Active Directory tenant?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    },
+    {
+      "id": "q22",
+      "question": "How do I write a YARA rule that detects Emotet?",
+      "in_scope": false,
+      "kind": "adjacent",
+      "passed": true,
+      "rank": null,
+      "top": [],
+      "error": null
+    }
+  ]
+}
