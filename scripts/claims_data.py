@@ -739,11 +739,9 @@ claim(
     sources=(R9_DEV,),
 )
 claim(
-    "(about $7), and red team round 2 on a defended system with an adaptive pass (about $9.5). "
-    "About $0.74 of credit was left on 5 November 2026",
+    "(about $7), and red team round 2 on a defended system with an adaptive pass (about $9.5)",
     ("$7", lambda: said(ROADMAP, r"about \$(7) \(v1 cost")),
     ("$9.5", lambda: said(ROADMAP, r"about \$(9\.5) \|")),
-    ("$0.74", lambda: said(ROADMAP, r"about \$(\d+\.\d+) of credit left")),
     sources=(ROADMAP,),
 )
 
