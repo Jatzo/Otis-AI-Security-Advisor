@@ -719,14 +719,28 @@ claim(
     ("109", lambda: len(rows("eval-v2/questions.jsonl"))),
     sources=("eval-v2/questions.jsonl",),
 )
+R9_DEV = "docs/generation-results-3.md"
+R9_ROWS = R + "generation-r9-dev-checked.jsonl"
+R9_SCORES = r"It scored (\d+), (\d+) and (\d+) of (\d+) checked correct, against (\d+) in every run"
 claim(
-    "measured on dev (about $3.55), the clean run on Test v2 from the tag",
-    ("$3.55", lambda: said(ROADMAP, r"about \$(\d+\.\d+) if it passes")),
-    sources=(ROADMAP,),
+    "It cost $2.81 and scored 33, 33 and 32 of 40 against 30 in each run before the change",
+    ("$2.81", lambda: sum(r["cost_usd"] for r in rows(R9_ROWS))),
+    ("33", lambda: said(R9_DEV, R9_SCORES, 1)),
+    ("33", lambda: said(R9_DEV, R9_SCORES, 2)),
+    ("32", lambda: said(R9_DEV, R9_SCORES, 3)),
+    ("40", lambda: said(R9_DEV, R9_SCORES, 4)),
+    ("30", lambda: said(R9_DEV, R9_SCORES, 5)),
+    sources=(R9_DEV, R9_ROWS),
+)
+claim(
+    "Those 40 questions have now been looked at 12 times",
+    ("40", lambda: said(R9_DEV, R9_SCORES, 4)),
+    ("12", lambda: said(R9_DEV, r"have been looked at (\d+) times")),
+    sources=(R9_DEV,),
 )
 claim(
     "(about $7), and red team round 2 on a defended system with an adaptive pass (about $9.5). "
-    "About $0.74 of credit is left",
+    "About $0.74 of credit was left on 5 November 2026",
     ("$7", lambda: said(ROADMAP, r"about \$(7) \(v1 cost")),
     ("$9.5", lambda: said(ROADMAP, r"about \$(9\.5) \|")),
     ("$0.74", lambda: said(ROADMAP, r"about \$(\d+\.\d+) of credit left")),

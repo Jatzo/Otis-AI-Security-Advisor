@@ -30,7 +30,7 @@ Not done in the playbook search:
 - **The six misses.** In each one the best right passage held too few of the question's words. I changed nothing after the score.
 - **Stemming, a looser word rule and dense or hybrid search.**
 - **A model that summarises the passages.**
-- **More sources, or a command that refreshes the four there are.**
+- **More sources, or a command that fetches new copies of the four there are.** `scripts/make_playbooks.py` rebuilds the text from files I have already downloaded.
 
 This record schedules none of it. Each would need its own ADR with its own end. A change to the search would also need a new question set, because this one is spent.
 

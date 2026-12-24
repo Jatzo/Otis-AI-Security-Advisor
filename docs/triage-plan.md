@@ -9,12 +9,13 @@ Four steps, each ending with something I can run. Step 0 comes first because it 
 15 of the 16 tasks are done. T0.4 is partly done and stays unticked. The round is closed ([ADR 0025](adr/0025-close-the-triage-and-playbook-rounds-and-name-what-they-did-not-do.md)). I ticked them on 24 December 2026, after checking each one against the files and tests in the repository. The tasks below are as I first wrote them. The build differs from them here:
 - **T0.3a.** `records_for` became `advisories_for`. `TriageData` also takes the data-quality counts.
 - **T0.4.** The check that runs in CI compares `match` with the versions OSV lists as affected. It does not use `univers` or `semver`, which other tests in the repository do use. The check against the gold rests on 4 dev questions. It is skipped where the raw advisories are not on disk, which includes CI. The planned comparison on versions either side of each sample range's bounds was not built. The tests in `test_triage_matching.py` cover both sides of a bound on hand-made ranges.
+- **T1.1.** The project file also takes an optional `name` (amendment 10).
 - **T1.2a.** An old KEV list flags only findings where KEV said "none". Act and actively exploited findings are not flagged (amendment 12 of the spec).
 - **T1.2b.** Severity takes the highest v3 score across GitHub and NVD, not NVD's first (amendment 12). Several advisories on one CVE stay separate findings, each with its own severity.
 - **T1.4a.** There is no `tests/test_triage_report.py`. The report's tests are in `test_triage_run.py` and `test_triage_cli.py`. The text report groups findings by package (amendment 9).
-- **T2.1.** The event id also hashes the time (amendment 7). There is a fifth event, `run` (amendment 15).
+- **T2.1.** The event id also hashes the time (amendment 7). There is a fifth event, `run` (amendment 15). `run --log` refuses a project file with no `name` (amendment 10).
 - **T2.2.** The median counts from the disclosure date, or from the latest `reopened` event. It does not count from `opened` (amendment 11).
-- **T3.1.** `verify` also closes a finding whose range has only a last affected version, when the pin's release part is above it (amendment 14).
+- **T3.1.** `verify` also closes a finding whose range has only a last affected version, when the pin's release part is above it (amendment 14). It refuses a project file with no `name`.
 
 ## What I read to plan this
 - `src/advisor/versions.py`: the right orderings, but an open range accepts any string and no ranges returns false. It stays unchanged and triage wraps it.
