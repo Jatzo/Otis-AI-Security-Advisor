@@ -843,3 +843,21 @@ claim(
     ("11", triage_all_closed),
     sources=(TRIAGE_RUN,),
 )
+
+# ---- Playbook search ---------------------------------------------------------------------
+PLAYBOOK_RUN = "eval-playbooks/results/run.json"
+
+
+def playbook_questions(in_scope: bool) -> list[dict]:
+    return [q for q in doc(PLAYBOOK_RUN)["questions"] if q["in_scope"] is in_scope]
+
+
+claim(
+    "9 of 15 in-scope questions found a right passage in the top three "
+    "and 7 of 7 out-of-scope questions returned nothing",
+    ("9", lambda: sum(q["passed"] for q in playbook_questions(True))),
+    ("15", lambda: len(playbook_questions(True))),
+    ("7", lambda: sum(q["passed"] for q in playbook_questions(False))),
+    ("7", lambda: len(playbook_questions(False))),
+    sources=(PLAYBOOK_RUN,),
+)
