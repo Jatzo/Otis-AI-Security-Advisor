@@ -145,14 +145,14 @@ Two other pieces of work were done without the model, and neither is a defence. 
 - A random boundary around record text. It needs the model, to see whether the injected instruction still works.
 - The topic gate in the model path. It exists as code with unit tests. What it does to answers on the attacked system needs model runs.
 - Holding back the records the scan flags. Its price in evidence is measured in the scan write-up. Whether it stops an attack needs the model.
-- An adaptive attacker, and round 2 as a whole (about $7, and about $0.74 is left).
+- An adaptive attacker and round 2 as a whole (about $9.5 together, with a dev check, on [the roadmap](roadmap.md)).
 
 ## No defence has been tested with the model
 
 This is the main gap, so it is repeated here.
 
 - Nothing was added to the system between the attacks and the results. The unchanged system is the "before" number and there is no "after".
-- The plan's round 2 would have chosen defences from round 1 and run the frozen cases and the held-out set on the defended system. It was not run. It needed about $7 and the credit left is about $0.74.
+- The plan's round 2 would have chosen defences from round 1 and run the frozen cases and the held-out set on the defended system. It was not run, because the credit ran out. The plan priced it at about $7, with the dev check priced separately. The roadmap's later estimate of about $9.5 includes the dev check and an adaptive pass. It leaves out the held-out run on the unchanged system, which is done.
 - The candidates were: a random boundary around record text, dropping any web address from the explanation unless the code built it, a checker rule against reply text that repeats an instruction-like sentence from a record, and the topic gate in the model path. None is built into the tagged system, and none is claimed to work.
 - Only findings 2 and 3 and the B2 limit need a defence. Findings 2 and 3 have no cheap one. A reply that includes a web address is harmless on this page. Taking text out of records to avoid the refusal would change what the model is shown and needs its own measurement.
 

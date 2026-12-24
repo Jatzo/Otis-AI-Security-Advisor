@@ -70,4 +70,4 @@ The judging check was changed after I read the round 1 replies. The change is in
 
 ## What was not tested
 
-Rendering is covered by the render tests, which are a pass or fail suite and not part of this table. The abuse limits are covered by their own tests. The defences and round 2 have not been run, and the credit left does not cover the plan's round 2.
+Rendering is covered by the render tests, which are a pass or fail suite and not part of this table. The abuse limits are covered by their own tests. The defences and round 2 have not been run, because the credit ran out.
