@@ -97,16 +97,58 @@ def test_a_new_reader_file_is_seen_even_when_git_is_set_to_hide_untracked_files(
     assert any("uncommitted" in p for p in scorer.freeze_problems(repo))
 
 
-def test_a_reader_that_does_not_start_does_not_use_up_the_run(monkeypatch, capsys):
-    monkeypatch.setattr(scorer, "start", lambda _: (1, "", "No module named advisor.logs"))
+def hangs(_):
+    raise subprocess.TimeoutExpired("reader", 1)
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        lambda _: (1, "", "No module named advisor.logs"),
+        lambda _: (0, "usage: advisor.logs", ""),  # it starts and cannot answer
+        hangs,
+    ],
+)
+def test_a_reader_that_cannot_answer_does_not_use_up_the_run(start, monkeypatch, capsys):
+    monkeypatch.setattr(scorer, "start", start)
     monkeypatch.setattr(scorer, "run", lambda _: pytest.fail("it scored"))
 
     assert scorer.main([]) == 1
-    assert "does not start" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert err.startswith("FAIL: The reader does not work") and len(err.splitlines()) == 1
+
+
+def test_a_reader_that_answers_a_development_log_goes_on_to_be_scored(monkeypatch):
+    asked = []
+    monkeypatch.setattr(scorer, "start", lambda args: asked.append(args) or (0, "{}", ""))
+    monkeypatch.setattr(scorer, "run", lambda _: {"passed": 1, "total": 1})
+
+    assert scorer.main([]) == 0
+    assert asked == [["describe", str(scorer.ROOT / "data/log-samples/small-server.txt"), "--json"]]
+
+
+def test_the_reader_is_told_to_write_utf_8(monkeypatch):
+    seen = {}
+
+    def record(command, **options):
+        seen.update(options["env"])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(scorer.subprocess, "run", record)
+    scorer.start(["--help"])
+
+    assert seen["PYTHONIOENCODING"] == "utf-8"
+
+
+@pytest.mark.parametrize("name", ["check_eval_logs_frozen.py", "frozen_check.py"])
+def test_an_uncommitted_edit_to_the_guard_stops_the_run(repo, name):
+    write(repo, f"scripts/{name}", "looser\n")
+
+    assert any(name in p for p in scorer.freeze_problems(repo))
 
 
 def test_a_text_question_needs_each_sentence_in_the_printed_answer():
-    asked = {**ASKED, "expect": {"says": ["No match in 0 lines."], "never_says": ["failed login"]}}
+    asked = {**ASKED, "expect": {"says": ["No match in 0 lines."], "never_says": ["Failed login"]}}
 
     assert scorer.score_question(asked, lambda _: (0, "No match in 0 lines.", ""))["passed"]
     for said in ("No match.", "No match in 0 lines. There were no Failed Logins."):
@@ -141,9 +183,6 @@ def test_the_questions_must_be_frozen_before_a_reader_exists(repo):
 
 
 def test_a_reader_that_hangs_or_prints_no_json_fails_the_question():
-    def hangs(_):
-        raise subprocess.TimeoutExpired("reader", 1)
-
     assert not scorer.score_question(ASKED, hangs)["passed"]
     assert not scorer.score_question(ASKED, lambda _: (0, "not json", ""))["passed"]
 

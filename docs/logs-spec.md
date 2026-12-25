@@ -128,7 +128,7 @@ An error with `--json` is the same one plain line on standard error and exit cod
 Everything committed is made up, with addresses from 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32, loopback and invented names. A test fails on any other. `private-logs/` is git-ignored. A log saved anywhere else in the repository is not. People type passwords into the user name box, so `count --by user` on a real log can print one.
 
 ## Done when
-About 20 questions with exact answers are frozen before the reader is written. At least 6 are traps and at least 4 have no match or no complete answer. The reader is built on separate development logs, tagged, scored once and written up with its misses.
+The 21 questions and their exact answers are frozen under the tag `eval-freeze-logs-v1`, before the reader is written. At least 6 are traps and at least 4 have no match or no complete answer. The reader is built on separate development logs, tagged, scored once and written up with its misses.
 
 ## Not in this version
 Windows logins, web access logs, gzip, following a live file, time filters, joining two files, geolocation, address reputation, Splunk and a model that writes queries or explains results.

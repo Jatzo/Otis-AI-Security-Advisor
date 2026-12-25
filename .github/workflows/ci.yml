@@ -43,6 +43,7 @@ jobs:
       - run: python3 scripts/check_eval_v2_frozen.py
       - run: python3 scripts/check_eval_retrieval_frozen.py
       - run: python3 scripts/check_eval_playbooks_frozen.py
+      - run: python3 scripts/check_eval_logs_frozen.py
 
   secret-scan:
     runs-on: ubuntu-latest

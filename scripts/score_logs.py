@@ -4,13 +4,13 @@ Each question is a real command line. It passes when the exit code is right and 
 every value the question expects: a key the question does not list is ignored, except inside
 `lines` and `failed_by_method`, and a list must match in full and in order. An error question
 passes when the expected words are in one plain line on standard error and nothing is on standard
-output. A text question passes when the printed answer holds each expected sentence and none of
-the forbidden phrases, in any case. There is no partial credit.
+output. A text question passes when the printed answer holds each expected sentence as it is
+written and none of the forbidden phrases, whatever their capitals. There is no partial credit.
 
 It refuses to run unless both freezes hold: the logs, questions and this script are the ones in
-eval-freeze-logs-v1 and all of src/advisor is the one in eval-freeze-logs-reader-v1. It starts the
-reader once first, so a broken setup does not use up the one run. It refuses a second run, and it
-writes the result only after every question has been asked.
+eval-freeze-logs-v1 and all of src/advisor is the one in eval-freeze-logs-reader-v1. It asks the
+reader about a development log first, so a broken setup does not use up the one run. It refuses a
+second run, and it writes the result only after every question has been asked.
 
 Usage: python scripts/score_logs.py
 """
@@ -34,6 +34,9 @@ import frozen_check  # noqa: E402
 from advisor import saved  # noqa: E402
 
 RESULTS = f"{guard.FOLDER}/results/run.json"
+TRIAL_LOG = "data/log-samples/small-server.txt"
+# The scripts that decide whether the freeze holds. An edit to one has to be committed to count.
+CHECKERS = (guard.SCORER, "scripts/check_eval_logs_frozen.py", "scripts/frozen_check.py")
 TIME_LIMIT = 60  # seconds for one question
 EXACT = ("lines", "failed_by_method")  # an extra key here is an extra claim, so it is wrong
 
@@ -69,10 +72,11 @@ def differences(expected: Any, actual: Any, where: str = "answer") -> list[str]:
 
 def start(args: list[str]) -> Answer:
     """Runs the real command, as a person would."""
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "src"), "PYTHONIOENCODING": "utf-8"}
     done = subprocess.run(  # noqa: S603
         [sys.executable, "-m", "advisor.logs", *args],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
-        timeout=TIME_LIMIT, env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        timeout=TIME_LIMIT, env=env,
     )  # fmt: skip
     return done.returncode, done.stdout, done.stderr
 
@@ -99,7 +103,9 @@ def score_question(question: dict[str, Any], reader: Callable[[list[str]], Answe
             wrong.append("it printed an answer and refused as well")
     elif "says" in question["expect"]:
         wrong += [f"it does not say {s!r}" for s in question["expect"]["says"] if s not in out]
-        wrong += [f"it says {s!r}" for s in question["expect"]["never_says"] if s in out.lower()]
+        wrong += [
+            f"it says {s!r}" for s in question["expect"]["never_says"] if s.lower() in out.lower()
+        ]
     else:
         try:
             wrong += differences(question["expect"], json.loads(out))
@@ -125,7 +131,7 @@ def freeze_problems(repo: Path) -> list[str]:
         problems.append(f"{reader} was changed after {tag}.")
     if frozen_check.git(repo, "merge-base", "--is-ancestor", guard.TAG, tag).returncode != 0:
         problems.append(f"{guard.TAG} does not come before {tag}.")
-    for path in (reader, guard.SCORER):
+    for path in (reader, *CHECKERS):
         status = frozen_check.git(
             repo, "status", "--porcelain", "--untracked-files=all", "--", path
         )
@@ -159,12 +165,23 @@ def run(repo: Path, reader: Callable[[list[str]], Answer] = run_reader) -> dict[
     return done
 
 
+def check_reader_works() -> None:
+    """Raises NotReady unless the reader gives JSON for a log that is not in the frozen set."""
+    try:
+        code, out, err = start(["describe", str(ROOT / TRIAL_LOG), "--json"])
+        if code != 0:
+            raise NotReady(f"The reader does not work: {' '.join(err.split())[-300:]}")
+        json.loads(out)
+    except subprocess.TimeoutExpired as error:
+        raise NotReady(f"The reader does not work: no answer in {TIME_LIMIT} seconds.") from error
+    except json.JSONDecodeError as error:
+        raise NotReady("The reader does not work: it printed no JSON.") from error
+
+
 def main(argv: list[str] | None = None) -> int:
     argparse.ArgumentParser(description=__doc__).parse_args(argv)
     try:
-        code, _, err = start(["--help"])
-        if code != 0:
-            raise NotReady(f"The reader does not start: {err.strip()[-300:]}")
+        check_reader_works()
         done = run(ROOT)
     except (NotReady, OSError) as error:
         for line in str(error).splitlines():
