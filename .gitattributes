@@ -11,3 +11,6 @@ data/playbooks/** -text
 # The playbook question set is held to its freeze tag by git blob and recorded by blob id in
 # its result, so its line endings must be the same on every machine.
 eval-playbooks/** -text
+# The made-up SSH logs hold odd bytes on purpose and their hashes are part of the frozen answers.
+eval-logs/** -text
+data/log-samples/** -text

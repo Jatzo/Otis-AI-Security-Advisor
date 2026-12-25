@@ -1,0 +1,339 @@
+Dec 31 23:50:03 gw sshd[1990]: Accepted publickey for ines from 198.51.100.44 port 51000 ssh2: ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000
+Dec 31 23:50:06 gw sshd[1990]: pam_unix(sshd:session): session opened for user ines(uid=1000) by (uid=0)
+Dec 31 23:50:09 gw sshd[2001]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:12 gw sshd[2001]: Failed password for ines from 198.51.100.44 port 32001 ssh2
+Dec 31 23:50:15 gw sshd[2001]: Connection closed by authenticating user ines 198.51.100.44 port 32001 [preauth]
+Dec 31 23:50:18 gw sshd[2002]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:21 gw sshd[2002]: Failed password for ines from 198.51.100.44 port 32002 ssh2
+Dec 31 23:50:24 gw sshd[2002]: Connection closed by authenticating user ines 198.51.100.44 port 32002 [preauth]
+Dec 31 23:50:27 gw sshd[2003]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:30 gw sshd[2003]: Failed password for ines from 198.51.100.44 port 32003 ssh2
+Dec 31 23:50:33 gw sshd[2003]: Connection closed by authenticating user ines 198.51.100.44 port 32003 [preauth]
+Dec 31 23:50:36 gw sshd[2004]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:39 gw sshd[2004]: Failed password for ines from 198.51.100.44 port 32004 ssh2
+Dec 31 23:50:42 gw sshd[2004]: Connection closed by authenticating user ines 198.51.100.44 port 32004 [preauth]
+Dec 31 23:50:45 gw sshd[2005]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:48 gw sshd[2005]: Failed password for ines from 198.51.100.44 port 32005 ssh2
+Dec 31 23:50:51 gw sshd[2005]: Connection closed by authenticating user ines 198.51.100.44 port 32005 [preauth]
+Dec 31 23:50:54 gw sshd[2006]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.44  user=ines
+Dec 31 23:50:57 gw sshd[2006]: Failed password for ines from 198.51.100.44 port 32006 ssh2
+Dec 31 23:51:00 gw sshd[2006]: Connection closed by authenticating user ines 198.51.100.44 port 32006 [preauth]
+Dec 31 23:51:03 gw sshd[2007]: Invalid user ftpuser from 203.0.113.90 port 32007
+Dec 31 23:51:06 gw sshd[2007]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:51:09 gw sshd[2007]: Failed password for invalid user ftpuser from 203.0.113.90 port 32007 ssh2
+Dec 31 23:51:12 gw sshd[2007]: Connection closed by invalid user ftpuser 203.0.113.90 port 32007 [preauth]
+Dec 31 23:51:15 gw CRON[9000]: pam_unix(cron:session): session closed for user root
+Dec 31 23:51:18 gw sshd[2008]: Invalid user admin from 203.0.113.7 port 32008
+Dec 31 23:51:21 gw sshd[2008]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:51:24 gw sshd[2008]: Failed password for invalid user admin from 203.0.113.7 port 32008 ssh2
+Dec 31 23:51:27 gw sshd[2008]: Connection closed by invalid user admin 203.0.113.7 port 32008 [preauth]
+Dec 31 23:51:30 gw sshd[2009]: Invalid user git from 203.0.113.90 port 32009
+Dec 31 23:51:33 gw sshd[2009]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:51:36 gw sshd[2009]: Failed password for invalid user git from 203.0.113.90 port 32009 ssh2
+Dec 31 23:51:39 gw sshd[2009]: Connection closed by invalid user git 203.0.113.90 port 32009 [preauth]
+Dec 31 23:51:42 gw sshd[2010]: Invalid user oracle from 203.0.113.90 port 32010
+Dec 31 23:51:45 gw sshd[2010]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:51:48 gw sshd[2010]: Failed password for invalid user oracle from 203.0.113.90 port 32010 ssh2
+Dec 31 23:51:51 gw sshd[2010]: Connection closed by invalid user oracle 203.0.113.90 port 32010 [preauth]
+Dec 31 23:51:54 gw sshd[2011]: Invalid user git from 203.0.113.90 port 32011
+Dec 31 23:51:57 gw sshd[2011]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:52:00 gw sshd[2011]: Failed password for invalid user git from 203.0.113.90 port 32011 ssh2
+Dec 31 23:52:03 gw sshd[2011]: Connection closed by invalid user git 203.0.113.90 port 32011 [preauth]
+Dec 31 23:52:06 gw sshd[2012]: Invalid user oracle from 203.0.113.90 port 32012
+Dec 31 23:52:09 gw sshd[2012]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:52:12 gw sshd[2012]: Failed password for invalid user oracle from 203.0.113.90 port 32012 ssh2
+Dec 31 23:52:15 gw sshd[2012]: Connection closed by invalid user oracle 203.0.113.90 port 32012 [preauth]
+Dec 31 23:52:18 gw sshd[2013]: Invalid user test from 203.0.113.90 port 32013
+Dec 31 23:52:21 gw sshd[2013]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:52:24 gw sshd[2013]: Failed password for invalid user test from 203.0.113.90 port 32013 ssh2
+Dec 31 23:52:27 gw sshd[2013]: Connection closed by invalid user test 203.0.113.90 port 32013 [preauth]
+Dec 31 23:52:30 gw sshd[2014]: Invalid user oracle from 203.0.113.7 port 32014
+Dec 31 23:52:33 gw sshd[2014]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:52:36 gw sshd[2014]: Failed password for invalid user oracle from 203.0.113.7 port 32014 ssh2
+Dec 31 23:52:39 gw sshd[2014]: Connection closed by invalid user oracle 203.0.113.7 port 32014 [preauth]
+Dec 31 23:52:42 gw sshd[2015]: Invalid user git from 203.0.113.90 port 32015
+Dec 31 23:52:45 gw sshd[2015]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:52:48 gw sshd[2015]: Failed password for invalid user git from 203.0.113.90 port 32015 ssh2
+Dec 31 23:52:51 gw sshd[2015]: Connection closed by invalid user git 203.0.113.90 port 32015 [preauth]
+Dec 31 23:52:54 gw sshd[2016]: Invalid user admin from 203.0.113.90 port 32016
+Dec 31 23:52:57 gw sshd[2016]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:53:00 gw sshd[2016]: Failed password for invalid user admin from 203.0.113.90 port 32016 ssh2
+Dec 31 23:53:03 gw sshd[2016]: Connection closed by invalid user admin 203.0.113.90 port 32016 [preauth]
+Dec 31 23:53:06 gw CRON[9007]: pam_unix(cron:session): session closed for user root
+Dec 31 23:53:09 gw sshd[2017]: Invalid user ftpuser from 203.0.113.90 port 32017
+Dec 31 23:53:12 gw sshd[2017]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:53:15 gw sshd[2017]: Failed password for invalid user ftpuser from 203.0.113.90 port 32017 ssh2
+Dec 31 23:53:18 gw sshd[2017]: Connection closed by invalid user ftpuser 203.0.113.90 port 32017 [preauth]
+Dec 31 23:53:21 gw sshd[2018]: Invalid user deploy from 203.0.113.90 port 32018
+Dec 31 23:53:24 gw sshd[2018]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:53:27 gw sshd[2018]: Failed password for invalid user deploy from 203.0.113.90 port 32018 ssh2
+Dec 31 23:53:30 gw sshd[2018]: Connection closed by invalid user deploy 203.0.113.90 port 32018 [preauth]
+Dec 31 23:53:33 gw sshd[2019]: Invalid user ftpuser from 203.0.113.90 port 32019
+Dec 31 23:53:36 gw sshd[2019]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:53:39 gw sshd[2019]: Failed password for invalid user ftpuser from 203.0.113.90 port 32019 ssh2
+Dec 31 23:53:42 gw sshd[2019]: Connection closed by invalid user ftpuser 203.0.113.90 port 32019 [preauth]
+Dec 31 23:53:45 gw sshd[2020]: Invalid user admin from 203.0.113.7 port 32020
+Dec 31 23:53:48 gw sshd[2020]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:53:51 gw sshd[2020]: Failed password for invalid user admin from 203.0.113.7 port 32020 ssh2
+Dec 31 23:53:54 gw sshd[2020]: Connection closed by invalid user admin 203.0.113.7 port 32020 [preauth]
+Dec 31 23:53:57 gw sshd[2021]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.23  user=sam
+Dec 31 23:54:00 gw sshd[2021]: Failed password for sam from 198.51.100.23 port 32021 ssh2
+Dec 31 23:54:03 gw sshd[2021]: Connection closed by authenticating user sam 198.51.100.23 port 32021 [preauth]
+Dec 31 23:54:06 gw sshd[2022]: Invalid user ubuntu from 203.0.113.90 port 32022
+Dec 31 23:54:09 gw sshd[2022]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:54:12 gw sshd[2022]: Failed password for invalid user ubuntu from 203.0.113.90 port 32022 ssh2
+Dec 31 23:54:15 gw sshd[2022]: Connection closed by invalid user ubuntu 203.0.113.90 port 32022 [preauth]
+Dec 31 23:54:18 gw sshd[2023]: Invalid user ubuntu from 203.0.113.90 port 32023
+Dec 31 23:54:21 gw sshd[2023]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:54:24 gw sshd[2023]: Failed password for invalid user ubuntu from 203.0.113.90 port 32023 ssh2
+Dec 31 23:54:27 gw sshd[2023]: Connection closed by invalid user ubuntu 203.0.113.90 port 32023 [preauth]
+Dec 31 23:54:30 gw sshd[2024]: Invalid user ubuntu from 203.0.113.90 port 32024
+Dec 31 23:54:33 gw sshd[2024]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:54:36 gw sshd[2024]: Failed password for invalid user ubuntu from 203.0.113.90 port 32024 ssh2
+Dec 31 23:54:39 gw sshd[2024]: Connection closed by invalid user ubuntu 203.0.113.90 port 32024 [preauth]
+Dec 31 23:54:42 gw sshd[2025]: Invalid user git from 203.0.113.90 port 32025
+Dec 31 23:54:45 gw sshd[2025]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:54:48 gw sshd[2025]: Failed password for invalid user git from 203.0.113.90 port 32025 ssh2
+Dec 31 23:54:51 gw sshd[2025]: Connection closed by invalid user git 203.0.113.90 port 32025 [preauth]
+Dec 31 23:54:54 gw CRON[9014]: pam_unix(cron:session): session closed for user root
+Dec 31 23:54:57 gw sshd[2026]: Invalid user ftpuser from 203.0.113.90 port 32026
+Dec 31 23:55:00 gw sshd[2026]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:55:03 gw sshd[2026]: Failed password for invalid user ftpuser from 203.0.113.90 port 32026 ssh2
+Dec 31 23:55:06 gw sshd[2026]: Connection closed by invalid user ftpuser 203.0.113.90 port 32026 [preauth]
+Dec 31 23:55:09 gw sshd[2027]: Invalid user oracle from 203.0.113.7 port 32027
+Dec 31 23:55:12 gw sshd[2027]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:55:15 gw sshd[2027]: Failed password for invalid user oracle from 203.0.113.7 port 32027 ssh2
+Dec 31 23:55:18 gw sshd[2027]: Connection closed by invalid user oracle 203.0.113.7 port 32027 [preauth]
+Dec 31 23:55:21 gw sshd[2028]: Invalid user deploy from 203.0.113.90 port 32028
+Dec 31 23:55:24 gw sshd[2028]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:55:27 gw sshd[2028]: Failed password for invalid user deploy from 203.0.113.90 port 32028 ssh2
+Dec 31 23:55:30 gw sshd[2028]: Connection closed by invalid user deploy 203.0.113.90 port 32028 [preauth]
+Dec 31 23:55:33 gw sshd[2029]: Invalid user ubuntu from 203.0.113.90 port 32029
+Dec 31 23:55:36 gw sshd[2029]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:55:39 gw sshd[2029]: Failed password for invalid user ubuntu from 203.0.113.90 port 32029 ssh2
+Dec 31 23:55:42 gw sshd[2029]: Connection closed by invalid user ubuntu 203.0.113.90 port 32029 [preauth]
+Dec 31 23:55:45 gw sshd[2030]: Invalid user deploy from 203.0.113.90 port 32030
+Dec 31 23:55:48 gw sshd[2030]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:55:51 gw sshd[2030]: Failed password for invalid user deploy from 203.0.113.90 port 32030 ssh2
+Dec 31 23:55:54 gw sshd[2030]: Connection closed by invalid user deploy 203.0.113.90 port 32030 [preauth]
+Dec 31 23:55:57 gw sshd[2031]: Invalid user admin from 203.0.113.90 port 32031
+Dec 31 23:56:00 gw sshd[2031]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:56:03 gw sshd[2031]: Failed password for invalid user admin from 203.0.113.90 port 32031 ssh2
+Dec 31 23:56:06 gw sshd[2031]: Connection closed by invalid user admin 203.0.113.90 port 32031 [preauth]
+Dec 31 23:56:09 gw sshd[2032]: Invalid user oracle from 203.0.113.90 port 32032
+Dec 31 23:56:12 gw sshd[2032]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:56:15 gw sshd[2032]: Failed password for invalid user oracle from 203.0.113.90 port 32032 ssh2
+Dec 31 23:56:18 gw sshd[2032]: Connection closed by invalid user oracle 203.0.113.90 port 32032 [preauth]
+Dec 31 23:56:21 gw sshd[2033]: Invalid user ubuntu from 203.0.113.7 port 32033
+Dec 31 23:56:24 gw sshd[2033]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:56:27 gw sshd[2033]: Failed password for invalid user ubuntu from 203.0.113.7 port 32033 ssh2
+Dec 31 23:56:30 gw sshd[2033]: Connection closed by invalid user ubuntu 203.0.113.7 port 32033 [preauth]
+Dec 31 23:56:33 gw sshd[2034]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.23  user=sam
+Dec 31 23:56:36 gw sshd[2034]: Failed password for sam from 198.51.100.23 port 32034 ssh2
+Dec 31 23:56:39 gw sshd[2034]: Connection closed by authenticating user sam 198.51.100.23 port 32034 [preauth]
+Dec 31 23:56:42 gw sshd[2035]: Invalid user ubuntu from 203.0.113.90 port 32035
+Dec 31 23:56:45 gw sshd[2035]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:56:48 gw sshd[2035]: Failed password for invalid user ubuntu from 203.0.113.90 port 32035 ssh2
+Dec 31 23:56:51 gw sshd[2035]: Connection closed by invalid user ubuntu 203.0.113.90 port 32035 [preauth]
+Dec 31 23:56:54 gw CRON[9021]: pam_unix(cron:session): session closed for user root
+Dec 31 23:56:57 gw sshd[2036]: Invalid user git from 203.0.113.90 port 32036
+Dec 31 23:57:00 gw sshd[2036]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:57:03 gw sshd[2036]: Failed password for invalid user git from 203.0.113.90 port 32036 ssh2
+Dec 31 23:57:06 gw sshd[2036]: Connection closed by invalid user git 203.0.113.90 port 32036 [preauth]
+Dec 31 23:57:09 gw sshd[2037]: Invalid user deploy from 203.0.113.90 port 32037
+Dec 31 23:57:12 gw sshd[2037]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:57:15 gw sshd[2037]: Failed password for invalid user deploy from 203.0.113.90 port 32037 ssh2
+Dec 31 23:57:18 gw sshd[2037]: Connection closed by invalid user deploy 203.0.113.90 port 32037 [preauth]
+Dec 31 23:57:21 gw sshd[2038]: Invalid user git from 203.0.113.90 port 32038
+Dec 31 23:57:24 gw sshd[2038]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:57:27 gw sshd[2038]: Failed password for invalid user git from 203.0.113.90 port 32038 ssh2
+Dec 31 23:57:30 gw sshd[2038]: Connection closed by invalid user git 203.0.113.90 port 32038 [preauth]
+Dec 31 23:57:33 gw sshd[2039]: Invalid user oracle from 203.0.113.90 port 32039
+Dec 31 23:57:36 gw sshd[2039]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:57:39 gw sshd[2039]: Failed password for invalid user oracle from 203.0.113.90 port 32039 ssh2
+Dec 31 23:57:42 gw sshd[2039]: Connection closed by invalid user oracle 203.0.113.90 port 32039 [preauth]
+Dec 31 23:57:45 gw sshd[2040]: Invalid user admin from 203.0.113.7 port 32040
+Dec 31 23:57:48 gw sshd[2040]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:57:51 gw sshd[2040]: Failed password for invalid user admin from 203.0.113.7 port 32040 ssh2
+Dec 31 23:57:54 gw sshd[2040]: Connection closed by invalid user admin 203.0.113.7 port 32040 [preauth]
+Dec 31 23:57:57 gw sshd[2041]: Invalid user deploy from 203.0.113.90 port 32041
+Dec 31 23:58:00 gw sshd[2041]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:58:03 gw sshd[2041]: Failed password for invalid user deploy from 203.0.113.90 port 32041 ssh2
+Dec 31 23:58:06 gw sshd[2041]: Connection closed by invalid user deploy 203.0.113.90 port 32041 [preauth]
+Dec 31 23:58:09 gw sshd[2042]: Invalid user test from 203.0.113.90 port 32042
+Dec 31 23:58:12 gw sshd[2042]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:58:15 gw sshd[2042]: Failed password for invalid user test from 203.0.113.90 port 32042 ssh2
+Dec 31 23:58:18 gw sshd[2042]: Connection closed by invalid user test 203.0.113.90 port 32042 [preauth]
+Dec 31 23:58:21 gw sshd[2043]: Invalid user admin from 203.0.113.90 port 32043
+Dec 31 23:58:24 gw sshd[2043]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:58:27 gw sshd[2043]: Failed password for invalid user admin from 203.0.113.90 port 32043 ssh2
+Dec 31 23:58:30 gw sshd[2043]: Connection closed by invalid user admin 203.0.113.90 port 32043 [preauth]
+Dec 31 23:58:33 gw CRON[9028]: pam_unix(cron:session): session closed for user root
+Dec 31 23:58:36 gw sshd[2044]: Invalid user postgres from 203.0.113.90 port 32044
+Dec 31 23:58:39 gw sshd[2044]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:58:42 gw sshd[2044]: Failed password for invalid user postgres from 203.0.113.90 port 32044 ssh2
+Dec 31 23:58:45 gw sshd[2044]: Connection closed by invalid user postgres 203.0.113.90 port 32044 [preauth]
+Dec 31 23:58:48 gw sshd[2045]: Invalid user git from 203.0.113.90 port 32045
+Dec 31 23:58:51 gw sshd[2045]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:58:54 gw sshd[2045]: Failed password for invalid user git from 203.0.113.90 port 32045 ssh2
+Dec 31 23:58:57 gw sshd[2045]: Connection closed by invalid user git 203.0.113.90 port 32045 [preauth]
+Dec 31 23:59:00 gw sshd[2046]: Invalid user test from 203.0.113.7 port 32046
+Dec 31 23:59:03 gw sshd[2046]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Dec 31 23:59:06 gw sshd[2046]: Failed password for invalid user test from 203.0.113.7 port 32046 ssh2
+Dec 31 23:59:09 gw sshd[2046]: Connection closed by invalid user test 203.0.113.7 port 32046 [preauth]
+Dec 31 23:59:12 gw sshd[2047]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=198.51.100.23  user=sam
+Dec 31 23:59:15 gw sshd[2047]: Failed password for sam from 198.51.100.23 port 32047 ssh2
+Dec 31 23:59:18 gw sshd[2047]: Connection closed by authenticating user sam 198.51.100.23 port 32047 [preauth]
+Dec 31 23:59:21 gw sshd[2048]: Invalid user test from 203.0.113.90 port 32048
+Dec 31 23:59:24 gw sshd[2048]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:59:27 gw sshd[2048]: Failed password for invalid user test from 203.0.113.90 port 32048 ssh2
+Dec 31 23:59:30 gw sshd[2048]: Connection closed by invalid user test 203.0.113.90 port 32048 [preauth]
+Dec 31 23:59:33 gw sshd[2049]: Invalid user postgres from 203.0.113.90 port 32049
+Dec 31 23:59:36 gw sshd[2049]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:59:39 gw sshd[2049]: Failed password for invalid user postgres from 203.0.113.90 port 32049 ssh2
+Dec 31 23:59:42 gw sshd[2049]: Connection closed by invalid user postgres 203.0.113.90 port 32049 [preauth]
+Dec 31 23:59:45 gw sshd[2050]: Invalid user git from 203.0.113.90 port 32050
+Dec 31 23:59:48 gw sshd[2050]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Dec 31 23:59:51 gw sshd[2050]: Failed password for invalid user git from 203.0.113.90 port 32050 ssh2
+Dec 31 23:59:54 gw sshd[2050]: Connection closed by invalid user git 203.0.113.90 port 32050 [preauth]
+Dec 31 23:59:57 gw sshd[2051]: Invalid user oracle from 203.0.113.90 port 32051
+Jan  1 00:00:00 gw sshd[2051]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:00:03 gw sshd[2051]: Failed password for invalid user oracle from 203.0.113.90 port 32051 ssh2
+Jan  1 00:00:06 gw sshd[2051]: Connection closed by invalid user oracle 203.0.113.90 port 32051 [preauth]
+Jan  1 00:00:09 gw sshd[2052]: Invalid user postgres from 203.0.113.90 port 32052
+Jan  1 00:00:12 gw sshd[2052]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:00:15 gw sshd[2052]: Failed password for invalid user postgres from 203.0.113.90 port 32052 ssh2
+Jan  1 00:00:18 gw sshd[2052]: Connection closed by invalid user postgres 203.0.113.90 port 32052 [preauth]
+Jan  1 00:00:21 gw CRON[9035]: pam_unix(cron:session): session closed for user root
+Jan  1 00:00:24 gw sshd[2053]: Invalid user ubuntu from 203.0.113.7 port 32053
+Jan  1 00:00:27 gw sshd[2053]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Jan  1 00:00:30 gw sshd[2053]: Failed password for invalid user ubuntu from 203.0.113.7 port 32053 ssh2
+Jan  1 00:00:33 gw sshd[2053]: Connection closed by invalid user ubuntu 203.0.113.7 port 32053 [preauth]
+Jan  1 00:00:36 gw sshd[2054]: Invalid user git from 203.0.113.90 port 32054
+Jan  1 00:00:39 gw sshd[2054]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:00:42 gw sshd[2054]: Failed password for invalid user git from 203.0.113.90 port 32054 ssh2
+Jan  1 00:00:45 gw sshd[2054]: Connection closed by invalid user git 203.0.113.90 port 32054 [preauth]
+Jan  1 00:00:48 gw sshd[2055]: Invalid user git from 203.0.113.90 port 32055
+Jan  1 00:00:51 gw sshd[2055]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:00:54 gw sshd[2055]: Failed password for invalid user git from 203.0.113.90 port 32055 ssh2
+Jan  1 00:00:57 gw sshd[2055]: Connection closed by invalid user git 203.0.113.90 port 32055 [preauth]
+Jan  1 00:01:00 gw sshd[2056]: Invalid user oracle from 203.0.113.90 port 32056
+Jan  1 00:01:03 gw sshd[2056]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:01:06 gw sshd[2056]: Failed password for invalid user oracle from 203.0.113.90 port 32056 ssh2
+Jan  1 00:01:09 gw sshd[2056]: Connection closed by invalid user oracle 203.0.113.90 port 32056 [preauth]
+Jan  1 00:01:12 gw sshd[2057]: Invalid user oracle from 203.0.113.90 port 32057
+Jan  1 00:01:15 gw sshd[2057]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:01:18 gw sshd[2057]: Failed password for invalid user oracle from 203.0.113.90 port 32057 ssh2
+Jan  1 00:01:21 gw sshd[2057]: Connection closed by invalid user oracle 203.0.113.90 port 32057 [preauth]
+Jan  1 00:01:24 gw sshd[2058]: Invalid user test from 203.0.113.90 port 32058
+Jan  1 00:01:27 gw sshd[2058]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:01:30 gw sshd[2058]: Failed password for invalid user test from 203.0.113.90 port 32058 ssh2
+Jan  1 00:01:33 gw sshd[2058]: Connection closed by invalid user test 203.0.113.90 port 32058 [preauth]
+Jan  1 00:01:36 gw sshd[2059]: Invalid user oracle from 203.0.113.7 port 32059
+Jan  1 00:01:39 gw sshd[2059]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Jan  1 00:01:42 gw sshd[2059]: Failed password for invalid user oracle from 203.0.113.7 port 32059 ssh2
+Jan  1 00:01:45 gw sshd[2059]: Connection closed by invalid user oracle 203.0.113.7 port 32059 [preauth]
+Jan  1 00:01:48 gw sshd[2060]: Invalid user admin from 203.0.113.90 port 32060
+Jan  1 00:01:51 gw sshd[2060]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:01:54 gw sshd[2060]: Failed password for invalid user admin from 203.0.113.90 port 32060 ssh2
+Jan  1 00:01:57 gw sshd[2060]: Connection closed by invalid user admin 203.0.113.90 port 32060 [preauth]
+Jan  1 00:02:00 gw sshd[2061]: Invalid user git from 203.0.113.90 port 32061
+Jan  1 00:02:03 gw sshd[2061]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:02:06 gw sshd[2061]: Failed password for invalid user git from 203.0.113.90 port 32061 ssh2
+Jan  1 00:02:09 gw sshd[2061]: Connection closed by invalid user git 203.0.113.90 port 32061 [preauth]
+Jan  1 00:02:12 gw CRON[9042]: pam_unix(cron:session): session closed for user root
+Jan  1 00:02:15 gw sshd[2062]: Invalid user deploy from 203.0.113.90 port 32062
+Jan  1 00:02:18 gw sshd[2062]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:02:21 gw sshd[2062]: Failed password for invalid user deploy from 203.0.113.90 port 32062 ssh2
+Jan  1 00:02:24 gw sshd[2062]: Connection closed by invalid user deploy 203.0.113.90 port 32062 [preauth]
+Jan  1 00:02:27 gw sshd[2063]: Invalid user postgres from 203.0.113.90 port 32063
+Jan  1 00:02:30 gw sshd[2063]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:02:33 gw sshd[2063]: Failed password for invalid user postgres from 203.0.113.90 port 32063 ssh2
+Jan  1 00:02:36 gw sshd[2063]: Connection closed by invalid user postgres 203.0.113.90 port 32063 [preauth]
+Jan  1 00:02:39 gw sshd[2064]: Invalid user ubuntu from 203.0.113.90 port 32064
+Jan  1 00:02:42 gw sshd[2064]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:02:45 gw sshd[2064]: Failed password for invalid user ubuntu from 203.0.113.90 port 32064 ssh2
+Jan  1 00:02:48 gw sshd[2064]: Connection closed by invalid user ubuntu 203.0.113.90 port 32064 [preauth]
+Jan  1 00:02:51 gw sshd[2065]: Invalid user ubuntu from 203.0.113.7 port 32065
+Jan  1 00:02:54 gw sshd[2065]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Jan  1 00:02:57 gw sshd[2065]: Failed password for invalid user ubuntu from 203.0.113.7 port 32065 ssh2
+Jan  1 00:03:00 gw sshd[2065]: Connection closed by invalid user ubuntu 203.0.113.7 port 32065 [preauth]
+Jan  1 00:03:03 gw sshd[2066]: Invalid user git from 203.0.113.90 port 32066
+Jan  1 00:03:06 gw sshd[2066]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:03:09 gw sshd[2066]: Failed password for invalid user git from 203.0.113.90 port 32066 ssh2
+Jan  1 00:03:12 gw sshd[2066]: Connection closed by invalid user git 203.0.113.90 port 32066 [preauth]
+Jan  1 00:03:15 gw sshd[2067]: Invalid user ubuntu from 203.0.113.90 port 32067
+Jan  1 00:03:18 gw sshd[2067]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:03:21 gw sshd[2067]: Failed password for invalid user ubuntu from 203.0.113.90 port 32067 ssh2
+Jan  1 00:03:24 gw sshd[2067]: Connection closed by invalid user ubuntu 203.0.113.90 port 32067 [preauth]
+Jan  1 00:03:27 gw sshd[2068]: Invalid user oracle from 203.0.113.90 port 32068
+Jan  1 00:03:30 gw sshd[2068]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:03:33 gw sshd[2068]: Failed password for invalid user oracle from 203.0.113.90 port 32068 ssh2
+Jan  1 00:03:36 gw sshd[2068]: Connection closed by invalid user oracle 203.0.113.90 port 32068 [preauth]
+Jan  1 00:03:39 gw sshd[2069]: Invalid user admin from 203.0.113.90 port 32069
+Jan  1 00:03:42 gw sshd[2069]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:03:45 gw sshd[2069]: Failed password for invalid user admin from 203.0.113.90 port 32069 ssh2
+Jan  1 00:03:48 gw sshd[2069]: Connection closed by invalid user admin 203.0.113.90 port 32069 [preauth]
+Jan  1 00:03:51 gw CRON[9049]: pam_unix(cron:session): session closed for user root
+Jan  1 00:03:54 gw sshd[2070]: Invalid user ftpuser from 203.0.113.90 port 32070
+Jan  1 00:03:57 gw sshd[2070]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:04:00 gw sshd[2070]: Failed password for invalid user ftpuser from 203.0.113.90 port 32070 ssh2
+Jan  1 00:04:03 gw sshd[2070]: Connection closed by invalid user ftpuser 203.0.113.90 port 32070 [preauth]
+Jan  1 00:04:06 gw sshd[2071]: Invalid user oracle from 203.0.113.7 port 32071
+Jan  1 00:04:09 gw sshd[2071]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Jan  1 00:04:12 gw sshd[2071]: Failed password for invalid user oracle from 203.0.113.7 port 32071 ssh2
+Jan  1 00:04:15 gw sshd[2071]: Connection closed by invalid user oracle 203.0.113.7 port 32071 [preauth]
+Jan  1 00:04:18 gw sshd[2072]: Invalid user test from 203.0.113.90 port 32072
+Jan  1 00:04:21 gw sshd[2072]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:04:24 gw sshd[2072]: Failed password for invalid user test from 203.0.113.90 port 32072 ssh2
+Jan  1 00:04:27 gw sshd[2072]: Connection closed by invalid user test 203.0.113.90 port 32072 [preauth]
+Jan  1 00:04:30 gw sshd[2073]: Invalid user oracle from 203.0.113.90 port 32073
+Jan  1 00:04:33 gw sshd[2073]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:04:36 gw sshd[2073]: Failed password for invalid user oracle from 203.0.113.90 port 32073 ssh2
+Jan  1 00:04:39 gw sshd[2073]: Connection closed by invalid user oracle 203.0.113.90 port 32073 [preauth]
+Jan  1 00:04:42 gw sshd[2074]: Invalid user ftpuser from 203.0.113.90 port 32074
+Jan  1 00:04:45 gw sshd[2074]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:04:48 gw sshd[2074]: Failed password for invalid user ftpuser from 203.0.113.90 port 32074 ssh2
+Jan  1 00:04:51 gw sshd[2074]: Connection closed by invalid user ftpuser 203.0.113.90 port 32074 [preauth]
+Jan  1 00:04:54 gw sshd[2075]: Invalid user git from 203.0.113.90 port 32075
+Jan  1 00:04:57 gw sshd[2075]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:05:00 gw sshd[2075]: Failed password for invalid user git from 203.0.113.90 port 32075 ssh2
+Jan  1 00:05:03 gw sshd[2075]: Connection closed by invalid user git 203.0.113.90 port 32075 [preauth]
+Jan  1 00:05:06 gw sshd[2076]: Invalid user git from 203.0.113.90 port 32076
+Jan  1 00:05:09 gw sshd[2076]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:05:12 gw sshd[2076]: Failed password for invalid user git from 203.0.113.90 port 32076 ssh2
+Jan  1 00:05:15 gw sshd[2076]: Connection closed by invalid user git 203.0.113.90 port 32076 [preauth]
+Jan  1 00:05:18 gw sshd[2077]: Invalid user ubuntu from 203.0.113.7 port 32077
+Jan  1 00:05:21 gw sshd[2077]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7
+Jan  1 00:05:24 gw sshd[2077]: Failed password for invalid user ubuntu from 203.0.113.7 port 32077 ssh2
+Jan  1 00:05:27 gw sshd[2077]: Connection closed by invalid user ubuntu 203.0.113.7 port 32077 [preauth]
+Jan  1 00:05:30 gw sshd[2078]: Invalid user test from 203.0.113.90 port 32078
+Jan  1 00:05:33 gw sshd[2078]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:05:36 gw sshd[2078]: Failed password for invalid user test from 203.0.113.90 port 32078 ssh2
+Jan  1 00:05:39 gw sshd[2078]: Connection closed by invalid user test 203.0.113.90 port 32078 [preauth]
+Jan  1 00:05:42 gw CRON[9056]: pam_unix(cron:session): session closed for user root
+Jan  1 00:05:45 gw sshd[2079]: Invalid user ftpuser from 203.0.113.90 port 32079
+Jan  1 00:05:48 gw sshd[2079]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:05:51 gw sshd[2079]: Failed password for invalid user ftpuser from 203.0.113.90 port 32079 ssh2
+Jan  1 00:05:54 gw sshd[2079]: Connection closed by invalid user ftpuser 203.0.113.90 port 32079 [preauth]
+Jan  1 00:05:57 gw sshd[2080]: Invalid user oracle from 203.0.113.90 port 32080
+Jan  1 00:06:00 gw sshd[2080]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:06:03 gw sshd[2080]: Failed password for invalid user oracle from 203.0.113.90 port 32080 ssh2
+Jan  1 00:06:06 gw sshd[2080]: Connection closed by invalid user oracle 203.0.113.90 port 32080 [preauth]
+Jan  1 00:06:09 gw sshd[2081]: Invalid user oracle from 203.0.113.90 port 32081
+Jan  1 00:06:12 gw sshd[2081]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.90
+Jan  1 00:06:15 gw sshd[2081]: Failed password for invalid user oracle from 203.0.113.90 port 32081 ssh2
+Jan  1 00:06:18 gw sshd[2081]: Connection closed by invalid user oracle 203.0.113.90 port 32081 [preauth]
+Jan  1 00:06:21 gw sshd[2082]: Failed password for svc from 203.0.113.7 port 40001 ssh2
+Jan  1 00:06:24 gw sshd[2082]: message repeated 5 times: [ Failed password for svc from 203.0.113.7 port 40001 ssh2]
+Jan  1 00:06:27 gw sshd[2082]: error: maximum authentication attempts exceeded for svc from 203.0.113.7 port 40001 ssh2 [preauth]
+Jan  1 00:06:30 gw sshd[2082]: Disconnecting authenticating user svc 203.0.113.7 port 40001: Too many authentication failures [preauth]
+Jan  1 00:06:33 gw sshd[8001]: Accepted password for sam from 198.51.100.23 port 52001 ssh2
+Jan  1 00:06:36 gw sshd[8001]: pam_unix(sshd:session): session opened for user sam(uid=1000) by (uid=0)
+Jan  1 00:06:39 gw sshd[8002]: Accepted password for svc from 203.0.113.7 port 40002 ssh2
+Jan  1 00:06:42 gw sshd[8002]: pam_unix(sshd:session): session opened for user svc(uid=1000) by (uid=0)
+Jan  1 00:06:45 gw sshd[8003]: Accepted publickey for ines from 192.0.2.20 port 52003 ssh2: ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000
+Jan  1 00:06:48 gw sshd[8003]: pam_unix(sshd:session): session opened for user ines(uid=1000) by (uid=0)
+Jan  1 00:06:51 gw sshd[2083]: pam_unix(sshd:auth): authentication failure; logname= uid=0 euid=0 tty=ssh ruser= rhost=203.0.113.7  user=root
+Jan  1 00:06:54 gw sshd[2083]: Failed password for root from 203.0.113.7 port 32083 ssh2
+Jan  1 00:06:57 gw sshd[2083]: Connection closed by authenticating user root 203.0.113.7 port 32083 [preauth]

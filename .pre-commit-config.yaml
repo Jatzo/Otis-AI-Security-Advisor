@@ -21,7 +21,8 @@ repos:
         exclude: ^docs/demo/corpus(-\d{4}-\d{2}-\d{2})?\.json$
       # The playbook text is hashed byte for byte in data/playbooks/manifest.json, so a hook that
       # rewrites it breaks the hashes. It is third-party text, trailing spaces and all.
+      # The made-up SSH logs hold odd bytes on purpose and are hashed too.
       - id: end-of-file-fixer
-        exclude: ^data/playbooks/text/
+        exclude: ^(data/playbooks/text|data/log-samples|eval-logs)/
       - id: trailing-whitespace
-        exclude: ^data/playbooks/text/
+        exclude: ^(data/playbooks/text|data/log-samples|eval-logs)/

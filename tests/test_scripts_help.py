@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = [
     "make_brief", "make_figures", "make_replay_gif", "make_search_gif", "count_package_tokens",
     "split_reserve", "draw_gold_sample", "measure_ingest_check", "scan_records",
-    "replay_poison_fix",
+    "replay_poison_fix", "score_logs", "make_dev_logs",
 ]  # fmt: skip
 
 

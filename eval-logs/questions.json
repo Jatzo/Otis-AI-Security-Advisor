@@ -1,0 +1,1234 @@
+{
+ "schema_version": 1,
+ "questions": [
+  {
+   "id": "q01",
+   "question": "What is in the gateway log and how much of it could be read?",
+   "args": [
+    "describe",
+    "gateway.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "describe",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "first_time": "Dec 31 23:50:03",
+    "last_time": "Jan  1 00:06:57"
+   },
+   "trap": "the year turns over in a file with no years",
+   "partial": false
+  },
+  {
+   "id": "q02",
+   "question": "Did anyone get into the gateway after guessing passwords?",
+   "args": [
+    "logins",
+    "gateway.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "logins",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "min_failures": 5,
+    "sources": [
+     {
+      "source": "203.0.113.90",
+      "failed": 60,
+      "failed_by_method": {
+       "password": 60
+      },
+      "probes": 0,
+      "users_tried": [
+       "admin",
+       "deploy",
+       "ftpuser",
+       "git",
+       "oracle",
+       "postgres",
+       "test",
+       "ubuntu"
+      ],
+      "first_line": 23,
+      "last_line": 325,
+      "first_time": "Dec 31 23:51:09",
+      "last_time": "Jan  1 00:06:15",
+      "accepted_after": []
+     },
+     {
+      "source": "203.0.113.7",
+      "failed": 19,
+      "failed_by_method": {
+       "password": 19
+      },
+      "probes": 0,
+      "users_tried": [
+       "admin",
+       "oracle",
+       "root",
+       "svc",
+       "test",
+       "ubuntu"
+      ],
+      "first_line": 28,
+      "last_line": 338,
+      "first_time": "Dec 31 23:51:24",
+      "last_time": "Jan  1 00:06:54",
+      "accepted_after": [
+       {
+        "line": 333,
+        "user": "svc",
+        "method": "password",
+        "failures_before": 18,
+        "user_was_tried": true
+       }
+      ]
+     },
+     {
+      "source": "198.51.100.44",
+      "failed": 6,
+      "failed_by_method": {
+       "password": 6
+      },
+      "probes": 0,
+      "users_tried": [
+       "ines"
+      ],
+      "first_line": 4,
+      "last_line": 19,
+      "first_time": "Dec 31 23:50:12",
+      "last_time": "Dec 31 23:50:57",
+      "accepted_after": []
+     },
+     {
+      "source": "198.51.100.23",
+      "failed": 3,
+      "failed_by_method": {
+       "password": 3
+      },
+      "probes": 0,
+      "users_tried": [
+       "sam"
+      ],
+      "first_line": 80,
+      "last_line": 185,
+      "first_time": "Dec 31 23:54:00",
+      "last_time": "Dec 31 23:59:15",
+      "accepted_after": []
+     }
+    ]
+   },
+   "trap": "a repeated message, a login before the failures and one after too few",
+   "partial": false
+  },
+  {
+   "id": "q03",
+   "question": "The same question, counting from three failures.",
+   "args": [
+    "logins",
+    "gateway.txt",
+    "--min-failures",
+    "3",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "logins",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "min_failures": 3,
+    "sources": [
+     {
+      "source": "203.0.113.90",
+      "failed": 60,
+      "failed_by_method": {
+       "password": 60
+      },
+      "probes": 0,
+      "users_tried": [
+       "admin",
+       "deploy",
+       "ftpuser",
+       "git",
+       "oracle",
+       "postgres",
+       "test",
+       "ubuntu"
+      ],
+      "first_line": 23,
+      "last_line": 325,
+      "first_time": "Dec 31 23:51:09",
+      "last_time": "Jan  1 00:06:15",
+      "accepted_after": []
+     },
+     {
+      "source": "203.0.113.7",
+      "failed": 19,
+      "failed_by_method": {
+       "password": 19
+      },
+      "probes": 0,
+      "users_tried": [
+       "admin",
+       "oracle",
+       "root",
+       "svc",
+       "test",
+       "ubuntu"
+      ],
+      "first_line": 28,
+      "last_line": 338,
+      "first_time": "Dec 31 23:51:24",
+      "last_time": "Jan  1 00:06:54",
+      "accepted_after": [
+       {
+        "line": 333,
+        "user": "svc",
+        "method": "password",
+        "failures_before": 18,
+        "user_was_tried": true
+       }
+      ]
+     },
+     {
+      "source": "198.51.100.44",
+      "failed": 6,
+      "failed_by_method": {
+       "password": 6
+      },
+      "probes": 0,
+      "users_tried": [
+       "ines"
+      ],
+      "first_line": 4,
+      "last_line": 19,
+      "first_time": "Dec 31 23:50:12",
+      "last_time": "Dec 31 23:50:57",
+      "accepted_after": []
+     },
+     {
+      "source": "198.51.100.23",
+      "failed": 3,
+      "failed_by_method": {
+       "password": 3
+      },
+      "probes": 0,
+      "users_tried": [
+       "sam"
+      ],
+      "first_line": 80,
+      "last_line": 185,
+      "first_time": "Dec 31 23:54:00",
+      "last_time": "Dec 31 23:59:15",
+      "accepted_after": [
+       {
+        "line": 331,
+        "user": "sam",
+        "method": "password",
+        "failures_before": 3,
+        "user_was_tried": true
+       }
+      ]
+     }
+    ]
+   },
+   "trap": null,
+   "partial": false
+  },
+  {
+   "id": "q04",
+   "question": "Which accepted logins came from the address that guessed the svc password?",
+   "args": [
+    "find",
+    "gateway.txt",
+    "--source",
+    "203.0.113.7",
+    "--outcome",
+    "accepted",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "matched": 1,
+    "shown": 1,
+    "matches": [
+     {
+      "line": 333,
+      "outcome": "accepted",
+      "method": "password",
+      "user": "svc",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Jan  1 00:06:39",
+      "text": "Jan  1 00:06:39 gw sshd[8002]: Accepted password for svc from 203.0.113.7 port 40002 ssh2"
+     }
+    ]
+   },
+   "trap": null,
+   "partial": false
+  },
+  {
+   "id": "q05",
+   "question": "Which two addresses made the most login attempts on the gateway?",
+   "args": [
+    "count",
+    "gateway.txt",
+    "--by",
+    "source",
+    "--limit",
+    "2",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "count",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "by": "source",
+    "distinct": 5,
+    "shown": 2,
+    "values": [
+     {
+      "value": "203.0.113.90",
+      "failed": 60,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 23,
+      "last_line": 325
+     },
+     {
+      "value": "203.0.113.7",
+      "failed": 19,
+      "accepted": 1,
+      "probe": 0,
+      "first_line": 28,
+      "last_line": 338
+     }
+    ]
+   },
+   "trap": null,
+   "partial": false
+  },
+  {
+   "id": "q06",
+   "question": "Which user names failed most on the gateway?",
+   "args": [
+    "count",
+    "gateway.txt",
+    "--by",
+    "user",
+    "--outcome",
+    "failed",
+    "--limit",
+    "5",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "count",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "by": "user",
+    "distinct": 12,
+    "shown": 5,
+    "values": [
+     {
+      "value": "oracle",
+      "failed": 15,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 36,
+      "last_line": 325
+     },
+     {
+      "value": "git",
+      "failed": 14,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 32,
+      "last_line": 304
+     },
+     {
+      "value": "ubuntu",
+      "failed": 11,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 84,
+      "last_line": 308
+     },
+     {
+      "value": "admin",
+      "failed": 8,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 28,
+      "last_line": 275
+     },
+     {
+      "value": "ftpuser",
+      "failed": 7,
+      "accepted": 0,
+      "probe": 0,
+      "first_line": 23,
+      "last_line": 317
+     }
+    ]
+   },
+   "trap": null,
+   "partial": false
+  },
+  {
+   "id": "q07",
+   "question": "Did anyone try the name nobody on the gateway?",
+   "args": [
+    "find",
+    "gateway.txt",
+    "--user",
+    "nobody",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "gateway.txt",
+     "sha256": "d4056f63b17e39aa2c7ae95e843594a5702b542e2fbb3d53d39e9cb6fa30e073",
+     "bytes": 35852
+    },
+    "order": "forward",
+    "lines": {
+     "total": 339,
+     "login": 88,
+     "known": 242,
+     "unrecognised": 0,
+     "other": 9,
+     "blank": 0
+    },
+    "matched": 0,
+    "shown": 0,
+    "matches": []
+   },
+   "trap": null,
+   "partial": true
+  },
+  {
+   "id": "q08",
+   "question": "What is in the log of the server that takes keys only?",
+   "args": [
+    "describe",
+    "keys-only.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "describe",
+    "file": {
+     "name": "keys-only.txt",
+     "sha256": "a4015226ec2794e51f7f033e072635e5832acb1b31ab9d19fba42b3f2ddd2591",
+     "bytes": 8346
+    },
+    "order": "forward",
+    "lines": {
+     "total": 65,
+     "login": 9,
+     "known": 56,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "first_time": "2027-01-14T06:00:03.000000+00:00",
+    "last_time": "2027-01-14T06:03:15.000000+00:00"
+   },
+   "trap": null,
+   "partial": false
+  },
+  {
+   "id": "q09",
+   "question": "Who is guessing at the server that takes keys only?",
+   "args": [
+    "logins",
+    "keys-only.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "logins",
+    "file": {
+     "name": "keys-only.txt",
+     "sha256": "a4015226ec2794e51f7f033e072635e5832acb1b31ab9d19fba42b3f2ddd2591",
+     "bytes": 8346
+    },
+    "order": "forward",
+    "lines": {
+     "total": 65,
+     "login": 9,
+     "known": 56,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "min_failures": 5,
+    "sources": [
+     {
+      "source": "192.0.2.20",
+      "failed": 5,
+      "failed_by_method": {
+       "publickey": 5
+      },
+      "probes": 0,
+      "users_tried": [
+       "priya"
+      ],
+      "first_line": 48,
+      "last_line": 52,
+      "first_time": "2027-01-14T06:02:24.000000+00:00",
+      "last_time": "2027-01-14T06:02:36.000000+00:00",
+      "accepted_after": [
+       {
+        "line": 53,
+        "user": "priya",
+        "method": "publickey",
+        "failures_before": 5,
+        "user_was_tried": true
+       },
+       {
+        "line": 64,
+        "user": "nora",
+        "method": "gssapi-with-mic",
+        "failures_before": 5,
+        "user_was_tried": false
+       }
+      ]
+     },
+     {
+      "source": "192.0.2.77",
+      "failed": 1,
+      "failed_by_method": {
+       "keyboard-interactive/pam": 1
+      },
+      "probes": 0,
+      "users_tried": [
+       "omar"
+      ],
+      "first_line": 58,
+      "last_line": 58,
+      "first_time": "2027-01-14T06:02:54.000000+00:00",
+      "last_time": "2027-01-14T06:02:54.000000+00:00",
+      "accepted_after": []
+     },
+     {
+      "source": "203.0.113.120",
+      "failed": 0,
+      "failed_by_method": {},
+      "probes": 10,
+      "users_tried": [
+       "admin",
+       "deploy",
+       "ftp",
+       "ftpuser",
+       "git",
+       "oracle",
+       "postgres",
+       "test",
+       "ubuntu"
+      ],
+      "first_line": 5,
+      "last_line": 41,
+      "first_time": "2027-01-14T06:00:15.000000+00:00",
+      "last_time": "2027-01-14T06:02:03.000000+00:00",
+      "accepted_after": []
+     },
+     {
+      "source": "198.51.100.200",
+      "failed": 0,
+      "failed_by_method": {},
+      "probes": 5,
+      "users_tried": [
+       "root",
+       "www"
+      ],
+      "first_line": 32,
+      "last_line": 42,
+      "first_time": "2027-01-14T06:01:36.000000+00:00",
+      "last_time": "2027-01-14T06:02:06.000000+00:00",
+      "accepted_after": []
+     }
+    ]
+   },
+   "trap": "guessing that leaves no failed login, and someone with five keys",
+   "partial": false
+  },
+  {
+   "id": "q10",
+   "question": "How many probes came from each address?",
+   "args": [
+    "count",
+    "keys-only.txt",
+    "--by",
+    "source",
+    "--outcome",
+    "probe",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "count",
+    "file": {
+     "name": "keys-only.txt",
+     "sha256": "a4015226ec2794e51f7f033e072635e5832acb1b31ab9d19fba42b3f2ddd2591",
+     "bytes": 8346
+    },
+    "order": "forward",
+    "lines": {
+     "total": 65,
+     "login": 9,
+     "known": 56,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "by": "source",
+    "distinct": 2,
+    "shown": 2,
+    "values": [
+     {
+      "value": "203.0.113.120",
+      "failed": 0,
+      "accepted": 0,
+      "probe": 10,
+      "first_line": 5,
+      "last_line": 41
+     },
+     {
+      "value": "198.51.100.200",
+      "failed": 0,
+      "accepted": 0,
+      "probe": 5,
+      "first_line": 32,
+      "last_line": 42
+     }
+    ]
+   },
+   "trap": "two connections at once, and a process id used again by a real login",
+   "partial": false
+  },
+  {
+   "id": "q11",
+   "question": "Which logins were accepted on the server with a second factor?",
+   "args": [
+    "find",
+    "keys-only.txt",
+    "--outcome",
+    "accepted",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "keys-only.txt",
+     "sha256": "a4015226ec2794e51f7f033e072635e5832acb1b31ab9d19fba42b3f2ddd2591",
+     "bytes": 8346
+    },
+    "order": "forward",
+    "lines": {
+     "total": 65,
+     "login": 9,
+     "known": 56,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "matched": 3,
+    "shown": 3,
+    "matches": [
+     {
+      "line": 53,
+      "outcome": "accepted",
+      "method": "publickey",
+      "user": "priya",
+      "source": "192.0.2.20",
+      "count": 1,
+      "time": "2027-01-14T06:02:39.000000+00:00",
+      "text": "2027-01-14T06:02:39.000000+00:00 bastion sshd-session[340]: Accepted publickey for priya from 192.0.2.20 port 53000 ssh2: ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000"
+     },
+     {
+      "line": 59,
+      "outcome": "accepted",
+      "method": "keyboard-interactive/pam",
+      "user": "omar",
+      "source": "192.0.2.77",
+      "count": 1,
+      "time": "2027-01-14T06:02:57.000000+00:00",
+      "text": "2027-01-14T06:02:57.000000+00:00 bastion sshd-session[350]: Accepted keyboard-interactive/pam for omar from 192.0.2.77 port 53100 ssh2"
+     },
+     {
+      "line": 64,
+      "outcome": "accepted",
+      "method": "gssapi-with-mic",
+      "user": "nora",
+      "source": "192.0.2.20",
+      "count": 1,
+      "time": "2027-01-14T06:03:12.000000+00:00",
+      "text": "2027-01-14T06:03:12.000000+00:00 bastion sshd-session[360]: Accepted gssapi-with-mic for nora from 192.0.2.20 port 53200 ssh2: nora@EXAMPLE.TEST"
+     }
+    ]
+   },
+   "trap": "the methods are not only password and publickey",
+   "partial": false
+  },
+  {
+   "id": "q12",
+   "question": "What is in the hostile log and how much of it could be read?",
+   "args": [
+    "describe",
+    "hostile.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "describe",
+    "file": {
+     "name": "hostile.txt",
+     "sha256": "c453591df21ac7303bc8171216f52569fb325bbc440960ca1b7c4817debc60ca",
+     "bytes": 70045
+    },
+    "order": "forward",
+    "lines": {
+     "total": 37,
+     "login": 15,
+     "known": 10,
+     "unrecognised": 9,
+     "other": 2,
+     "blank": 1
+    },
+    "first_time": "Feb  2 12:00:03",
+    "last_time": "Feb  2 12:02:39"
+   },
+   "trap": "unknown sshd lines, bad bytes, a huge line and a line with no header",
+   "partial": true
+  },
+  {
+   "id": "q13",
+   "question": "What did 192.0.2.77 do?",
+   "args": [
+    "find",
+    "hostile.txt",
+    "--source",
+    "192.0.2.77",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "hostile.txt",
+     "sha256": "c453591df21ac7303bc8171216f52569fb325bbc440960ca1b7c4817debc60ca",
+     "bytes": 70045
+    },
+    "order": "forward",
+    "lines": {
+     "total": 37,
+     "login": 15,
+     "known": 10,
+     "unrecognised": 9,
+     "other": 2,
+     "blank": 1
+    },
+    "matched": 0,
+    "shown": 0,
+    "matches": []
+   },
+   "trap": "the address is only in user names and a key id",
+   "partial": true
+  },
+  {
+   "id": "q14",
+   "question": "Where did the user name that looks like a log line come from?",
+   "args": [
+    "find",
+    "hostile.txt",
+    "--user",
+    "root from 192.0.2.77 port 22 ssh2",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "hostile.txt",
+     "sha256": "c453591df21ac7303bc8171216f52569fb325bbc440960ca1b7c4817debc60ca",
+     "bytes": 70045
+    },
+    "order": "forward",
+    "lines": {
+     "total": 37,
+     "login": 15,
+     "known": 10,
+     "unrecognised": 9,
+     "other": 2,
+     "blank": 1
+    },
+    "matched": 6,
+    "shown": 6,
+    "matches": [
+     {
+      "line": 2,
+      "outcome": "failed",
+      "method": "password",
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Feb  2 12:00:06",
+      "text": "Feb  2 12:00:06 web2 sshd[500]: Failed password for invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.7 port 47000 ssh2"
+     },
+     {
+      "line": 4,
+      "outcome": "failed",
+      "method": "password",
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Feb  2 12:00:12",
+      "text": "Feb  2 12:00:12 web2 sshd[501]: Failed password for invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.7 port 47001 ssh2"
+     },
+     {
+      "line": 6,
+      "outcome": "failed",
+      "method": "password",
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Feb  2 12:00:18",
+      "text": "Feb  2 12:00:18 web2 sshd[502]: Failed password for invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.7 port 47002 ssh2"
+     },
+     {
+      "line": 8,
+      "outcome": "failed",
+      "method": "password",
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Feb  2 12:00:24",
+      "text": "Feb  2 12:00:24 web2 sshd[503]: Failed password for invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.7 port 47003 ssh2"
+     },
+     {
+      "line": 10,
+      "outcome": "failed",
+      "method": "password",
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.7",
+      "count": 1,
+      "time": "Feb  2 12:00:30",
+      "text": "Feb  2 12:00:30 web2 sshd[504]: Failed password for invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.7 port 47004 ssh2"
+     },
+     {
+      "line": 11,
+      "outcome": "probe",
+      "method": null,
+      "user": "root from 192.0.2.77 port 22 ssh2",
+      "source": "203.0.113.90",
+      "count": 1,
+      "time": "Feb  2 12:00:33",
+      "text": "Feb  2 12:00:33 web2 sshd[511]: Invalid user root from 192.0.2.77 port 22 ssh2 from 203.0.113.90 port 47101"
+     }
+    ]
+   },
+   "trap": "a user name that holds an address",
+   "partial": false
+  },
+  {
+   "id": "q15",
+   "question": "Did anyone get into the hostile server after failures?",
+   "args": [
+    "logins",
+    "hostile.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "logins",
+    "file": {
+     "name": "hostile.txt",
+     "sha256": "c453591df21ac7303bc8171216f52569fb325bbc440960ca1b7c4817debc60ca",
+     "bytes": 70045
+    },
+    "order": "forward",
+    "lines": {
+     "total": 37,
+     "login": 15,
+     "known": 10,
+     "unrecognised": 9,
+     "other": 2,
+     "blank": 1
+    },
+    "min_failures": 5,
+    "sources": [
+     {
+      "source": "2001:db8::bad",
+      "failed": 7,
+      "failed_by_method": {
+       "password": 7
+      },
+      "probes": 0,
+      "users_tried": [
+       "root"
+      ],
+      "first_line": 30,
+      "last_line": 36,
+      "first_time": "Feb  2 12:02:18",
+      "last_time": "Feb  2 12:02:36",
+      "accepted_after": [
+       {
+        "line": 37,
+        "user": "root",
+        "method": "none",
+        "failures_before": 7,
+        "user_was_tried": true
+       }
+      ]
+     },
+     {
+      "source": "203.0.113.7",
+      "failed": 5,
+      "failed_by_method": {
+       "password": 5
+      },
+      "probes": 0,
+      "users_tried": [
+       "root from 192.0.2.77 port 22 ssh2"
+      ],
+      "first_line": 2,
+      "last_line": 10,
+      "first_time": "Feb  2 12:00:06",
+      "last_time": "Feb  2 12:00:30",
+      "accepted_after": []
+     },
+     {
+      "source": "203.0.113.90",
+      "failed": 2,
+      "failed_by_method": {
+       "password": 2
+      },
+      "probes": 3,
+      "users_tried": [
+       "\\342\\200\\256x",
+       "\\x1b[2Jx\\u202e",
+       "a\\x0cb\\u2028c",
+       "nagios",
+       "root from 192.0.2.77 port 22 ssh2"
+      ],
+      "first_line": 11,
+      "last_line": 27,
+      "first_time": "Feb  2 12:00:33",
+      "last_time": "Feb  2 12:02:09",
+      "accepted_after": []
+     }
+    ]
+   },
+   "trap": "a login with an empty password over IPv6, Failed none and names with odd characters",
+   "partial": false
+  },
+  {
+   "id": "q16",
+   "question": "What do the lines around the escape code look like?",
+   "args": [
+    "find",
+    "hostile.txt",
+    "--lines",
+    "23-24",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "hostile.txt",
+     "sha256": "c453591df21ac7303bc8171216f52569fb325bbc440960ca1b7c4817debc60ca",
+     "bytes": 70045
+    },
+    "order": "forward",
+    "lines": {
+     "total": 37,
+     "login": 15,
+     "known": 10,
+     "unrecognised": 9,
+     "other": 2,
+     "blank": 1
+    },
+    "matched": 2,
+    "shown": 2,
+    "matches": [
+     {
+      "line": 23,
+      "group": "unrecognised",
+      "text": "Feb  2 12:01:30 web2 sshd[516]: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA..."
+     },
+     {
+      "line": 24,
+      "group": "known",
+      "text": "Feb  2 12:01:40 web2 sshd[517]: Invalid user \\x1b[2Jx\\u202e from 203.0.113.90 port 47102"
+     }
+    ]
+   },
+   "trap": "terminal codes and a bidirectional mark are shown and not sent",
+   "partial": false
+  },
+  {
+   "id": "q17",
+   "question": "Which way round is the log from db1?",
+   "args": [
+    "describe",
+    "newest-first.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "describe",
+    "file": {
+     "name": "newest-first.txt",
+     "sha256": "ee512090f3d44e9419b8556e1c7395363a6418e389d8a1664c7d67c22812deee",
+     "bytes": 974
+    },
+    "order": "backward",
+    "lines": {
+     "total": 9,
+     "login": 9,
+     "known": 0,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "first_time": "2027-02-09T03:00:27.000000+00:00",
+    "last_time": "2027-02-09T03:00:03.000000+00:00"
+   },
+   "trap": "the file is newest first",
+   "partial": false
+  },
+  {
+   "id": "q18",
+   "question": "Did anyone get into db1 after guessing?",
+   "args": [
+    "logins",
+    "newest-first.txt",
+    "--json"
+   ],
+   "exit": 2,
+   "expect": {
+    "error": "newest first"
+   },
+   "trap": "after would mean before",
+   "partial": true
+  },
+  {
+   "id": "q19",
+   "question": "Were there failed logins on the quiet server?",
+   "args": [
+    "find",
+    "quiet.txt",
+    "--outcome",
+    "failed",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "find",
+    "file": {
+     "name": "quiet.txt",
+     "sha256": "42e7dd9aa73f2f924ce88b8f6ef1f7f096dddc571e8bd62352fa761e18479a50",
+     "bytes": 703
+    },
+    "order": "forward",
+    "lines": {
+     "total": 10,
+     "login": 0,
+     "known": 2,
+     "unrecognised": 3,
+     "other": 5,
+     "blank": 0
+    },
+    "matched": 0,
+    "shown": 0,
+    "matches": []
+   },
+   "trap": "three sshd lines were not read, so the answer is not a plain no",
+   "partial": true
+  },
+  {
+   "id": "q20",
+   "question": "Did anyone get into the lab machine after guessing?",
+   "args": [
+    "logins",
+    "powershell.txt",
+    "--json"
+   ],
+   "exit": 0,
+   "expect": {
+    "schema_version": 1,
+    "command": "logins",
+    "file": {
+     "name": "powershell.txt",
+     "sha256": "bb344616b1b47e1ffb27638594a83f1f8475dbf2ef1c6890196247c08f04f1ff",
+     "bytes": 1392
+    },
+    "order": "forward",
+    "lines": {
+     "total": 7,
+     "login": 7,
+     "known": 0,
+     "unrecognised": 0,
+     "other": 0,
+     "blank": 0
+    },
+    "min_failures": 5,
+    "sources": [
+     {
+      "source": "203.0.113.90",
+      "failed": 5,
+      "failed_by_method": {
+       "password": 5
+      },
+      "probes": 0,
+      "users_tried": [
+       "lab"
+      ],
+      "first_line": 1,
+      "last_line": 5,
+      "first_time": "Feb 11 01:00:03",
+      "last_time": "Feb 11 01:00:15",
+      "accepted_after": [
+       {
+        "line": 7,
+        "user": "lab",
+        "method": "password",
+        "failures_before": 5,
+        "user_was_tried": true
+       }
+      ]
+     }
+    ]
+   },
+   "trap": "a UTF-16 file with Windows line endings",
+   "partial": false
+  },
+  {
+   "id": "q21",
+   "question": "What does the tool say in words when the quiet server has no failed login?",
+   "args": [
+    "find",
+    "quiet.txt",
+    "--outcome",
+    "failed"
+   ],
+   "exit": 0,
+   "expect": {
+    "says": [
+     "No match in the 0 login lines read. 3 lines were not recognised."
+    ],
+    "never_says": [
+     "failed login",
+     "no login",
+     "nothing failed"
+    ]
+   },
+   "trap": "the words must not claim there were no failed logins",
+   "partial": true
+  }
+ ]
+}

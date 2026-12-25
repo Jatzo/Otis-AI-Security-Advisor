@@ -28,3 +28,5 @@ data/tools/
 data/rest_cache/
 data/embeddings/
 eval/results/spotcheck-sheet-*.html
+# Real logs, for the log tools. They never go in the repository.
+private-logs/

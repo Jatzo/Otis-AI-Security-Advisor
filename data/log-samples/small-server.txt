@@ -1,0 +1,27 @@
+Nov  3 08:00:03 web1 sshd[700]: Server listening on 0.0.0.0 port 22.
+Nov  3 08:00:06 web1 CRON[801]: pam_unix(cron:session): session closed for user root
+Nov  3 08:00:09 web1 sshd[810]: Accepted publickey for maya from 192.0.2.10 port 50122 ssh2: ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000
+Nov  3 08:00:12 web1 sshd[810]: pam_unix(sshd:session): session opened for user maya(uid=1000) by (uid=0)
+Nov  3 08:00:15 web1 sshd[822]: Failed password for tom from 192.0.2.10 port 50140 ssh2
+Nov  3 08:00:18 web1 sshd[822]: Accepted password for tom from 192.0.2.10 port 50140 ssh2
+Nov  3 08:00:21 web1 sshd[822]: pam_unix(sshd:session): session opened for user tom(uid=1000) by (uid=0)
+Nov  3 08:00:24 web1 sshd[900]: Invalid user admin from 203.0.113.50 port 41000
+Nov  3 08:00:27 web1 sshd[900]: Failed password for invalid user admin from 203.0.113.50 port 41000 ssh2
+Nov  3 08:00:30 web1 sshd[900]: Connection closed by invalid user admin 203.0.113.50 port 41000 [preauth]
+Nov  3 08:00:33 web1 sshd[901]: Invalid user test from 203.0.113.50 port 41001
+Nov  3 08:00:36 web1 sshd[901]: Failed password for invalid user test from 203.0.113.50 port 41001 ssh2
+Nov  3 08:00:39 web1 sshd[901]: Connection closed by invalid user test 203.0.113.50 port 41001 [preauth]
+Nov  3 08:00:42 web1 sshd[902]: Invalid user oracle from 203.0.113.50 port 41002
+Nov  3 08:00:45 web1 sshd[902]: Failed password for invalid user oracle from 203.0.113.50 port 41002 ssh2
+Nov  3 08:00:48 web1 sshd[902]: Connection closed by invalid user oracle 203.0.113.50 port 41002 [preauth]
+Nov  3 08:00:51 web1 sshd[910]: Failed password for backup from 203.0.113.50 port 41010 ssh2
+Nov  3 08:00:54 web1 sshd[910]: message repeated 4 times: [ Failed password for backup from 203.0.113.50 port 41010 ssh2]
+Nov  3 08:00:57 web1 sshd[911]: Accepted password for backup from 203.0.113.50 port 41011 ssh2
+Nov  3 08:01:00 web1 sshd[911]: pam_unix(sshd:session): session opened for user backup(uid=1000) by (uid=0)
+
+Nov  3 08:01:03 web1 sshd[915]: Failed password for invalid user root from 192.0.2.10 port 22 ssh2 from 203.0.113.50 port 41015 ssh2
+Nov  3 08:01:06 web1 sshd[920]: Invalid user pi from 198.51.100.9 port 33001
+Nov  3 08:01:09 web1 sshd[920]: Connection closed by invalid user pi 198.51.100.9 port 33001 [preauth]
+Nov  3 08:01:12 web1 sshd[921]: Connection closed by authenticating user root 198.51.100.9 port 33002 [preauth]
+Nov  3 08:01:15 web1 sshd[922]: Failed none for invalid user guest from 198.51.100.9 port 33003 ssh2
+Nov  3 08:01:18 web1 sshd[930]: a message this list does not hold

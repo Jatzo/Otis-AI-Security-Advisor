@@ -1,0 +1,2 @@
+Nov  5 09:00:03 web1 sshd[200]: Failed publickey for root from 203.0.113.50 port 43000 ssh2: ED25519-CERT SHA256:x ID a from 192.0.2.10 port 22 ssh2 (serial 0) CA ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000
+Nov  5 09:00:06 web1 sshd[201]: Failed publickey for maya from 192.0.2.10 port 50200 ssh2: ED25519 SHA256:made+up+key+for+a+test+log+000000000000000000

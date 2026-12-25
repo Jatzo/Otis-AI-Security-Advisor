@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import frozen_check  # noqa: E402  (the sibling file scripts/frozen_check.py)
+from frozen_check import blob  # noqa: E402
 
 TAG = "eval-freeze-playbooks-v1"
 FOLDER = "eval-playbooks"
@@ -28,12 +29,6 @@ QUESTIONS = f"{FOLDER}/questions.json"
 CODE = "src/advisor/triage/playbooks.py"
 SCORER = "scripts/score_playbooks.py"
 GUARDED = (CODE, SCORER)
-
-
-def blob(repo: Path, ref: str, path: str) -> str | None:
-    """The git blob id of a file at a commit or tag, or None when it is not there."""
-    got = frozen_check.git(repo, "rev-parse", f"{ref}:{path}")
-    return got.stdout.strip() if got.returncode == 0 else None
 
 
 def result_problems(repo: Path, results: Path, tag: str = TAG) -> list[str]:
@@ -66,19 +61,10 @@ def result_problems(repo: Path, results: Path, tag: str = TAG) -> list[str]:
     return problems
 
 
-def rewritten_results(repo: Path) -> list[str]:
-    """A result file that history shows was deleted or changed after it was added. The set is
-    scored once, so a saved result may be added and then left alone."""
-    log = frozen_check.git(
-        repo, "log", "--diff-filter=DM", "--name-only", "--format=", "--", f"{FOLDER}/results"
-    )
-    names = sorted(set(log.stdout.split()))
-    return [f"{name} was deleted or changed after it was added." for name in names]
-
-
 def check(repo: Path, tag: str = TAG) -> list[str]:
     """Every reason the freeze does not hold, or an empty list."""
-    problems = frozen_check.check_one_tag(repo, tag, FOLDER) + rewritten_results(repo)
+    problems = frozen_check.check_one_tag(repo, tag, FOLDER)
+    problems += frozen_check.rewritten_results(repo, FOLDER)
     for results in sorted((repo / FOLDER / "results").glob("*.json")):
         problems += result_problems(repo, results, tag)
     return problems

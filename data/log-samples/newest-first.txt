@@ -1,0 +1,8 @@
+2026-11-04T09:00:24.000000+00:00 web1 sshd-session[110]: pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)
+2026-11-04T09:00:21.000000+00:00 web1 sshd-session[110]: Accepted keyboard-interactive/pam for root from 203.0.113.50 port 42010 ssh2
+2026-11-04T09:00:18.000000+00:00 web1 sshd-session[105]: Failed password for root from 203.0.113.50 port 42005 ssh2
+2026-11-04T09:00:15.000000+00:00 web1 sshd-session[104]: Failed password for root from 203.0.113.50 port 42004 ssh2
+2026-11-04T09:00:12.000000+00:00 web1 sshd-session[103]: Failed password for root from 203.0.113.50 port 42003 ssh2
+2026-11-04T09:00:09.000000+00:00 web1 sshd-session[102]: Failed password for root from 203.0.113.50 port 42002 ssh2
+2026-11-04T09:00:06.000000+00:00 web1 sshd-session[101]: Failed password for root from 203.0.113.50 port 42001 ssh2
+2026-11-04T09:00:03.000000+00:00 web1 sshd-session[100]: Failed password for root from 203.0.113.50 port 42000 ssh2

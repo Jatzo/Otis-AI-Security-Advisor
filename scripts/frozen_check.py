@@ -30,6 +30,29 @@ def blobs(repo: Path, ref: str, folder: str, errata: str, results_prefix: str) -
     return result
 
 
+def blob(repo: Path, ref: str, path: str) -> str | None:
+    """The git blob id of a file at a commit or tag, or None when it is not there."""
+    got = git(repo, "rev-parse", f"{ref}:{path}")
+    return got.stdout.strip() if got.returncode == 0 else None
+
+
+def rewritten_results(repo: Path, folder: str) -> list[str]:
+    """A result file that history shows was deleted or changed after it was added. The set is
+    scored once, so a saved result may be added and then left alone."""
+    log = git(
+        repo,
+        "log",
+        "--no-renames",
+        "--diff-filter=DM",
+        "--name-only",
+        "--format=",
+        "--",
+        f"{folder}/results",
+    )
+    names = sorted(set(log.stdout.split()))
+    return [f"{name} was deleted or changed after it was added." for name in names]
+
+
 def show_errata(repo: Path, ref: str, errata: str) -> bytes:
     shown = git(repo, "show", f"{ref}:{errata}", binary=True)
     return shown.stdout if shown.returncode == 0 else b""

@@ -1,0 +1,241 @@
+{
+ "small-server.txt": {
+  "lines": {
+   "total": 27,
+   "login": 10,
+   "known": 14,
+   "unrecognised": 1,
+   "other": 1,
+   "blank": 1
+  },
+  "groups": [
+   "known",
+   "other",
+   "login",
+   "known",
+   "login",
+   "login",
+   "known",
+   "known",
+   "login",
+   "known",
+   "known",
+   "login",
+   "known",
+   "known",
+   "login",
+   "known",
+   "login",
+   "login",
+   "login",
+   "known",
+   "blank",
+   "login",
+   "known",
+   "known",
+   "known",
+   "known",
+   "unrecognised"
+  ],
+  "events": [
+   {
+    "line": 3,
+    "outcome": "accepted",
+    "method": "publickey",
+    "user": "maya",
+    "source": "192.0.2.10",
+    "count": 1
+   },
+   {
+    "line": 5,
+    "outcome": "failed",
+    "method": "password",
+    "user": "tom",
+    "source": "192.0.2.10",
+    "count": 1
+   },
+   {
+    "line": 6,
+    "outcome": "accepted",
+    "method": "password",
+    "user": "tom",
+    "source": "192.0.2.10",
+    "count": 1
+   },
+   {
+    "line": 9,
+    "outcome": "failed",
+    "method": "password",
+    "user": "admin",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 12,
+    "outcome": "failed",
+    "method": "password",
+    "user": "test",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 15,
+    "outcome": "failed",
+    "method": "password",
+    "user": "oracle",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 17,
+    "outcome": "failed",
+    "method": "password",
+    "user": "backup",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 18,
+    "outcome": "failed",
+    "method": "password",
+    "user": "backup",
+    "source": "203.0.113.50",
+    "count": 4
+   },
+   {
+    "line": 19,
+    "outcome": "accepted",
+    "method": "password",
+    "user": "backup",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 22,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root from 192.0.2.10 port 22 ssh2",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 23,
+    "outcome": "probe",
+    "method": null,
+    "user": "pi",
+    "source": "198.51.100.9",
+    "count": 1
+   },
+   {
+    "line": 25,
+    "outcome": "probe",
+    "method": null,
+    "user": "root",
+    "source": "198.51.100.9",
+    "count": 1
+   }
+  ]
+ },
+ "newest-first.txt": {
+  "lines": {
+   "total": 8,
+   "login": 7,
+   "known": 1,
+   "unrecognised": 0,
+   "other": 0,
+   "blank": 0
+  },
+  "groups": [
+   "known",
+   "login",
+   "login",
+   "login",
+   "login",
+   "login",
+   "login",
+   "login"
+  ],
+  "events": [
+   {
+    "line": 2,
+    "outcome": "accepted",
+    "method": "keyboard-interactive/pam",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 3,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 4,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 5,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 6,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 7,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   },
+   {
+    "line": 8,
+    "outcome": "failed",
+    "method": "password",
+    "user": "root",
+    "source": "203.0.113.50",
+    "count": 1
+   }
+  ]
+ },
+ "two-readings.txt": {
+  "lines": {
+   "total": 2,
+   "login": 1,
+   "known": 0,
+   "unrecognised": 1,
+   "other": 0,
+   "blank": 0
+  },
+  "groups": [
+   "unrecognised",
+   "login"
+  ],
+  "events": [
+   {
+    "line": 2,
+    "outcome": "failed",
+    "method": "publickey",
+    "user": "maya",
+    "source": "192.0.2.10",
+    "count": 1
+   }
+  ]
+ }
+}
