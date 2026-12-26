@@ -62,6 +62,9 @@ KNOWN = re.compile(
     r"|User child is on pid|Transferred:|Closing connection to|Starting session:|Close session:"
     r"|Server listening on|Received signal|Received SIGHUP"
     r"|Timeout before authentication for|drop connection #"
+    r"|srclimit_penalise:|(?:PerSourcePenalties|Maxstartups) logging rate-limited:"
+    r"|Accepted key \S+ \S+ found at|userauth_pubkey: parse publickey packet:"
+    r"|Protocol major versions differ:|padding error: need|syslogin_perform_logout:"
     r"|pam_[^\s(]+\(sshd:\w+\):"
     r"|PAM [0-9]+ more authentication failure|PAM service\(sshd\) ignoring max retries",
     re.DOTALL,

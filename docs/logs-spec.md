@@ -73,6 +73,13 @@ A leading `error: ` or `fatal: ` ([log.c 359](https://github.com/openssh/openssh
 | `Starting session:`, `Close session:` | [session.c 709](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/session.c#L709) and 2423 |
 | `Server listening on`, `Received signal`, `Received SIGHUP` | [sshd.c 873](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/sshd.c#L873), 960 and 518 |
 | `Timeout before authentication for`, `drop connection #` | [sshd.c 388](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/sshd.c#L388) and 625 |
+| `srclimit_penalise:` | [srclimit.c 430](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/srclimit.c#L430) and 449 |
+| `PerSourcePenalties logging rate-limited:`, `Maxstartups logging rate-limited:` | [sshd.c 633](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/sshd.c#L633) |
+| `Accepted key TYPE FINGERPRINT found at` | [auth2-pubkeyfile.c 333](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/auth2-pubkeyfile.c#L333) |
+| `userauth_pubkey: parse publickey packet:` | [auth2-pubkey.c 113](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/auth2-pubkey.c#L113) |
+| `Protocol major versions differ:` | [kex.c 1407](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/kex.c#L1407) |
+| `padding error: need` | [packet.c 1651](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/packet.c#L1651) |
+| `syslogin_perform_logout:` | [loginrec.c 1489](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/loginrec.c#L1489) |
 | `pam_NAME(sshd:TYPE):`, from any PAM module | [pam_syslog.c 79](https://github.com/linux-pam/linux-pam/blob/v1.7.0/libpam/pam_syslog.c#L79) |
 | `PAM N more authentication failure`, `PAM service(sshd) ignoring max retries` | [pam_unix support.c 311](https://github.com/linux-pam/linux-pam/blob/v1.7.0/modules/pam_unix/support.c#L311) and 326 |
 
@@ -131,7 +138,7 @@ An error with `--json` is the same one plain line on standard error and exit cod
 Everything committed is made up, with addresses from 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32, loopback and invented names. A test fails on any other. `private-logs/` is git-ignored. A log saved anywhere else in the repository is not. People type passwords into the user name box, so `count --by user` on a real log can print one.
 
 ## Done when
-The 21 questions and their exact answers are frozen under the tag `eval-freeze-logs-v1`, before the reader is written. At least 6 are traps and at least 4 have no match or no complete answer. The reader is built on separate development logs, tagged, scored once and written up with its misses.
+The 21 questions and their exact answers are frozen under the tag `eval-freeze-logs-v1`, before the reader is written. At least 6 are traps and at least 4 have no match or no complete answer. The reader is built on separate development logs, tagged, scored once and written up with its misses. Before that tag I ran it on a real log of my own. That added seven rows to the known list, from `srclimit_penalise:` to `syslogin_perform_logout:`, and changed nothing else.
 
 ## Not in this version
 Windows logins, web access logs, gzip, following a live file, time filters, joining two files, geolocation, address reputation, Splunk and a model that writes queries or explains results.

@@ -84,6 +84,17 @@ def test_each_login_shape(message, expected):
         "input_userauth_request: invalid user bob [preauth]",
         "error: PAM: Authentication failure for root from 192.0.2.1",
         'Accepted certificate ID "a" (serial 0) signed by ED25519 CA SHA256:abc via /etc/ssh/ca',
+        "Accepted key ED25519 SHA256:abc found at /home/maya/.ssh/authorized_keys:1",
+        "srclimit_penalise: ipv4: new 192.0.2.1/32 deferred penalty of 1 seconds for penalty: "
+        "connections without attempting authentication",
+        "srclimit_penalise: 192.0.2.1/32: activating ipv4 penalty of 21 seconds for penalty: "
+        "exceeded LoginGraceTime",
+        "PerSourcePenalties logging rate-limited: additional 3 connections dropped",
+        "Maxstartups logging rate-limited: additional 3 connections dropped",
+        "error: Protocol major versions differ: 2 vs. 1",
+        "padding error: need 1 block 8 mod 1 [preauth]",
+        "fatal: userauth_pubkey: parse publickey packet: incomplete message [preauth]",
+        "syslogin_perform_logout: logout() returned an error",
         "Connection from 192.0.2.1 port 22 on 192.0.2.2 port 22 rdomain \"\"",
         "User child is on pid 12",
         "Transferred: sent 1, received 2 bytes",
