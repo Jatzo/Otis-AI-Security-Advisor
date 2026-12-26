@@ -95,6 +95,21 @@ def test_each_login_shape(message, expected):
         "padding error: need 1 block 8 mod 1 [preauth]",
         "fatal: userauth_pubkey: parse publickey packet: incomplete message [preauth]",
         "syslogin_perform_logout: logout() returned an error",
+        "error: beginning MaxStartups throttling",
+        "error: in MaxStartups throttling for 00:05:01, 12 connections dropped",
+        "exited MaxStartups throttling after 00:10:01, 31 connections dropped",
+        "Bad packet length 1349676916. [preauth]",
+        "Corrupted MAC on input. [preauth]",
+        "Protocol major versions differ for 192.0.2.1 port 22: SSH-2.0-OpenSSH_7.4 vs. SSH-1.5-x",
+        "Protocol major versions differ for 192.0.2.1: SSH-2.0-OpenSSH_7.2 vs. SSH-1.5-x",
+        "fatal: userauth_pubkey: parse publickey-hostbound-v00@openssh.com packet: incomplete "
+        "message [preauth]",
+        "reverse mapping checking getaddrinfo for host.example.test [192.0.2.1] failed - "
+        "POSSIBLE BREAK-IN ATTEMPT!",
+        "Address 192.0.2.1 maps to host.example.test, but this does not map back to the address "
+        "- POSSIBLE BREAK-IN ATTEMPT!",
+        'Nasty PTR record "192.0.2.9" is set up for 192.0.2.1, ignoring',
+        "subsystem request for sftp by user root failed, subsystem not found",
         "Connection from 192.0.2.1 port 22 on 192.0.2.2 port 22 rdomain \"\"",
         "User child is on pid 12",
         "Transferred: sent 1, received 2 bytes",
@@ -178,6 +193,9 @@ def test_a_password_line_whose_real_address_is_not_numeric_does_not_fall_back_to
         "192.0.2.1 port 22 ssh2: b",
         "Accepted publickey for root from UNKNOWN port 65535 ssh2: ED25519-CERT SHA256:x ID a "
         "from 192.0.2.1 port 22 ssh2",
+        # sshd writes -1 for a port it could not read.
+        "Failed publickey for root from UNKNOWN port -1 ssh2: ED25519-CERT SHA256:x ID a from "
+        "192.0.2.1 port 22 ssh2: b",
     ],
 )
 def test_a_key_line_that_reads_two_ways_is_not_recognised(message):
@@ -208,6 +226,7 @@ def test_a_message_sshd_may_have_cut_is_not_recognised():
         ("Invalid user bob from 192.0.2.1 port 22", "bob"),
         (f"Invalid user x from {REAL} port 1 from 192.0.2.1 port 22",
          f"x from {REAL} port 1"),
+        (f"Invalid user x from {REAL} from 192.0.2.1 port 22", f"x from {REAL}"),
         ("Connection closed by invalid user bob 192.0.2.1 port 22 [preauth]", "bob"),
         ("Connection reset by authenticating user root 192.0.2.1 port 22 [preauth]", "root"),
         ("Disconnected from authenticating user root 192.0.2.1 port 22 [preauth]", "root"),
@@ -217,6 +236,26 @@ def test_a_message_sshd_may_have_cut_is_not_recognised():
 )  # fmt: skip
 def test_a_line_that_names_a_user_and_gives_up_can_be_a_probe(message, user):
     assert read_message(message) == ("known", Named(user, "192.0.2.1", "22"))
+
+
+@pytest.mark.parametrize(
+    ("message", "user"),
+    [
+        ("Invalid user bob from 192.0.2.1", "bob"),
+        ("Invalid user  from 192.0.2.1", ""),
+        (f"Invalid user x from {REAL} from 192.0.2.1", f"x from {REAL}"),
+        (f"Invalid user x from {REAL} port 1 from 192.0.2.1", f"x from {REAL} port 1"),
+    ],
+)
+def test_an_older_server_names_a_user_with_no_port(message, user):
+    assert read_message(message) == ("known", Named(user, "192.0.2.1", None))
+
+
+@pytest.mark.parametrize("ending", ["UNKNOWN", "UNKNOWN port 65535", "UNKNOWN port -1"])
+def test_an_invalid_user_with_no_numeric_address_is_not_read_from_the_name(ending):
+    fake = f"Invalid user x from 192.0.2.1 from {ending}"
+
+    assert read_message(fake) == ("unrecognised", None)
 
 
 @pytest.mark.parametrize(
@@ -276,6 +315,8 @@ def test_last_message_repeated_means_whatever_came_before_it(tmp_path, capsys):
             "Nov  3 08:00:04 web1 last message repeated 1 time", repeated,
             "Nov  3 08:00:03 web1 CRON[7]: x", repeated,
             "Nov  3 08:00:03 web1 sshd[7]: bad \udcff byte", repeated,
+            "Nov 33 08:00:03 web1 sshd[7]: Received SIGHUP; restarting.", repeated,
+            "Nov 33 08:00:03 web1 CRON[7]: x", repeated,
         ]
     )  # fmt: skip
 
@@ -284,6 +325,8 @@ def test_last_message_repeated_means_whatever_came_before_it(tmp_path, capsys):
         "known", "unrecognised", "blank", "unrecognised", "unrecognised", "unrecognised",
         "other", "other",
         "unrecognised", "unrecognised",
+        "unrecognised", "unrecognised",
+        "unrecognised", "other",
     ]  # fmt: skip
 
 

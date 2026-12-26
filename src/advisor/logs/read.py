@@ -8,6 +8,7 @@ import codecs
 import hashlib
 import os
 import re
+import stat
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,16 +70,17 @@ class LogFile:
 
     def lines(self) -> Iterator[Line]:
         try:
-            if self.path.is_dir():
+            mode = self.path.stat().st_mode
+            if stat.S_ISDIR(mode):
                 raise LogError(f"{plain(str(self.path))} is a folder. Name one log file.")
-            if not self.path.is_file():
-                if self.path.exists():
-                    raise LogError(
-                        f"{plain(str(self.path))} is not a regular file. Save the log to one first."
-                    )
-                raise LogError(f"There is no file at {plain(str(self.path))}.")
+            if not stat.S_ISREG(mode):
+                raise LogError(
+                    f"{plain(str(self.path))} is not a regular file. Save the log to one first."
+                )
             with self.path.open("rb") as stream:
                 yield from self._lines(stream)
+        except (FileNotFoundError, NotADirectoryError) as error:
+            raise LogError(f"There is no file at {plain(str(self.path))}.") from error
         except OSError as error:
             raise LogError(f"{self.name} could not be read: {error.strerror}.") from error
 

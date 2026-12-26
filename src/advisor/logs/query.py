@@ -81,20 +81,26 @@ class Survey:
         asked for, connections are not held and probes are left out."""
         with_probes = outcome in (None, "probe")
         logged_in: set[tuple] = set()  # connections with a login line, failed or accepted
+        # The same by name, for a line that gives no port. sshd allows one name on a connection.
+        by_name: set[tuple] = set()
         probes: dict[tuple, Event] = {}
         for entry in self.entries():
             said = entry.said
             if said is None:
                 continue
-            connection = (entry.pid, said.source, said.port)
+            same_name = (entry.pid, said.source, None, said.user)
+            connection = same_name if said.port is None else (entry.pid, said.source, said.port)
             is_login = isinstance(said, Login)
             if with_probes:
                 if is_login:
                     logged_in.add(connection)
+                    by_name.add(same_name)
                     probes.pop(connection, None)
-                elif connection not in logged_in and connection not in probes:
+                    probes.pop(same_name, None)
+                elif not (connection in logged_in or connection in by_name or connection in probes):
                     probes[connection] = event_of(entry)
                 self.check_held(len(logged_in) + len(probes), "connections")
+                self.check_held(len(by_name), "users, counted once for each connection")
             if is_login:
                 yield event_of(entry)
         yield from probes.values()

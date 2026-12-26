@@ -19,6 +19,7 @@ from advisor.logs.read import Line
 SSHD = ("sshd", "sshd-session", "sshd-auth")
 SSHD_CUTS_AT = 500  # bytes: a message this long may have lost its end and the address with it
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+HALF_A_YEAR = 6 * 31  # days, with every month taken as 31
 
 HEADER = re.compile(
     r"(?P<time>(?P<month>[A-Z][a-z]{2}) {1,2}(?P<day>[0-9]{1,2}) "
@@ -34,12 +35,13 @@ REPEATED = re.compile(r"message repeated ([1-9][0-9]{0,8}) times: \[ (.*)\]", re
 WRAPPING = re.compile(r"(?:error: |fatal: )?(.*?)(?: \[(?:preauth|postauth)\])?", re.DOTALL)
 
 LOGIN = re.compile(r"(Failed|Accepted) (\S+) for (.*)", re.DOTALL)
-ENDING = re.compile(r" from (\S+) port ([0-9]+) ssh2")
+# -1 is a port sshd could not read.
+ENDING = re.compile(r" from (\S+) port (-?[0-9]+) ssh2")
 # After these methods sshd writes nothing past "ssh2". After any other it can add the client's text.
 ENDS_THERE = ("password", "keyboard-interactive", "none")
 
 NAMED = (
-    re.compile(r"Invalid user (.*) from (\S+) port ([0-9]+)", re.DOTALL),
+    re.compile(r"Invalid user (.*) from (\S+)(?: port ([0-9]+))?", re.DOTALL),
     re.compile(
         r"(?:Connection closed by|Connection reset by|Disconnected from) "
         r"(?:invalid user|authenticating user) (.*) (\S+) port ([0-9]+)",
@@ -63,8 +65,12 @@ KNOWN = re.compile(
     r"|Server listening on|Received signal|Received SIGHUP"
     r"|Timeout before authentication for|drop connection #"
     r"|srclimit_penalise:|(?:PerSourcePenalties|Maxstartups) logging rate-limited:"
-    r"|Accepted key \S+ \S+ found at|userauth_pubkey: parse publickey packet:"
-    r"|Protocol major versions differ:|padding error: need|syslogin_perform_logout:"
+    r"|Accepted key \S+ \S+ found at|userauth_pubkey: parse publickey\S* packet:"
+    r"|Protocol major versions differ(?::| for )|padding error: need|syslogin_perform_logout:"
+    r"|(?:beginning|in|exited) MaxStartups throttling"
+    r"|Bad packet length|Corrupted MAC on input"
+    r"|reverse mapping checking getaddrinfo for|Address \S+ maps to|Nasty PTR record"
+    r"|subsystem request for"
     r"|pam_[^\s(]+\(sshd:\w+\):"
     r"|PAM [0-9]+ more authentication failure|PAM service\(sshd\) ignoring max retries",
     re.DOTALL,
@@ -85,11 +91,12 @@ class Login:
 
 @dataclass(frozen=True, slots=True)
 class Named:
-    """A line that names a user and is not a login. A connection with only these is a probe."""
+    """A line that names a user and is not a login. A connection with only these is a probe.
+    OpenSSH 7.2 and older write no port."""
 
     user: str
     source: str
-    port: str
+    port: str | None
 
 
 Said = Login | Named | None
@@ -115,14 +122,15 @@ def read_lines(lines: Iterable[Line]) -> Iterator[Entry]:
             yield Entry(line.number, line.text, "blank")
             continue
         header = HEADER.fullmatch(line.text)
+        if header is None:
+            from_sshd = False
+        elif header["again"] is None:
+            from_sshd = header["program"] in SSHD
         moment = moment_of(header) if header else None
         if header is None or moment is None:
-            from_sshd = False
             yield Entry(line.number, line.text, "unrecognised")
             continue
         said: Said = None
-        if header["again"] is None:
-            from_sshd = header["program"] in SSHD
         if not line.readable:
             group = "unrecognised"
         elif not from_sshd:
@@ -158,8 +166,10 @@ def step(before: tuple, after: tuple) -> int:
     if before[0] != after[0]:
         return 0
     way = (after > before) - (after < before)
-    if after[0] == "no year" and abs(after[1][0] - before[1][0]) > 6:
-        return -way
+    if after[0] == "no year":
+        (month, day, *_), (month_before, day_before, *_) = after[1], before[1]
+        if abs((month - month_before) * 31 + day - day_before) > HALF_A_YEAR:
+            return -way
     return way
 
 

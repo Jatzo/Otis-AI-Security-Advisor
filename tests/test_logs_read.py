@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -182,6 +183,14 @@ def stamped(*times: str) -> bytes:
         # New Year is the only change of time, in a file saved each way round.
         (["Dec 31 23:59:59", "Dec 31 23:59:59", "Jan  1 00:00:00"], "forward"),
         (["Jan  1 00:00:00", "Dec 31 23:59:59"], "backward"),
+        # The shorter way round the year, with every month taken as 31 days.
+        (["Jul 30 10:00:00", "Jan  2 10:00:00"], "forward"),
+        (["Jan  2 10:00:00", "Jul 30 10:00:00"], "backward"),
+        (["Jan 30 10:00:00", "Jul  2 10:00:00"], "forward"),
+        (["Jul  2 10:00:00", "Jan 30 10:00:00"], "backward"),
+        (["Jun 30 10:00:00", "Jan  2 10:00:00"], "backward"),
+        (["Aug  1 10:00:00", "Jan  2 10:00:00"], "forward"),
+        (["2026-07-30T10:00:00Z", "2026-01-02T10:00:00Z"], "backward"),
         (["2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z"], "forward"),
         (["Nov  3 08:00:01", "Nov  3 08:00:01"], "unknown"),
         (["Nov  3 08:00:02", "Nov  3 08:00:01", "Nov  3 08:00:02"], "unknown"),
@@ -230,10 +239,12 @@ def test_a_missing_file_and_a_folder_are_one_plain_error_each(tmp_path, capsys):
 def test_a_path_that_is_there_and_is_not_a_file_is_not_called_missing(tmp_path, monkeypatch):
     path = tmp_path / "pipe"
     path.write_bytes(FAILED)
-    monkeypatch.setattr(Path, "is_file", lambda self: False)
+    pipe = os.stat_result([stat.S_IFIFO, *[0] * 9])
 
-    with pytest.raises(LogError, match="not a regular file"):
-        list(LogFile(path).lines())
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "stat", lambda self, **kwargs: pipe)
+        with pytest.raises(LogError, match="not a regular file"):
+            list(LogFile(path).lines())
 
 
 def test_a_null_byte_after_the_first_8_kb_is_not_a_binary_file(tmp_path):
@@ -250,6 +261,9 @@ def test_a_file_that_cannot_be_opened_or_looked_at_is_a_log_error(tmp_path, monk
 
     with monkeypatch.context() as patch:
         patch.setattr(Path, call, refuse)
+        if call == "stat":  # from Python 3.14 these hide the error and say no
+            for name in ("is_dir", "is_file", "exists"):
+                patch.setattr(Path, name, lambda self: False)
         with pytest.raises(LogError, match="Permission denied"):
             list(LogFile(path).lines())
 

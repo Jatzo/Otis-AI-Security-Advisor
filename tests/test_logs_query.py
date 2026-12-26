@@ -102,6 +102,40 @@ def test_failed_none_does_not_stop_a_connection_being_a_probe(tmp_path, capsys):
     assert outcomes(capsys, path) == [(2, "probe")]
 
 
+def test_with_no_port_on_the_line_a_probe_is_the_process_address_and_name(tmp_path, capsys):
+    invalid = f"Invalid user bob from {A}"
+    login = failed(user="invalid user bob")
+
+    assert outcomes(capsys, write(tmp_path, invalid, invalid)) == [(1, "probe")]
+    assert outcomes(capsys, write(tmp_path, invalid, login)) == [(2, "failed")]
+    assert outcomes(capsys, write(tmp_path, login, invalid)) == [(1, "failed")]
+    assert outcomes(capsys, write(tmp_path, invalid, "2|" + login, failed(source=B))) == [
+        (1, "probe"), (2, "failed"), (3, "failed"),
+    ]  # fmt: skip
+
+
+def test_a_login_cancels_a_probe_by_name_when_its_port_was_used_before(tmp_path, capsys):
+    names = ("alice", "bob")
+    pairs = [(failed(user=f"invalid user {n}"), f"Invalid user {n} from {A}") for n in names]
+    path = write(tmp_path, *[line for pair in pairs for line in pair])
+
+    assert outcomes(capsys, path) == [(1, "failed"), (3, "failed")]
+
+
+def test_the_cap_covers_names_held_for_one_connection(tmp_path, capsys, monkeypatch):
+    path = write(tmp_path, *[failed(user=f"u{i}") for i in range(4)])
+    monkeypatch.setattr(query, "MOST_HELD", 3)
+
+    assert "users" in refused(capsys, "find", path)
+
+
+def test_a_log_with_no_process_ids_and_no_ports_keeps_two_names_apart(tmp_path, capsys):
+    path = write(tmp_path, f"Invalid user bob from {A}", f"Invalid user 5 from {A}", accepted())
+    path.write_text(path.read_text().replace("sshd[1]", "sshd"))
+
+    assert outcomes(capsys, path) == [(1, "probe"), (2, "probe"), (3, "accepted")]
+
+
 # --- find ---
 
 
