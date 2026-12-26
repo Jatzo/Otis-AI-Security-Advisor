@@ -12,9 +12,10 @@ python -m advisor.logs logins   FILE [--min-failures N]
 Four fixed questions about one SSH log file. All take `--json`. It reads the file and prints an answer. It calls no model and no network, writes nothing and adds no dependency.
 
 - **`describe`** says what the file is and how much of it could be read.
-- **`find`** prints the matching events with their line numbers. `--lines` prints the lines in a range as they are, readable or not and takes no other filter.
+- **`find`** prints the matching events with their line numbers. `--lines` prints the lines in a range as they are, readable or not and takes no other filter. `--limit` and `--json` still apply.
 - **`count`** gives totals per user or per address.
-- **`--limit`** defaults to 50, for `find` and for `count`.
+- **`--limit`** defaults to 50, for `find` and for `count`. It is 1 or more, as N is for `logins`.
+- **`--source`** takes one numeric address. An IPv6 address given in a longer form is also looked for in its short one, which sshd writes.
 - **`logins`** takes each address with a failure or a probe and says what it tried and whether a login from it was accepted after at least N failures. N defaults to 5, which is my number and not a standard.
 
 If a question needs one line shape and no count of what was missed, grep is the better tool.
@@ -39,14 +40,14 @@ Links are to OpenSSH 10.0p1. Text in capitals stands for a value. `ADDRESS` is a
 |---|---|---|
 | `Failed METHOD for [invalid user ]USER from ADDRESS port N ssh2[: KEY]` | a failure, unless the method is `none` | [auth.c 296](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/auth.c#L296) |
 | `Accepted METHOD for USER from ADDRESS port N ssh2[: KEY]` | an accepted login, whatever the method | the same |
-| `message repeated N times: [ LINE]` | N more of that line. sshd's first one is already in the log, so the total is N plus 1 | [rsyslog ratelimit.c 63](https://github.com/rsyslog/rsyslog/blob/v8.2412.0/runtime/ratelimit.c#L63) and 82 to 105 |
+| `message repeated N times: [ LINE]` | N more of that line. sshd's first one is already in the log, so the total is N plus 1. An N of 0 or of more than 9 digits is `unrecognised` | [rsyslog ratelimit.c 63](https://github.com/rsyslog/rsyslog/blob/v8.2412.0/runtime/ratelimit.c#L63) and 82 to 105 |
 
 - **Any method counts.** A server with a second factor writes `keyboard-interactive/pam` and not `password`.
 - **`Failed none` is known and not a failure.** sshd writes it when the first password it gets is empty. On a server that allows empty passwords that is how a client asks what it may try, and other servers do not log it ([monitor.c 1019](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L1019)). A real guess of an empty password looks the same and that is a limit. `Accepted none` is an accepted login.
 - **Failed keys are failures and not password guesses.** Someone with several keys can fail a few times and then get in. `logins` splits failures by method for that reason. For a user that exists and at the default log level, sshd never logs a refused key by itself and logs a failed second factor only from about the fourth ([auth.c 277](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/auth.c#L277) and [monitor.c 1336](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L1336)). So those are missing or too few, and `LogLevel VERBOSE` is what shows them.
 
 ### Known lines that are not logins
-A leading `error: ` or `fatal: ` ([log.c 359](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/log.c#L359)) and a trailing ` [preauth]` or ` [postauth]` ([monitor.c 472](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L472)) are taken off first.
+A leading `error: ` or `fatal: ` ([log.c 359](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/log.c#L359)) and a trailing ` [preauth]` or ` [postauth]` ([monitor.c 472](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L472)) are taken off first, from a login line as well.
 
 | Line starts with | Source |
 |---|---|
@@ -75,7 +76,7 @@ A leading `error: ` or `fatal: ` ([log.c 359](https://github.com/openssh/openssh
 | `pam_NAME(sshd:TYPE):`, from any PAM module | [pam_syslog.c 79](https://github.com/linux-pam/linux-pam/blob/v1.7.0/libpam/pam_syslog.c#L79) |
 | `PAM N more authentication failure`, `PAM service(sshd) ignoring max retries` | [pam_unix support.c 311](https://github.com/linux-pam/linux-pam/blob/v1.7.0/modules/pam_unix/support.c#L311) and 326 |
 
-The "message repeated" form of a known line is known too. `last message repeated N times`, which BSD syslog writes, has no program name and means whatever came before it. It is `unrecognised` when the last line that was not blank came from sshd and `other` when it did not.
+The "message repeated" form of a known line is known too. `last message repeated N times` (or `1 time`), which BSD syslog writes, has no program name and means whatever came before it. It is `unrecognised` when the last line that was not blank came from sshd and `other` when it did not. Several in a row all mean the line before the first.
 
 ## Probes
 A server that takes keys only shows guessing as connections that name a user and give up. Reading that as nothing would make a busy server look quiet.
@@ -85,25 +86,27 @@ A connection is the process id, the address and the port together. It is a **pro
 ## Reading the address
 The user name is whatever the client sent, except that sshd stops it at the first colon. It can be `root from 192.0.2.1 port 22 ssh2`.
 
-- **For `password`, `keyboard-interactive` and `none`** sshd writes nothing after `ssh2`. The address is the last ` from ADDRESS port N ssh2` and the line must end there.
-- **For every other method** sshd can add `: ` and text after `ssh2`: the key, or a Kerberos name ([monitor.c 2061](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L2061)). A certificate's key id is text the client chose. A line with more than one ` from ADDRESS port N ssh2` reads two ways, so it is `unrecognised`.
+- **For `password`, `keyboard-interactive` (with or without a `/` part) and `none`** sshd writes nothing after `ssh2`. The address is the last ` from ADDRESS port N ssh2` and the line must end there.
+- **For every other method** sshd can add `: ` and text after `ssh2`: the key, or a Kerberos name ([monitor.c 2061](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/monitor.c#L2061)). A certificate's key id is text the client chose. A line with more than one ` from ADDRESS port N ssh2` reads two ways, so it is `unrecognised`. An ending with `UNKNOWN` or anything else for the address counts as one of them, or a line whose real address is `UNKNOWN` would be read from the client's text.
 - **For `Invalid user` and the three connection lines a probe can cite** the address is the ` ADDRESS port N` that ends the line. Nothing is read from any other line, because several end in text the client sent.
-- **A message of 500 bytes or more is `unrecognised`.** sshd cuts a message at 500 ([log.c 421](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/log.c#L421)) and writes an odd byte in the name as four characters or more, so a client can push the real address off the end and leave its own there. The length is the bytes in the file after `PROGRAM[PID]: `, prefix and suffix included, or the bytes inside the brackets of a repeated message.
+- **A message of 500 bytes or more is `unrecognised`.** sshd cuts a message at 500 ([log.c 421](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/log.c#L421)) and writes an odd byte in the name as four characters or more, so a client can push the real address off the end and leave its own there. The length is the bytes in the file after `PROGRAM[PID]: `, prefix and suffix included, or the bytes inside the brackets of a repeated message. In a UTF-16 file it is the bytes the message would be in UTF-8, because sshd cut it before the file was converted.
+
+**A limit I cannot close: a probe's address can be faked in a log exported from the journal.** journald drops spaces from the end of a message ([journald-syslog.c 345](https://github.com/systemd/systemd/blob/v257/src/journal/journald-syslog.c#L345)). The three connection lines hold up to 200 bytes of the name ([packet.c 1984](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/packet.c#L1984)), so a client can send a fake ending, odd bytes and then enough spaces for sshd's cut to fall inside them. The line left behind is short and looks right. A failed or accepted login and `Invalid user` hold 100 bytes of the name ([auth.c 296](https://github.com/openssh/openssh-portable/blob/V_10_0_P1/auth.c#L296) and 497), which is too few to do it. A log that rsyslog wrote from sshd itself keeps the spaces, so there the line is `unrecognised`.
 
 sshd writes control characters and bytes outside ASCII as text such as `\033`. A raw one means the file was changed or came through something else, and it is escaped all the same.
 
 ## Times and order
 Two header forms are read: `Dec 24 10:00:01` and ISO 8601. Times are printed as written. The first form has no year and no zone, so no times are compared across files and none are converted.
 
-The order of a file is worked out from neighbouring times: `backward` when more steps go back than forward, `forward` when more go forward and `unknown` when neither does. Every line with a header counts, whatever its group. One step back at New Year does not turn a file round. `logins` refuses a `backward` file, because "after" would mean "before" and prints "FILE runs newest first. Export it oldest first."
+The order of a file is worked out from neighbouring times: `backward` when more steps go back than forward, `forward` when more go forward and `unknown` when neither does. Every line with a header counts, whatever its group. With no year in the time, a jump of more than six months counts as passing New Year, so December to January is a step forward. `logins` refuses a `backward` file, because "after" would mean "before" and prints "FILE runs newest first. Export it oldest first." When the order is `unknown` it answers and says so. One large step back does not show. Two logs joined with the newer one first still read as `forward`, so join them oldest first or a login can be listed after failures that came later.
 
 ## Reading the file
-Lines split on `\n` only, so a line number matches `grep -n` and a `\r` before it is dropped. UTF-16 is read when the file has a byte order mark. A null byte in the first 8 KB with no mark means a binary file, which is an error. A line that does not decode is `unrecognised` and the rest is read. It reads up to the size the file had when it was opened.
+Lines split on `\n` only, so a line number matches `grep -n` and a `\r` before it is dropped. UTF-16 is read when the file has a byte order mark. A UTF-8 mark is dropped. An empty file is an error. A null byte in the first 8 KB without a UTF-16 mark means a binary file, which is an error. A line that does not decode is `unrecognised` and the rest is read. It reads up to the size the file had when it was opened.
 
-It holds up to 100,000 distinct users, addresses and connections. Past that it stops with an error and prints no partial ranking.
+It holds up to 100,000 distinct users, 100,000 addresses and 100,000 connections. `logins` counts a user once for each address that tried it. Only what the question needs is held, so `describe`, `--lines` and `--outcome failed` do not count connections. Past the limit it stops with an error and prints no partial ranking.
 
 ## Output
-Every value from a log is escaped the way the triage report does it, in text and in JSON. A line is cut to 300 characters, then escaped, and ends in `...` when it was cut. A byte that does not decode is shown as `\xNN`. Exit code 0 means an answer was printed, whatever it found, 2 is an error and 1 is a closed pipe.
+Every value from a log is escaped the way the triage report does it, in text and in JSON. A line is cut to 300 characters, then escaped, and ends in `...` when it was cut. A byte that does not decode is shown as `\xNN`. In text, a user name that is empty or has a space or a quote mark at either end is put in quotes. Output is UTF-8. Exit code 0 means an answer was printed, whatever it found, 2 is an error and 1 is a closed pipe.
 
 When nothing matches, the text says "No match in the 12 login lines read. 3 lines were not recognised." with the real numbers. It never says there were no failed logins. When `--limit` cuts the output it says how many of how many are shown.
 
