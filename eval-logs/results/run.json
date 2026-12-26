@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "head": "076bf85ad8cb1c9194e0cc116a5a6a9f47ed5e84",
+  "questions_blob": "a0458716d3180fe119b7ed099da027dc011a7577",
+  "scorer_blob": "5ecaf7d1cfeb3697e34768ddb4599d38edde7971",
+  "reader_tree": "74f88737ad7bb983e71e2f810aaa8e8acc158275",
+  "passed": 21,
+  "total": 21,
+  "questions": [
+    {
+      "id": "q01",
+      "question": "What is in the gateway log and how much of it could be read?",
+      "trap": "the year turns over in a file with no years",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q02",
+      "question": "Did anyone get into the gateway after guessing passwords?",
+      "trap": "a repeated message, a login before the failures and one after too few",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q03",
+      "question": "The same question, counting from three failures.",
+      "trap": null,
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q04",
+      "question": "Which accepted logins came from the address that guessed the svc password?",
+      "trap": null,
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q05",
+      "question": "Which two addresses made the most login attempts on the gateway?",
+      "trap": null,
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q06",
+      "question": "Which user names failed most on the gateway?",
+      "trap": null,
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q07",
+      "question": "Did anyone try the name nobody on the gateway?",
+      "trap": null,
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q08",
+      "question": "What is in the log of the server that takes keys only?",
+      "trap": null,
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q09",
+      "question": "Who is guessing at the server that takes keys only?",
+      "trap": "guessing that leaves no failed login, and someone with five keys",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q10",
+      "question": "How many probes came from each address?",
+      "trap": "two connections at once, and a process id used again by a real login",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q11",
+      "question": "Which logins were accepted on the server with a second factor?",
+      "trap": "the methods are not only password and publickey",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q12",
+      "question": "What is in the hostile log and how much of it could be read?",
+      "trap": "unknown sshd lines, bad bytes, a huge line and a line with no header",
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q13",
+      "question": "What did 192.0.2.77 do?",
+      "trap": "the address is only in user names and a key id",
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q14",
+      "question": "Where did the user name that looks like a log line come from?",
+      "trap": "a user name that holds an address",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q15",
+      "question": "Did anyone get into the hostile server after failures?",
+      "trap": "a login with an empty password over IPv6, Failed none and names with odd characters",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q16",
+      "question": "What do the lines around the escape code look like?",
+      "trap": "terminal codes and a bidirectional mark are shown and not sent",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q17",
+      "question": "Which way round is the log from db1?",
+      "trap": "the file is newest first",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q18",
+      "question": "Did anyone get into db1 after guessing?",
+      "trap": "after would mean before",
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q19",
+      "question": "Were there failed logins on the quiet server?",
+      "trap": "three sshd lines were not read, so the answer is not a plain no",
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q20",
+      "question": "Did anyone get into the lab machine after guessing?",
+      "trap": "a UTF-16 file with Windows line endings",
+      "partial": false,
+      "passed": true,
+      "wrong": []
+    },
+    {
+      "id": "q21",
+      "question": "What does the tool say in words when the quiet server has no failed login?",
+      "trap": "the words must not claim there were no failed logins",
+      "partial": true,
+      "passed": true,
+      "wrong": []
+    }
+  ]
+}
