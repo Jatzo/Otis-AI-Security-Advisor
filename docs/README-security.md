@@ -140,3 +140,20 @@ uv run pytest tests/test_redteam.py tests/test_render.py tests/test_abuse_contro
 Otis also ranks what to patch, as plain code with no model ([write-up](triage.md)). It reads a pinned `requirements.txt` and a small file saying how exposed the project is, and gives each affected pin a decision (Act, Attend, Track* or Track), a due time and the rule that fired, from a table of my own in the spirit of CISA's SSVC. KEV is the exploitation signal. Unknown exploitation on an open system is ranked Attend, because a missing source must not lower a decision.
 
 "Not affected" means only that no GitHub-reviewed advisory in the snapshot covers the version, and the report says so beside every one. `verify` closes a finding only on a pinned version past the fix, at a level called `lockfile`: the declared version, with no installed environment or host checked ([ADR 0023](adr/0023-close-a-finding-only-on-a-pinned-version-past-its-fix.md)). Its limits are in the write-up: direct PyPI pins only, a small corpus, no reachability and no EPSS.
+
+## 12. SSH log tools, added afterwards
+
+Otis can also answer four fixed questions about an SSH login log, as plain code with no model ([write-up](logs.md)). The main one is whether anyone got in after guessing passwords and on which lines. It reads one file, cites line numbers and writes nothing.
+
+The log is attacker-written input and the design starts there. A client picks the user name that sshd records, so a name such as `root from 192.0.2.10 port 22 ssh2` can pass for a source address. The reader takes the address only from where sshd writes it, counts a line that reads two ways as not recognised and escapes every value it prints. The known sshd lines are a closed list, each linked to the source that writes it ([spec](logs-spec.md)). Any other line from sshd is counted as not recognised and every answer carries the count, so a gap shows as a number and not as a clean result.
+
+**What was tested.** 21 of 21 frozen questions passed in the one scoring run ([results](logs-results.md)). I wrote the logs, the questions, the answers and the reader. The frozen logs hold only 14 of the 52 shapes of non-login line it knows. So I would not quote that as an accuracy. On one real log of my own the first run did not recognise 8,309 of 35,598 lines. None was a login. I added seven rows for them, which left 1.
+
+**What it will miss or get wrong.**
+- Guessing spread over many addresses, because each address is judged alone.
+- A login that follows probes alone. A probe is a connection that names a user and gives up, which is how guessing looks on a server that takes keys only. `logins` prints the probes but only failed logins count towards its threshold, so it does not flag one. The [write-up](logs.md#what-it-does-not-do) says how to look for it.
+- A probe's address in a log exported from the journal, which a client can fake. A failed or accepted login does not have this problem.
+- Refused keys and some second-factor failures for a user that exists, which sshd does not log at its default level.
+- Wordings from a server unlike mine. My one real log had 11 login lines and 1 of them was a failure.
+
+It describes a pattern and never calls it an attack. People type passwords into the user name box, so its output can hold one. Treat it like the log. The round is closed and [ADR 0027](adr/0027-close-the-ssh-log-round-and-name-what-it-did-not-do.md) lists what is left out.

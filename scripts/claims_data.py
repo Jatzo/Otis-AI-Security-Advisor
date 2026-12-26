@@ -873,3 +873,36 @@ claim(
     ("7", lambda: len(playbook_questions(False))),
     sources=(PLAYBOOK_RUN,),
 )
+
+# ---- SSH log tools -----------------------------------------------------------------------
+LOGS_RUN = "eval-logs/results/run.json"
+LOGS_RESULTS = "docs/logs-results.md"
+claim(
+    "scored it once: 21 of 21",
+    ("21", lambda: sum(q["passed"] for q in doc(LOGS_RUN)["questions"])),
+    ("21", lambda: len(doc(LOGS_RUN)["questions"])),
+    sources=(LOGS_RUN,),
+)
+claim(
+    "The frozen logs hold only 14 of the 52 shapes of non-login line",
+    ("14", lambda: said(LOGS_RESULTS, r"The frozen logs hold (\d+) of them")),
+    ("52", lambda: said(LOGS_RESULTS, r"The reader knows (\d+) shapes")),
+    sources=(LOGS_RESULTS,),
+)
+claim(
+    "The first run did not recognise 8,309 of its 35,598 lines",
+    ("8,309", lambda: said(LOGS_RESULTS, r"Not recognised on the first run \| ([\d,]+)")),
+    ("35,598", lambda: said(LOGS_RESULTS, r"\| Total \| ([\d,]+)")),
+    sources=(LOGS_RESULTS,),
+)
+claim(
+    "Adding seven rows to the known list left 1",
+    ("1", lambda: said(LOGS_RESULTS, r"after I added seven rows to the known list \| (\d+)")),
+    sources=(LOGS_RESULTS,),
+)
+claim(
+    "My real log had 11 login lines and 1 of them was a failure",
+    ("11", lambda: said(LOGS_RESULTS, r"\| Login lines \| (\d+)")),
+    ("1", lambda: said(LOGS_RESULTS, r"only 11 login lines and (\d+) failed login")),
+    sources=(LOGS_RESULTS,),
+)

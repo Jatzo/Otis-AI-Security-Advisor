@@ -1,6 +1,6 @@
 # SSH log tools: spec
 
-Decision and stop date: [ADR 0026](adr/0026-read-ssh-login-logs-with-fixed-questions-and-say-what-was-not-read.md). This is the design I build from. The commands and the JSON below are frozen with the question set, so a change to them after that needs a new set.
+Decision and stop date: [ADR 0026](adr/0026-read-ssh-login-logs-with-fixed-questions-and-say-what-was-not-read.md). This is the design I built from. The work is closed ([write-up](logs.md), [closing record](adr/0027-close-the-ssh-log-round-and-name-what-it-did-not-do.md)). The commands and the JSON below are frozen with the question set, so a change to them after that needs a new set.
 
 ## What it is
 ```

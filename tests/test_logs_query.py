@@ -473,3 +473,18 @@ def test_a_closed_pipe_is_exit_1_and_a_full_disk_is_an_error(capsys, monkeypatch
             patch.setattr(sys, "stdout", Broken(code))
             assert main(["describe", str(SERVER)]) == exit_code
         assert ("refused" in capsys.readouterr().err) == (exit_code == 2)
+
+
+def test_the_example_and_the_grep_counts_in_the_write_up_are_real(capsys):
+    write_up = (ROOT / "docs" / "logs.md").read_text(encoding="utf-8")
+    command = "$ python -m advisor.logs logins data/log-samples/small-server.txt\n"
+    assert f"```\n{command}{text_of(capsys, 'logins', SERVER)}```\n" in write_up
+
+    failures = [x for x in SERVER.read_text(encoding="utf-8").split("\n") if "Failed password" in x]
+    matches = sum("from 192.0.2.10" in line for line in failures)
+    assert f'`grep -c "Failed password"` gives {len(failures)}.' in write_up
+    assert f'`grep "Failed password" | grep -c "from 192.0.2.10"` gives {matches}.' in write_up
+
+    counted = {s["source"]: s["failed"] for s in ask(capsys, "logins", SERVER)["sources"]}
+    assert f"The tool counts {sum(counted.values())} failures" in write_up
+    assert f"Only {counted['192.0.2.10']} of those came from that address" in write_up
